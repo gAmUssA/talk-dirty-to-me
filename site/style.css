@@ -181,8 +181,8 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
 .instructions p { margin-top: 6px; }
 .instructions h3:not(:first-child) { margin-top: 28px; }
 .local-test { margin-top: 12px; }
-.local-test summary { font-size: 16px; font-weight: 560; cursor: pointer; padding-block: 6px; }
-.local-test summary:hover { color: var(--accent); }
+.instructions summary { font-size: 16px; font-weight: 560; cursor: pointer; padding-block: 6px; }
+.instructions summary:hover { color: var(--accent); }
 .local-test p { font-size: 16px; }
 .local-test p + p { margin-top: 12px; }
 .local-test pre {
@@ -195,11 +195,12 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
 }
 .local-test pre code { font-size: 13px; }
 .command { display: flex; gap: 12px; align-items: center; padding: 13px 14px 13px 19px; margin: 12px 0 0; background-color: #edece6; border-radius: 10px; }
+.command code span { white-space: nowrap; }
 code { font: 14px/1.6 "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
 .copy { margin-left: auto; padding: 10px 14px; background-color: white; border-radius: 6px; font-size: 14px; font-weight: 550; border: 1px solid #d5d3ca; }
 .copy:hover { border-color: var(--ink); }
 .copy-status { display: block; color: var(--muted); font-size: 14px; line-height: 1.5; min-height: 1.5em; margin-top: 6px; }
-.instructions [data-command] + h3 { margin-top: 10px; }
+.upgrade[open] + h3 { margin-top: 10px; }
 .compare { border-top: 1px solid var(--rule); }
 .compare h2 em { font-size: 1.1em; white-space: nowrap; }
 .compare .section-head p + p { margin-top: 15px; }
