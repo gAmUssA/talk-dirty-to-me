@@ -1,0 +1,149 @@
+import AppKit
+import ApplicationServices
+import Testing
+
+@testable import DictationKit
+
+@MainActor
+private final class PasteSession {
+    typealias Focus = FocusResult<AXUIElement>
+
+    let board = NSPasteboard.withUniqueName()
+    let pane = AXUIElementCreateApplication(getpid())
+    let window = AXUIElementCreateSystemWide()
+    var host = EditorProcess.Host.terminal
+    var reads = 0
+    var events = 0
+    var onRead: ((Int) -> Focus?)?
+    lazy var service = TextInsertionService(
+        board: board, post: { [unowned self] _, _ in events += 1 },
+        foreground: { [unowned self] in
+            reads += 1
+            return onRead?(reads) ?? focus()
+        })
+
+    func focus(
+        element: AXUIElement? = nil, container: AXUIElement? = nil, location: Int? = nil
+    ) -> Focus {
+        let state = FieldState(
+            pid: getpid(), role: host == .terminal ? kAXTextAreaRole : kAXTextFieldRole,
+            subrole: nil, selection: location.map { CFRange(location: $0, length: 0) }, protected: false,
+            host: host, rangeOmitted: location == nil)
+        return .found(
+            FocusedEditor(
+                element: element ?? pane, window: container ?? window, state: state, canReplaceSelection: false))
+    }
+
+    func send(_ text: String) -> InsertionResult {
+        service.deliver(text, to: service.capture(), allowPaste: true) { _ in
+            Issue.record("An abandoned transfer must never post a delayed reply")
+        }
+    }
+}
+
+@Test @MainActor func multilineAndControlInputNeverReachesTheClipboardOrKeyboard() throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("keep", forType: .string))
+    let version = session.board.changeCount
+    let forbidden = ["\r", "\n", "\r\n", "\t", "\0", "\u{1B}", "\u{7F}", "\u{85}", "\u{2028}", "\u{2029}"]
+    for host in [EditorProcess.Host.terminal, .spotlight] {
+        session.host = host
+        for text in [""] + forbidden.map({ "one" + $0 + "two" }) {
+            #expect(
+                session.send(text)
+                    == .manual("Terminal and Spotlight input needs one line without control characters."))
+        }
+    }
+    #expect(session.events == 0)
+    #expect(session.board.changeCount == version)
+    #expect(session.board.string(forType: .string) == "keep")
+    let editor = FieldState(pid: 10, role: kAXTextAreaRole, subrole: nil, selection: CFRange(), protected: false)
+    #expect(!editor.rejectsInput("first\nsecond"))
+}
+
+@Test @MainActor func changedPanesAndLostPermissionsAbortAtEitherPasteCheck() throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("original", forType: .string))
+    let changed = InsertionResult.manual("The destination changed. Copy your text when ready.")
+    let cases: [(PasteSession.Focus, InsertionResult)] = [
+        (session.focus(element: session.window), changed),
+        (session.focus(container: session.pane), changed),
+        (session.focus(location: 1), changed),
+        (.unavailable(.accessibility), .accessRequired),
+        (.secure, .blocked)
+    ]
+    for read in [2, 3] {
+        for (focus, expected) in cases {
+            session.reads = 0
+            session.onRead = { $0 == read ? focus : nil }
+            #expect(session.send("Sample") == expected)
+            #expect(session.board.string(forType: .string) == "original")
+            #expect(session.events == 0)
+        }
+    }
+}
+
+@Test @MainActor func anotherClipboardOwnerStopsCommandVAndKeepsItsCopy() throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("original", forType: .string))
+    session.onRead = { [board = session.board] count in
+        if count == 3 {
+            #expect(board.string(forType: .string) == "Sample")
+            board.clearContents()
+            #expect(board.setString("newer", forType: .string))
+        }
+        return nil
+    }
+    let result = session.send("Sample")
+    #expect(result == .manual("The clipboard changed before paste. Copy the text when ready."))
+    #expect(session.board.string(forType: .string) == "newer")
+    #expect(session.events == 0)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func lostFocusAfterPostingKeepsCopyWithoutAnotherPaste() async throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("previous", forType: .string))
+    let changed = session.focus(container: session.pane)
+    session.onRead = { $0 == 4 ? changed : nil }
+    let (issues, continuation) = AsyncStream.makeStream(of: PasteIssue.self)
+    let result = session.service.deliver("Single line", to: session.service.capture(), allowPaste: true) { issue in
+        continuation.yield(issue)
+        continuation.finish()
+    }
+    try #require(result == .pastePosted)
+    var iterator = issues.makeAsyncIterator()
+    let issue = await iterator.next()
+    #expect(issue == .unconfirmed)
+    #expect(session.events == 2)
+    #expect(session.board.string(forType: .string) == "previous")
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func anUnobservablePasteAsksForOneCheckAfterRestoration() async throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("previous", forType: .string))
+    for (host, caret) in [(EditorProcess.Host.terminal, 0), (.terminal, nil), (.spotlight, nil)] {
+        session.host = host
+        let field = session.focus(location: caret)
+        session.onRead = { _ in field }
+        session.events = 0
+        session.reads = 0
+        let service = session.service
+        let (issues, continuation) = AsyncStream.makeStream(of: PasteIssue.self)
+        let result = service.deliver("Проверь Swift", to: service.capture(), allowPaste: true) { issue in
+            continuation.yield(issue)
+            continuation.finish()
+        }
+        try #require(result == .pastePosted)
+        #expect(session.board.string(forType: .string) == "Проверь Swift")
+        var iterator = issues.makeAsyncIterator()
+        let issue = await iterator.next()
+        #expect(issue == .checkPaste)
+        #expect(session.events == 2)
+        #expect(session.board.string(forType: .string) == "previous")
+    }
+}

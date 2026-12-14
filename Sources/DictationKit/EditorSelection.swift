@@ -7,20 +7,39 @@ struct EditorSelection {
     let editable: Bool?
     let writesSelection: Bool?
     let writesValue: Bool?
+    var rangeOmitted = false
 
     var supportsEditing: Bool {
         enabled != false && editable != false
             && (writesSelection == true || writesValue == true || editable == true)
     }
 
-    private static func unpack(_ raw: AnyObject) -> CFRange? {
+    private static func rawRange(_ raw: AnyObject) -> CFRange? {
         guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
         let boxed = unsafeDowncast(raw, to: AXValue.self)
         var range = CFRange()
-        guard AXValueGetType(boxed) == .cfRange, AXValueGetValue(boxed, .cfRange, &range),
+        guard AXValueGetType(boxed) == .cfRange, AXValueGetValue(boxed, .cfRange, &range) else { return nil }
+        return range
+    }
+
+    private static func unpack(_ raw: AnyObject) -> CFRange? {
+        guard let range = rawRange(raw),
             range.location >= 0, range.length >= 0, range.length < NSNotFound - range.location
         else { return nil }
         return range
+    }
+
+    // A host can explicitly omit its range. Never treat failed reads or conflicting ranges as an omission.
+    static func omitsRange(_ single: AnyObject, _ multiple: AnyObject) -> Bool {
+        func missing(_ value: AnyObject) -> Bool {
+            if AXMetadata.absent(value) { return true }
+            guard let range = rawRange(value) else { return false }
+            return range.location == NSNotFound && range.length == 0
+        }
+        guard missing(single) else { return false }
+        if AXMetadata.absent(multiple) { return true }
+        guard let items = multiple as? [AnyObject] else { return false }
+        return items.isEmpty || (items.count == 1 && !AXMetadata.absent(items[0]) && missing(items[0]))
     }
 
     // Some editors expose only the plural attribute. A multi-cursor edit can touch unrelated text.
@@ -50,7 +69,8 @@ struct EditorSelection {
         let value = selection == true ? nil : writable(element, kAXValueAttribute)
         return Self(
             range: range, enabled: values[0] as? Bool, editable: editable,
-            writesSelection: selection, writesValue: value)
+            writesSelection: selection, writesValue: value,
+            rangeOmitted: range == nil && omitsRange(values[3], values[4]))
     }
 
     private static func writable(_ element: AXUIElement, _ attribute: String) -> Bool? {

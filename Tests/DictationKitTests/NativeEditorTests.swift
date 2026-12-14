@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import Testing
 
 @testable import DictationKit
@@ -22,17 +23,25 @@ private final class LocalEditor {
     let board = NSPasteboard.withUniqueName()
     let service: TextInsertionService
 
-    init() {
+    init(
+        host: EditorProcess.Host = .editor,
+        post: @escaping (CGEvent, pid_t) -> Void = { _, _ in Issue.record("Unexpected paste key") }
+    ) {
         _ = Self.launch
-        window = NSWindow(contentRect: bounds, styleMask: [.titled], backing: .buffered, defer: false)
+        if host == .spotlight {
+            window = NSPanel(
+                contentRect: bounds, styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        } else {
+            window = NSWindow(contentRect: bounds, styleMask: [.titled], backing: .buffered, defer: false)
+        }
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
         window.ignoresMouseEvents = true
         // Limit both focus sources to this test process, including on Macs with Accessibility permission.
         let pid = ProcessInfo.processInfo.processIdentifier
         let root = AXUIElementCreateApplication(pid)
-        service = TextInsertionService(board: board) {
-            EditorFocus.live(pid: pid).resolve(pid: pid, application: root, system: root)
+        service = TextInsertionService(board: board, post: post) {
+            EditorFocus.live(pid: pid, host: host).resolve(pid: pid, application: root, system: root)
         }
     }
 
@@ -88,6 +97,74 @@ private final class LocalEditor {
     }
 
     #expect(fixture.board.string(forType: .string) == "original")
+}
+
+@Test @MainActor func nativeSearchRespectsSystemOwnershipAndDoesNotWriteBehindSpotlight() throws {
+    let fixture = LocalEditor(host: .spotlight)
+    defer { fixture.close() }
+    let search = NSSearchField(frame: fixture.bounds)
+    fixture.focus(search)
+    let process = NSRunningApplication.current
+    let pid = process.processIdentifier
+    let app = AXUIElementCreateApplication(pid)
+    let owner = EditorProcess(pid: pid, bundleID: process.bundleIdentifier)
+    var element: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &element)
+    try #require(result == .success)
+    let focused = try #require(element)
+    let values: [AnyObject] = [focused, app]
+    let found = try #require(ForegroundEditor.resolve(front: owner, values: values, ownPID: -1))
+    #expect(found.owner == owner)
+    #expect(found.element != nil)
+    #expect(ForegroundEditor.resolve(front: owner, values: values, ownPID: pid) == nil)
+    #expect(ForegroundEditor.resolve(front: owner, values: [NSNull(), app], ownPID: -1)?.owner == owner)
+    #expect(ForegroundEditor.resolve(front: owner, values: [app], ownPID: -1) == nil)
+    #expect(ForegroundEditor.resolve(front: owner, values: [NSNumber(value: 1), app], ownPID: -1) == nil)
+    let status = fixture.service.editorStatus(allowPaste: false)
+    #expect(status == .ready("Spotlight search found. Dictation can type here."))
+    #expect(fixture.insert(fixture.service.capture()) == .inserted)
+    #expect(search.currentEditor()?.string == "Проверь Swift")
+    let captured = fixture.service.capture()
+    let behind = NSTextView(frame: fixture.bounds)
+    fixture.focus(behind)
+    #expect(fixture.insert(captured) == .manual("The destination changed. Copy your text when ready."))
+    #expect(behind.string.isEmpty)
+}
+
+@Test @MainActor func nativeTerminalPanePostsOnlyCommandVToItsOwner() throws {
+    var events: [CGEvent] = []
+    var recipients: [pid_t] = []
+    let fixture = LocalEditor(host: .terminal) { event, pid in
+        events.append(event)
+        recipients.append(pid)
+    }
+    defer { fixture.close() }
+    let pane = NSTextView(frame: fixture.bounds)
+    pane.isEditable = false
+    pane.isSelectable = true
+    fixture.focus(pane)
+    let service = fixture.service
+    #expect(fixture.board.setString("before", forType: .string))
+    #expect(service.editorStatus(allowPaste: true).message.contains("Terminal pane found"))
+    let original = service.capture()
+    #expect(fixture.insert(original) == .manual("This field requires paste. Clipboard fallback is off."))
+    #expect(fixture.board.string(forType: .string) == "before")
+    #expect(events.isEmpty)
+    let sent = service.deliver("Проверь Swift", to: original, allowPaste: true) { _ in
+        Issue.record("The test closes the lease before asynchronous confirmation")
+    }
+    #expect(sent == .pastePosted)
+    let pid = ProcessInfo.processInfo.processIdentifier
+    #expect(recipients == [pid, pid])
+    #expect(events.map(\.type) == [.keyDown, .keyUp])
+    for event in events {
+        #expect(event.flags == .maskCommand)
+        #expect(event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_V))
+    }
+    #expect(pane.string.isEmpty)
+    #expect(fixture.board.string(forType: .string) == "Проверь Swift")
+    try service.restore()
+    #expect(fixture.board.string(forType: .string) == "before")
 }
 
 @Test @MainActor func secureReadOnlyAndUnconfirmedWritesCannotTriggerAnotherAttempt() throws {

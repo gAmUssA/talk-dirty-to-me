@@ -103,6 +103,9 @@ struct PrivacySettings: View {
                         "Direct insertion comes first. When a field needs paste, the app temporarily uses the local "
                             + "clipboard, then restores its contents unless you copied something else.")
                     Text(
+                        "Terminal, iTerm2 and Ghostty use paste for a single line. "
+                            + "Review the text before pressing Return. For a password, skip dictation.")
+                    Text(
                         "If the field changes or typing access is off, choose Copy or discard the text. "
                             + "Detected password fields block dictation.")
                 } header: {

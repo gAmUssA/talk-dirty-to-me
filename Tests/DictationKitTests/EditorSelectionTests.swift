@@ -40,6 +40,26 @@ private func boxedRange(_ location: Int, _ length: Int = 0) throws -> AXValue {
     #expect(EditorSelection.decode(absent, [try boxedRange(0)] as NSArray)?.location == 0)
 }
 
+@Test func missingSelectionsAreDistinctFromFailedAndAmbiguousReads() throws {
+    let absent = NSNull()
+    let unspecified = try boxedRange(NSNotFound)
+    let caret = try boxedRange(0)
+    var failed = AXError.cannotComplete
+    let timeout = try #require(AXValueCreate(.axError, &failed))
+    #expect(EditorSelection.omitsRange(absent, absent))
+    #expect(EditorSelection.omitsRange(absent, [] as NSArray))
+    #expect(EditorSelection.omitsRange(unspecified, absent))
+    #expect(EditorSelection.omitsRange(unspecified, [unspecified] as NSArray))
+    for invalid in [timeout, try boxedRange(-1), try boxedRange(NSNotFound, 1), caret] {
+        #expect(!EditorSelection.omitsRange(invalid, absent))
+        #expect(!EditorSelection.omitsRange(unspecified, [invalid] as NSArray))
+    }
+    #expect(!EditorSelection.omitsRange(absent, timeout))
+    #expect(!EditorSelection.omitsRange(absent, [absent] as NSArray))
+    #expect(!EditorSelection.omitsRange(absent, [unspecified, unspecified] as NSArray))
+    #expect(!EditorSelection.omitsRange(caret, [caret, caret] as NSArray))
+}
+
 @Test func manualAttributeReadsKeepUnsupportedAndFailedResultsSeparate() throws {
     let names = [kAXRoleAttribute, kAXSubroleAttribute, "AXProtectedContent", kAXParentAttribute]
     let values = AXMetadata.individually(names) { name, value in

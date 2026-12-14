@@ -65,7 +65,7 @@ extension Feedback.Display {
         case .recording: "Recording. Press Escape to discard."
         case .processing: "Transcribing."
         case .message(let text): text
-        case .copy(let text): text + " Choose Copy or Discard in the menu bar."
+        case .copy(let text, _): text + " Choose Copy or Discard in the menu bar."
         case .accessRequired(let copy, let notice):
             Self.accessMessage(notice: notice)
                 + (copy ? " Choose Access, Copy or Discard." : " Choose Access for setup.")
@@ -104,7 +104,7 @@ struct RecordingCapsule: View {
             case .preparing: working("Starting microphone…")
             case .processing: working("Transcribing…")
             case .message(let text): message(text, copy: false)
-            case .copy(let text): message(text, copy: true)
+            case .copy(let text, _): message(text, copy: true)
             case .accessRequired(let copy, let notice):
                 message(Feedback.Display.accessMessage(notice: notice), copy: copy, access: true)
                     .task { await coordinator.preferences.waitForInsertionAccess() }

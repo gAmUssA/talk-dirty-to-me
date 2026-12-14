@@ -2,6 +2,21 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 2
+
+On 14 December 2026, [Preview 2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.2) shipped as version 0.1.0, build 2, for Apple silicon. The app and disk image carry Apple Development signatures. They have no notarization ticket. A successful installation does not guarantee that macOS will allow launch.
+
+| Check | Result |
+| --- | --- |
+| [Mac build](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49354798019) | The pull request and main builds passed. Locally, `make verify check-package check-release RELEASE_VERSION=0.1.0 RELEASE_BUILD=2` passed both strict linters, 75 core tests, 32 native tests and 67 release checks. The signed development build retained its designated requirement across rebuilds. |
+| [Homebrew install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49361153140) | A fresh Mac runner installed the preview cask and verified the app identity, Apple Development signature, arm64 binary and version. The local DMG, public download and downloaded Actions artifact contained the same 23,469,137-byte disk image. Its mounted app matched the signed local copy. |
+| Editor detection | An isolated process replaced selections in a text view, text field, search field and combo box. Tests rejected a moved selection, different field, protected input and a read-only editor. A simulated unresponsive editor produced an uncertain result without a second write. A panel test used real controls with simulated permission changes and preserved **Copy**. |
+| [Product page](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49366937075) | All six deployed files matched their source bytes. Eight Chrome tests passed against the live URL. The layout checks covered ten widths from 320 to 1920 pixels in Chrome and five widths from 320 to 1440 in WebKit. The public HTML and JPEG returned HTTP 200 to requests using the Slack, X and Facebook crawler user agents. |
+| [Bilingual example](https://gamov.io/talk-dirty-to-me/#hex) | Three local runs on the same supplied transcript reproduced all three displayed styles. Local Qwen approved the Clean edit. The separate [recognition benchmark](BENCHMARKS.md#multilingual-recommendation) compares model settings on recorded audio. |
+| [Local testing command](adr/0048-preview-quarantine.md) | The published checksum, README, release notes and site agreed. Under isolated home directories, Bash and zsh removed only the test copy’s quarantine flag after a checksum match. Mismatched bytes, a missing path or a missing flag returned a failure. A neighboring file and an unrelated attribute remained intact. |
+
+**Earlier local permission check.** The running build on the reference Mac received a permission denial before it could inspect the editor, even with the switch enabled. A new signature can invalidate an earlier grant. The cause of this denial is unconfirmed. Follow the [field and clipboard checks](#field-and-clipboard-checks) with the running copy. No test changed the user’s privacy settings.
+
 ## Checks on 2026-12-14
 
 The reference Mac ran macOS 27.0.1 on an Apple M5 Max with 64 GB. Version 0.1.0 (build 1) opened as a menu bar app. The packaged first launch showed the bilingual example on Welcome with Reduce Motion enabled. No microphone or Accessibility permission was granted by the checks.
@@ -72,7 +87,7 @@ Click in a scratch document, then choose **Check Editor** from the waveform menu
 
 Start with an empty scratch document. Insert `Before [replace me] after`. Select the bracketed portion. Dictate a short English phrase, then a Russian phrase and then a mixture. Only the selection should change, once. Move the caret or click a different field while processing. The app should offer manual recovery instead of inserting at the changed location.
 
-Copy harmless formatted text before testing a destination that needs paste. Paste the original clipboard in a second blank document after the app finishes. The text and formatting should match. During another transfer, copy a different test value. The newer value should win. An editor that hides the caret should offer manual copy. A copy before the final check should prevent the simulated paste. Turn **Allow temporary paste** off and confirm that a destination requiring paste now offers manual copy. If the app cannot verify the post-paste caret, check the document before using **Copy**. A manual recovery prompt alone does not establish successful insertion.
+Copy harmless formatted text before testing a destination that needs paste. Paste the original clipboard in a second blank document after the app finishes. The text and formatting should match. During another transfer, copy a different test value. The newer value should win. An ordinary editor that hides the caret should offer manual copy. Only the verified terminal and Spotlight paths allow an explicitly absent range. A copy before the final check should prevent the simulated paste. Turn **Allow temporary paste** off and confirm that a destination requiring paste now offers manual copy. If the app cannot verify the post-paste caret, check the document before using **Copy**. A manual recovery prompt alone does not establish successful insertion.
 
 | Destination | Safe fixture | Pass condition |
 | --- | --- | --- |
@@ -80,7 +95,10 @@ Copy harmless formatted text before testing a destination that needs paste. Past
 | Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Check both text areas and the bold text in the rich editor. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
 | VS Code and Cursor | New untitled file | Check Editor should find a single cursor after the renderer exposes its controls. A selected range changes without moving to another editor. If the app reports multiple selection ranges, only Copy should be offered. |
 | JetBrains IDE | New scratch file | Repeat with an active completion popup and with it closed. Record any manual-only case. |
-| Terminal and Rex | Disposable local plain-text editor buffer inside a new terminal pane | Dictation stays in the buffer. No line is submitted or command executed. |
+| Spotlight | Open a blank scratch document first. Then open Spotlight with Command-Space. Use the dictation shortcut while the search box is active. | Only the query changes. No result opens. Repeat and dismiss Spotlight during processing. The document must remain blank and Copy must be available. |
+| Terminal, iTerm2 and Ghostty | Use an empty disposable editor buffer in insert mode inside each new terminal pane. Enable **Privacy → Allow temporary paste**. | **Check Editor** identifies a terminal pane. A single line appears once and no Return follows it. If the brief Copy prompt appears, inspect the buffer before copying. |
+| Terminal focus changes | Use two empty buffers in separate panes. Repeat with output selected, with temporary paste disabled and with a multiline result. | Switching panes during processing, selecting text, blocking paste or providing a multiline result must leave both buffers alone. Check **Copy**. Use **Discard Text** when finished. |
+| Rex | Disposable plain-text editor buffer inside a new terminal pane | Check normal editor detection. The terminal paste exception applies only to the three named apps. |
 | Slack and Messages | Only with permission, use an unsent self-draft in a test account | One replacement and no send. Delete the draft before leaving. |
 
 Each application needs a live result. Direct AX and verified paste both count as insertion. Record manual-only outcomes separately, including the displayed reason. Do not log a transcript or document content. The local browser fixture has no scripts, submit action or external resources. Reload the page to reset all fields.

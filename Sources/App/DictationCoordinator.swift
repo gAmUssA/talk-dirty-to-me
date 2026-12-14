@@ -225,10 +225,9 @@ extension DictationCoordinator {
             case .clipboard(let message):
                 preferences.issue = message
                 if session.lastFinished == request, !canCopy { feedback.present(.message(message)) }
-            case .unconfirmed:
+            case .unconfirmed, .checkPaste:
                 guard session.lastFinished == request else { return }
-                output.pending = result.text
-                feedback.present(.copy("Couldn’t confirm the paste. Check the field before copying."))
+                feedback.present(output.reviewPaste(result, brief: issue == .checkPaste))
             }
         }
         let display = output.feedback(for: result, outcome: outcome)
