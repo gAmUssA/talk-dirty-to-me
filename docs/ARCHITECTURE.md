@@ -22,6 +22,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Research tools | [0030 Isolated dictation trials](adr/0030-isolated-dictation-trials.md) · [0034 Script and spelling](adr/0034-script-and-spelling.md) |
 | Application and packaging | [0001 Native menu bar](adr/0001-native-application.md) · [0002 Package and Xcode targets](adr/0002-build-and-modules.md) · [0015 Local signing](adr/0015-local-bundle.md) · [0026 Release entitlements](adr/0026-release-entitlements.md) |
 | Distribution | [0041 Signed disk image](adr/0041-macos-distribution.md) · [0042 GitHub and Homebrew](adr/0042-release-and-cask.md) |
+| Product site | [0043 Static project site on gamov.io](adr/0043-product-site.md) |
 | Session and controls | [0003 Request ownership](adr/0003-session-ownership.md) · [0009 Microphone](adr/0009-microphone-input.md) · [0023 Shortcut cancellation](adr/0023-hold-cancellation.md) · [0040 Dock and app switcher](adr/0040-dock-and-app-switcher.md) |
 | Storage | [0005 Model location](adr/0005-model-storage.md) · [0007 Preferences](adr/0007-settings.md) · [0016 Access](adr/0016-model-folder-access.md) · [0018 Compatibility](adr/0018-record-compatibility.md) · [0039 Transfer progress](adr/0039-model-transfer-progress.md) |
 | Model loading | [0004 Local inference](adr/0004-local-models.md) · [0020 Tokenizer validation](adr/0020-tokenizer-digest.md) · [0022 BF16 Parakeet](adr/0022-parakeet-bfloat16.md) · [0037 GigaAM Multilingual v2](adr/0037-static-gigaam-runtime.md) |

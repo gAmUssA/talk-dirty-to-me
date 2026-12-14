@@ -1,0 +1,133 @@
+"use strict";
+
+function drawWave(canvas) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const { width, height } = canvas;
+  ctx.fillStyle = "#ffd1ad";
+  ctx.fillRect(0, 0, width, height);
+
+  // Draw the waveform once. Motion stays inside the example and its replay control.
+  function ribbon(count, color, weight, heightAt) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    for (let n = 0; n < count; n++) {
+      ctx.beginPath();
+      for (let x = -1; x <= width + 2; x += 3) {
+        const y = heightAt(x / width, n / (count - 1)) * height;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  const turn = Math.PI * 2;
+  ribbon(98, "#ff5935", 2.4, (x, t) => {
+    const a = Math.sin(turn * (x * 1.38 + .08 * t));
+    return .32 + t * .22 + (.27 - .1 * t) * a + .05 * Math.cos(turn * (x * 3.1 - t * .26));
+  });
+  ribbon(104, "#ea3021", 2.75, (x, t) => {
+    const a = Math.sin(turn * (x * 1.03 + .32 + t * .21));
+    return .47 + t * .37 + .25 * a - .115 * Math.cos(turn * (1.83 * x - .15 * t));
+  });
+  ribbon(74, "#b61d1b", 1.85, (x, t) => {
+    const a = Math.sin(turn * (x * .93 + .56 - .28 * t));
+    return .98 - t * .22 + .23 * a - .09 * Math.sin(turn * (1.52 * x + .33 * t));
+  });
+}
+
+function setUpExample() {
+  const demo = document.querySelector(".demo");
+  const phrase = demo.querySelector("#phrase");
+  const replay = demo.querySelector(".replay");
+  const languages = demo.querySelector(".switch");
+  const meter = demo.querySelector(".meter");
+  const announcement = demo.querySelector("figcaption");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const examples = {
+    both: "Проверь pull request и пришли мне ссылку.",
+    en: "Review the pull request and send me a link.",
+    ru: "Проверь изменения и пришли мне ссылку.",
+  };
+  let timer;
+
+  for (const [index, height] of [5, 10, 18, 9, 15, 21, 12, 6, 11, 5].entries()) {
+    const bar = document.createElement("i");
+    bar.style.height = height + "px";
+    bar.style.setProperty("--delay", -index * .11 + "s");
+    meter.append(bar);
+  }
+
+  function play() {
+    clearTimeout(timer);
+    const selection = languages.querySelector(":checked").value;
+    const lang = selection === "en" ? "en" : "ru";
+    const words = examples[selection].split(" ");
+    let count = reduced.matches ? words.length : 1;
+    phrase.parentElement.lang = lang;
+    phrase.replaceChildren();
+    announcement.textContent = "";
+    demo.classList.add("playing");
+
+    function write() {
+      const visible = words.slice(0, count);
+      phrase.replaceChildren();
+      visible.forEach((word, index) => {
+        if (index) phrase.append(" ");
+        if (selection === "both" && (word === "pull" || word === "request")) {
+          const term = document.createElement("strong");
+          term.lang = "en";
+          term.textContent = word;
+          phrase.append(term);
+        } else {
+          phrase.append(word);
+        }
+      });
+      if (count < words.length) {
+        count++;
+        timer = setTimeout(write, 225);
+      } else {
+        demo.classList.remove("playing");
+        announcement.lang = lang;
+        announcement.replaceChildren(...Array.from(phrase.childNodes, node => node.cloneNode(true)));
+      }
+    }
+    write();
+  }
+
+  languages.addEventListener("change", play);
+  replay.addEventListener("click", play);
+  languages.hidden = false;
+  replay.hidden = false;
+}
+
+function setUpCopy() {
+  const copy = document.querySelector(".copy");
+  const status = document.querySelector(".copy-status");
+  const code = document.querySelector(".command code");
+  copy.hidden = false;
+  copy.addEventListener("click", async () => {
+    if (typeof navigator.clipboard?.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = "Homebrew command copied.";
+        return;
+      } catch (error) {
+        if (!["NotAllowedError", "SecurityError", "AbortError"].includes(error.name)) throw error;
+      }
+    }
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    if (!selection) {
+      status.textContent = "Select the command and copy it.";
+      return;
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+    status.textContent = "Command selected. Use Copy or ⌘C.";
+  });
+}
+
+drawWave(document.querySelector(".sound"));
+setUpExample();
+setUpCopy();

@@ -1,14 +1,36 @@
-# Talk Dirty to Me
+# [![Talk Dirty to Me · English and Russian dictation for Mac](site/readme.svg)](https://gamov.io/talk-dirty-to-me/)
 
-Local English and Russian dictation for Apple silicon Macs running macOS 15 or later. Start and finish with **⌥ Space**. **Esc** discards the current recording or pending recognition. The waveform in the menu bar opens settings and controls.
+**Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-Click the Dock icon or switch with **⌘Tab** to return to the last page. **⌘W** closes the window and keeps dictation available. **⌘,** opens Dictation settings. **⌘Q** quits.
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.1/TalkDirtyToMe-0.1.0-preview.1-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
-[Application plan](docs/APP-PLAN.md) · [Measured results](docs/BENCHMARKS.md) · [Hex and model comparisons](docs/HEX-REVIEW.md) · [Manual checks](docs/VALIDATION.md) · [Architecture decisions](docs/ARCHITECTURE.md)
+## Install the preview
 
-## Use the local app
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.1) carries an Apple Development signature. It has no Apple notarization ticket. macOS may block launch even if Homebrew completes the install. You can [build locally](#build-from-source) or wait for a notarized release.
 
-1. Open `dist/Talk Dirty to Me.app` on the build Mac. The ZIP contains the same locally signed app. Keep the app at a stable path for macOS permissions. It requires Apple silicon. The ZIP excludes the models.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.1/TalkDirtyToMe-0.1.0-preview.1-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+
+```sh
+brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
+```
+
+Speech models download separately. Start with **GigaAM Multilingual v2** for mixed speech. The 828 MB model can live on your Mac or an external drive. Choose **Multilingual** first, then try the English hint for technical terms.
+
+## Start dictating
+
+| Action | Shortcut or control |
+| --- | --- |
+| Start or finish | <kbd>⌥ Space</kbd> or the waveform menu |
+| Cancel a recording or recognition | <kbd>Esc</kbd> |
+| Return to the last page | <kbd>⌘ Tab</kbd> or the Dock icon |
+| Change the shortcut or enable hold to talk | <kbd>⌘ ,</kbd> |
+| Close the window and keep dictating | <kbd>⌘ W</kbd> |
+| Quit | <kbd>⌘ Q</kbd> |
+
+<details>
+<summary><b>Walk through first launch, permissions and practice</b></summary>
+
+1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
 2. In **Welcome**, switch between English, Russian and Both to see sample text. Click **Get Started**. The examples use no microphone.
 3. In **Speech**, choose **Select GigaAM** for mixed English and Russian. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download 827.5 MB**. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
 4. In **Access**, choose **Allow Microphone…** when ready. To type directly in other apps, choose **Set Up Accessibility…** and enable Talk Dirty to Me under System Settings → Privacy & Security → Accessibility. Reopen the app if macOS asks. You can practice or use manual copy without Accessibility.
@@ -21,6 +43,21 @@ The [local comparison instructions](docs/LIVE-TRIAL.md) cover the optional resea
 
 Choose a different shortcut, hold to talk, an input device, feedback sounds or launch at login in **Dictation**. Recordings finish at 60 seconds. A short tap or steady noise can trigger “No speech detected.” To quit, choose **Quit Talk Dirty to Me** from the waveform menu.
 
+</details>
+
+## How it compares with Hex
+
+[Hex](https://github.com/anomalyco/hex#readme) helped inspire this app. Both transcribe on your device. Here’s where the choices differ.
+
+| | Talk Dirty to Me | Hex |
+| --- | --- | --- |
+| Platforms | Apple silicon Macs | Mac, Windows and Linux |
+| English and Russian | GigaAM Multilingual v2 with optional language hints, plus MLX and Apple Speech options | Multilingual options including Parakeet v3, plus GigaAM v3 for Russian |
+| Editing | Verbatim, Natural and Clean, with optional local Apple Intelligence or Qwen cleanup | Vocabulary, custom scripts and per-app output rules |
+| History | No recording archive or transcript history | Searchable history for seven days by default |
+
+The [Hex review](docs/HEX-REVIEW.md) links to the implementations. Our [measurements](docs/HEX-MEASUREMENTS.md) compare speech models on the same audio. They don’t rank the two apps.
+
 ## Models and styles
 
 **We recommend GigaAM Multilingual v2 for mixing English and Russian.** Choose **Select GigaAM** in **AI Models** or the guide’s **Speech** step. **Storage** lists the download first. If it is already installed, selecting it loads the local copy. Choosing a model keeps your text editor and permission choices intact.
@@ -28,6 +65,9 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). Try the **English** hint for technical terms in Russian sentences. On [337 mixed readings](docs/BENCHMARKS.md#multilingual-recommendation), GigaAM kept 85.7% of marked English terms without a hint and 90.0% with English. English conditioning increased errors on Russian-only speech. The mixed recordings have one reader. Check your own phrases in **Practice**.
 
 Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it keeps ordinary pauses inside a sentence and uses a [bilingual hint](docs/adr/0027-speech-context.md) when the whole recording stays together. Turn this option off for continuous decoding without the hint. GigaAM has its own language hints. Switching back to Qwen restores the pause preference.
+
+<details>
+<summary><b>Compare downloads and run the model verification tool</b></summary>
 
 | Local download | Role | Approximate size |
 | --- | --- | ---: |
@@ -51,6 +91,8 @@ swift run model-tool list
 swift run model-tool install gigaam
 swift run model-tool verify gigaam
 ```
+
+</details>
 
 ## Privacy and delivery
 
@@ -77,12 +119,18 @@ Run `make run` from the project root. Stop the local app with `make stop`. Use `
 | `make test` | Run Swift package tests and native integration tests |
 | `make lint` | Check Swift formatting and [SwiftLint 0.65.1](https://github.com/realm/SwiftLint/releases/tag/0.65.1) |
 | `make package` | Create `dist/Talk Dirty to Me.zip`, extract it and verify the app |
+| `make dmg` | Create and mount a local disk image with an Applications shortcut |
+| `make check-release` | Run the [release rehearsal](docs/RELEASING.md#rehearse-locally) with the pinned tools |
 | `make check-package` | Verify the local app signature and compare its entitlements with the source file |
 | `make verify` | Run both linters, both test suites, the benchmark build and packaging |
 
 The bundle uses local ad hoc signing and the hardened runtime. Rebuilding can trigger another privacy prompt. Public distribution requires separate signing and notarization.
 
 ## Development
+
+[Product plan](docs/APP-PLAN.md) · [Architecture decisions](docs/ARCHITECTURE.md) · [Release and signing guide](docs/RELEASING.md) · [Manual checks](docs/VALIDATION.md)
+
+The [product site](https://gamov.io/talk-dirty-to-me/) uses plain HTML, CSS and JavaScript. Open `site/index.html` directly to try it. With [Node 22 or later](https://nodejs.org/) and [Chrome](https://www.google.com/chrome/) installed, run `cd Tests/Site && npm ci --ignore-scripts && npm test`. The tests use the lockfile’s Playwright Core and the installed browser. Run with `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` from the same directory to verify the deployment.
 
 Run `beans prime` and check `beans list --json` before changing code. Keep the active bean’s checklist current. Record durable design decisions in numbered documents under [docs/adr](docs/adr). Supersede decisions explicitly. Edit `project.yml` and `Dependencies.resolved` to update the native build.
 
