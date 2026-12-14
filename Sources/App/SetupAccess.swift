@@ -19,11 +19,9 @@ struct SetupAccess: View {
     @State private var requestedInsertion = false
 
     private var insertionHint: String {
-        if preferences.allowsInsertion { return "Dictation can replace the selection at your cursor." }
-        if requestedInsertion {
-            return "Turn on Talk Dirty to Me under Privacy & Security → Accessibility. Then return here."
-        }
-        return "Accessibility is optional. Without it, choose Copy after dictating and paste the text yourself."
+        preferences.allowsInsertion
+            ? "Put your cursor in another app. Choose Check Editor from the waveform menu to test it."
+            : "Typing access is optional. You can always choose Copy and paste the text yourself."
     }
 
     var body: some View {
@@ -59,11 +57,8 @@ struct SetupAccess: View {
                 ) {
                     if preferences.allowsInsertion {
                         StatusLabel(title: "Allowed", ready: true)
-                    } else if requestedInsertion {
-                        Button("Open Settings…") { preferences.openPrivacy("Accessibility") }
-                            .accessibilityLabel("Open Accessibility settings")
-                    } else {
-                        Button("Set Up Accessibility…") {
+                    } else if !requestedInsertion {
+                        Button("Set Up Typing…") {
                             requestedInsertion = true
                             preferences.requestInsertion()
                         }
@@ -75,6 +70,8 @@ struct SetupAccess: View {
                         "Allow temporary paste when direct insertion fails", isOn: preferences.binding(\.autoPaste))
                     Text("Temporary paste uses your clipboard. Clipboard managers may save the text.")
                         .font(.callout).foregroundStyle(GuideColor.detail)
+                } else if requestedInsertion {
+                    TypingAccessHelp(preferences: preferences)
                 }
             }
             .guideInset()
@@ -82,7 +79,7 @@ struct SetupAccess: View {
                 Label("No saved audio or transcript history", systemImage: "lock")
                     .foregroundStyle(GuideColor.detail)
                 Spacer()
-                Button("Check Again") { preferences.refresh() }
+                Button("Refresh Devices") { preferences.refresh() }
             }
             .font(.callout)
         }

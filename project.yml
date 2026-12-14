@@ -77,6 +77,9 @@ targets:
       base:
         PRODUCT_NAME: Talk Dirty to Me
         PRODUCT_MODULE_NAME: TalkDirtyToMe
+        DICTATION_IDENTITY: "-"
+        CODE_SIGN_IDENTITY: "$(DICTATION_IDENTITY)"
+        DEVELOPMENT_TEAM: "$(DICTATION_TEAM)"
         PRODUCT_BUNDLE_IDENTIFIER: com.gamov.TalkDirtyToMe
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: "0.1.0"

@@ -73,6 +73,10 @@ func capture(_ view: NSView, name: String) throws {
     #expect(unrelated.items.first?.title == "Other")
     let menu = status.menu
     #expect(menu.items.first?.title == "Start Dictation")
+    let check = try #require(menu.item(withTitle: "Check Editor"))
+    #expect(check.isEnabled)
+    #expect(check.action != nil)
+    #expect(check.toolTip == "Check the cursor and permissions without recording or typing.")
     #expect(menu.item(withTitle: "Natural")?.state == .on)
     #expect(menu.item(withTitle: "Settings…")?.keyEquivalent == ",")
     let index = menu.indexOfItem(withTitle: "Clean")

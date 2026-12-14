@@ -1,0 +1,63 @@
+import ApplicationServices
+import Foundation
+
+struct EditorSelection {
+    let range: CFRange?
+    let enabled: Bool?
+    let editable: Bool?
+    let writesSelection: Bool?
+    let writesValue: Bool?
+
+    var supportsEditing: Bool {
+        enabled != false && editable != false
+            && (writesSelection == true || writesValue == true || editable == true)
+    }
+
+    private static func unpack(_ raw: AnyObject) -> CFRange? {
+        guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        let boxed = unsafeDowncast(raw, to: AXValue.self)
+        var range = CFRange()
+        guard AXValueGetType(boxed) == .cfRange, AXValueGetValue(boxed, .cfRange, &range),
+            range.location >= 0, range.length >= 0, range.length < NSNotFound - range.location
+        else { return nil }
+        return range
+    }
+
+    // Some editors expose only the plural attribute. A multi-cursor edit can touch unrelated text.
+    static func decode(_ single: AnyObject, _ multiple: AnyObject) -> CFRange? {
+        if AXMetadata.absent(multiple) { return unpack(single) }
+        guard let items = multiple as? [AnyObject] else { return nil }
+        if items.isEmpty, let caret = unpack(single), caret.length == 0 { return caret }
+        guard items.count == 1, let only = unpack(items[0]) else { return nil }
+        if AXMetadata.absent(single) { return only }
+        guard let primary = unpack(single), primary.location == only.location, primary.length == only.length
+        else { return nil }
+        return primary
+    }
+
+    static func read(_ element: AXUIElement) -> Self? {
+        let names = [
+            kAXEnabledAttribute, "AXEditable", kAXIsEditableAttribute, kAXSelectedTextRangeAttribute,
+            kAXSelectedTextRangesAttribute
+        ]
+        guard let values = AXMetadata.read(names, from: element),
+            values.prefix(3).allSatisfy({ $0 is Bool || AXMetadata.absent($0) })
+        else { return nil }
+        let flags = values[1...2].compactMap { $0 as? Bool }
+        let editable = flags.contains(false) ? false : flags.first
+        let range = decode(values[3], values[4])
+        let selection = writable(element, kAXSelectedTextAttribute)
+        let value = selection == true ? nil : writable(element, kAXValueAttribute)
+        return Self(
+            range: range, enabled: values[0] as? Bool, editable: editable,
+            writesSelection: selection, writesValue: value)
+    }
+
+    private static func writable(_ element: AXUIElement, _ attribute: String) -> Bool? {
+        var writable = DarwinBoolean(false)
+        guard AXUIElementIsAttributeSettable(element, attribute as CFString, &writable) == .success else {
+            return nil
+        }
+        return writable.boolValue
+    }
+}

@@ -11,6 +11,11 @@ final class Feedback {
         case processing
         case message(String)
         case copy(String)
+        case accessRequired(copy: Bool, notice: String? = nil)
+
+        static func accessMessage(notice: String?) -> String {
+            [EditorCheck.unavailable(.accessibility).message, notice].compactMap { $0 }.joined(separator: " ")
+        }
     }
 
     static let barCount = 26
@@ -27,6 +32,16 @@ final class Feedback {
         levels.removeFirst()
         levels.append(level.isFinite ? min(1, max(0, level)) : 0)
         self.elapsed = max(0, min(elapsed, AudioClip.maximumSeconds))
+    }
+
+    func accessGranted() {
+        guard case .accessRequired(let copy, let notice) = display else { return }
+        if copy {
+            let detail = "Typing access is on. Copy this result. Start a new dictation at your cursor."
+            present(.copy([detail, notice].compactMap { $0 }.joined(separator: " ")))
+        } else {
+            present(.message("Typing access is on. Return to your text field and choose Check Editor again."))
+        }
     }
 
     func present(_ value: Display) {

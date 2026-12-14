@@ -11,14 +11,14 @@ private struct GuideFixture {
     let coordinator: DictationCoordinator
     let settings: SettingsWindow
 
-    init() throws {
+    init(checkInsertion: @escaping () -> Bool = { TextInsertionService.authorized }) throws {
         _ = NSApplication.shared
         domain = "setup-window-tests-\(UUID().uuidString)"
         let userDefaults = UserDefaults(suiteName: domain)
         defaults = try #require(userDefaults)
         root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         coordinator = DictationCoordinator(
-            preferences: PreferencesController(store: PreferenceStore(defaults)),
+            preferences: PreferencesController(store: PreferenceStore(defaults), checkInsertion: checkInsertion),
             library: ModelLibrary(location: ModelLocation(base: root)))
         settings = SettingsWindow(coordinator: coordinator)
     }
@@ -65,6 +65,56 @@ private func control(_ id: String, in element: AnyObject) -> AnyObject? {
         if let match = control(id, in: child as AnyObject) { return match }
     }
     return nil
+}
+
+@MainActor @Test func accessButtonShowsRecoveryForThisCopyAndRechecksPermission() async throws {
+    NSApplication.shared.finishLaunching()
+    var trusted = false
+    let fixture = try GuideFixture(checkInsertion: { trusted })
+    defer { fixture.close() }
+    let coordinator = fixture.coordinator
+    let settings = fixture.settings
+    let window = settings.window
+    window.setContentSize(window.contentMinSize)
+    let panel = RecordingPanel(coordinator: coordinator) {
+        settings.navigation.page = .privacy
+        window.orderFront(nil)
+    }
+    defer { panel.show(.hidden) }
+    coordinator.feedback.changed = { [weak panel] in panel?.show($0) }
+    coordinator.feedback.present(.accessRequired(copy: true))
+    let app = AXUIElementCreateApplication(getpid())
+    var windows: CFTypeRef?
+    try #require(AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success)
+    await Task.yield()
+    let host = try #require(panel.contentView)
+    try capture(host, name: "TypingAccessPanel")
+    let access = try #require(control("recording.access", in: host))
+    #expect(access.accessibilityPerformPress?() == true)
+    #expect(settings.navigation.page == .privacy)
+    #expect(window.isVisible)
+    let contents = try #require(window.contentView)
+    await Task.yield()
+    try capture(contents, name: "TypingRecovery")
+    let reveal = try #require(control("typing.reveal", in: contents))
+    #expect(reveal.accessibilityLabel?() == "Show App in Finder")
+    let refresh = try #require(control("typing.refresh", in: contents))
+    #expect(refresh.accessibilityPerformPress?() == true)
+    await Task.yield()
+    try capture(contents, name: "TypingDenied")
+    #expect(!coordinator.preferences.allowsInsertion)
+    #expect(control("typing.denied", in: contents) != nil)
+    #expect(coordinator.feedback.display == .accessRequired(copy: true))
+    trusted = true
+    let again = try #require(control("typing.refresh", in: contents))
+    #expect(again.accessibilityPerformPress?() == true)
+    #expect(coordinator.preferences.allowsInsertion)
+    #expect(
+        coordinator.feedback.display
+            == .copy("Typing access is on. Copy this result. Start a new dictation at your cursor."))
+    try capture(host, name: "TypingGranted")
+    #expect(control("recording.access", in: host) == nil)
+    #expect(coordinator.phase == .idle)
 }
 
 @MainActor @Test func firstRunOffersGigaAMBeforeAnyModelIsInstalled() async throws {

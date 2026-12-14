@@ -24,6 +24,7 @@ import Testing
     }
     let secret = field(subrole: "AXSecureTextField")
     #expect(secret.secure)
+    #expect(field(role: "AXSecureTextField").secure)
     #expect(!secret.allows(secret, sameElement: true))
     #expect(!field(role: "AXWindow").editable)
 }
@@ -40,7 +41,7 @@ import Testing
         #expect(!invalid.allows(invalid, sameElement: true))
         #expect(!invalid.allows(caret, sameElement: true))
         #expect(!caret.allows(invalid, sameElement: true))
-        #expect(!invalid.confirmsPaste(in: field(1), sameElement: true, utf16Count: 1))
+        #expect(!invalid.confirmsInsertion(in: field(1), sameElement: true, utf16Count: 1))
     }
 }
 
@@ -122,15 +123,15 @@ import Testing
     let original = field(5, length: 9)
     let length = "я🥝".utf16.count
     let expected = field(8)
-    #expect(original.confirmsPaste(in: expected, sameElement: true, utf16Count: length))
-    #expect(!original.confirmsPaste(in: expected, sameElement: false, utf16Count: length))
+    #expect(original.confirmsInsertion(in: expected, sameElement: true, utf16Count: length))
+    #expect(!original.confirmsInsertion(in: expected, sameElement: false, utf16Count: length))
     for rejected in [field(nil), field(7), field(8, length: 1), field(8, pid: 4), field(8, secure: true)] {
-        #expect(!original.confirmsPaste(in: rejected, sameElement: true, utf16Count: length))
+        #expect(!original.confirmsInsertion(in: rejected, sameElement: true, utf16Count: length))
     }
     for start in [field(nil), field(-1), field(Int.max), field(5, secure: true)] {
-        #expect(!start.confirmsPaste(in: expected, sameElement: true, utf16Count: length))
+        #expect(!start.confirmsInsertion(in: expected, sameElement: true, utf16Count: length))
     }
-    #expect(!original.confirmsPaste(in: original, sameElement: true, utf16Count: 0))
+    #expect(!original.confirmsInsertion(in: original, sameElement: true, utf16Count: 0))
 }
 
 @Test(.timeLimit(.minutes(1))) @MainActor func automaticLeaseRestoresBeforeItReports() async throws {

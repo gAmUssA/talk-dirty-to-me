@@ -8,14 +8,18 @@ import Testing
     defer {
         do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
     }
-    let coordinator = DictationCoordinator(library: library)
+    let preferences = PreferencesController(checkInsertion: { false })
+    let coordinator = DictationCoordinator(preferences: preferences, library: library)
     let application = NSApplication.shared
     let originalKeyWindow = application.keyWindow
-    let panel = RecordingPanel(coordinator: coordinator)
+    let panel = RecordingPanel(coordinator: coordinator) { Issue.record("Unexpected request to open Privacy") }
     #expect(!panel.canBecomeKey)
     #expect(!panel.canBecomeMain)
     #expect(panel.styleMask.contains(.nonactivatingPanel))
-    let states: [Feedback.Display] = [.preparing, .recording, .processing, .message("Ready"), .copy("Copy text")]
+    let states: [Feedback.Display] = [
+        .preparing, .recording, .processing, .message("Ready"), .copy("Copy text"),
+        .accessRequired(copy: false), .accessRequired(copy: true)
+    ]
     for display in states {
         coordinator.feedback.present(display)
         if display == .recording {
@@ -27,6 +31,9 @@ import Testing
         if display == .recording {
             let host = try #require(panel.contentView)
             try capture(host, name: "Recording")
+        } else if case .accessRequired(let copy, _) = display {
+            let host = try #require(panel.contentView)
+            try capture(host, name: copy ? "InsertionAccess" : "CheckAccess")
         }
         #expect(panel.isVisible)
         #expect(!panel.isKeyWindow)
@@ -37,7 +44,82 @@ import Testing
     #expect(Feedback.Display.recording.announcement?.contains("Escape") == true)
     #expect(Feedback.Display.processing.announcement == "Transcribing.")
     #expect(Feedback.Display.copy("Check the field.").announcement?.contains("Copy or Discard") == true)
+    #expect(Feedback.Display.accessRequired(copy: false).announcement?.contains("Choose Access for setup.") == true)
+    #expect(Feedback.Display.accessRequired(copy: true).announcement?.contains("Access, Copy or Discard") == true)
     panel.show(.hidden)
     #expect(!panel.isVisible)
     try coordinator.close()
+}
+
+@MainActor @Test func typingAccessTracksTheRunningCopyWithoutReplayingText() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let library = ModelLibrary(location: ModelLocation(base: root))
+    defer {
+        do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
+    }
+    var trusted = false
+    let preferences = PreferencesController(checkInsertion: { trusted })
+    let coordinator = DictationCoordinator(preferences: preferences, library: library)
+    let feedback = coordinator.feedback
+    var output = DictationOutput()
+    let transcript = Transcript("Сохрани Swift", notice: "Check the transcript.")
+    let pending = output.feedback(for: transcript, outcome: .accessRequired)
+    #expect(pending == .accessRequired(copy: true, notice: "Check the transcript."))
+    #expect(output.pending == "Сохрани Swift")
+    feedback.present(pending)
+    preferences.refreshInsertion()
+    #expect(!preferences.allowsInsertion)
+    #expect(feedback.display == pending)
+    trusted = true
+    await preferences.waitForInsertionAccess()
+    #expect(preferences.allowsInsertion)
+    #expect(
+        feedback.display
+            == .copy(
+                "Typing access is on. Copy this result. Start a new dictation at your cursor. Check the transcript."
+            ))
+    #expect(coordinator.phase == .idle)
+    #expect(output.pending == "Сохрани Swift")
+    trusted = false
+    preferences.refreshInsertion()
+    #expect(!preferences.allowsInsertion)
+    feedback.present(.accessRequired(copy: false))
+    trusted = true
+    preferences.refreshInsertion()
+    #expect(
+        feedback.display
+            == .message("Typing access is on. Return to your text field and choose Check Editor again."))
+    for state in [Feedback.Display.hidden, .recording, .copy("Check the field."), .message("Copied.")] {
+        feedback.present(state)
+        preferences.refreshInsertion()
+        #expect(feedback.display == state)
+    }
+    try coordinator.close()
+}
+
+@MainActor @Test func onlyManualDeliveryRetainsTextAndExplainsTheFailure() {
+    let result = Transcript("Test", notice: "Notice.")
+    for outcome in [InsertionResult.inserted, .pastePosted] {
+        var output = DictationOutput()
+        let success = output.feedback(for: result, outcome: outcome)
+        #expect(success == .message("Notice."))
+        #expect(output.pending == nil)
+        let silent = output.feedback(for: Transcript("Text"), outcome: outcome)
+        #expect(silent == .hidden)
+    }
+    var output = DictationOutput()
+    let blocked = output.feedback(for: result, outcome: .blocked)
+    #expect(blocked == .message("Secure field detected. Dictation discarded."))
+    #expect(output.pending == nil)
+    let manual = output.feedback(for: result, outcome: .manual("Changed."))
+    #expect(manual == .copy("Changed. Notice."))
+    #expect(output.pending == "Test")
+}
+
+@Test func typingPermissionNamesMatchTheSystemSettingsVersion() {
+    #expect(TypingAccess.pane(major: 15, minor: 7) == "Accessibility")
+    #expect(TypingAccess.pane(major: 26, minor: 4) == "Accessibility")
+    #expect(TypingAccess.pane(major: 27, minor: 0) == "Device Control and Data Access")
+    #expect(TypingAccess.pane(major: 27, minor: 2) == "Device Control and Data Access")
+    #expect(TypingAccess.pane(major: 27, minor: 3) == "System & App Protection Override")
 }

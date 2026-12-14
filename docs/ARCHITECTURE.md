@@ -4,11 +4,11 @@ The [application plan](APP-PLAN.md) describes the product. The decisions below d
 
 ## A dictation session
 
-1. The menu or registered shortcut starts a request. The coordinator snapshots its settings, presents the nonactivating panel and binds the destination. Practice uses a transient result in the focused guide. For an editor, a protected field blocks the session and a missing selection limits delivery to manual copy.
+1. The menu or registered shortcut starts a request. The coordinator snapshots its settings, presents the nonactivating panel and binds the destination. Practice uses a transient result in the focused guide. The editor detector checks foreground focus, control ancestry and a single selection. Protected input blocks the session. Missing evidence limits delivery to manual copy. **Check Editor** runs the same detector without recording or writing.
 2. An authorized microphone feeds an in-memory buffer for at most one minute. Finishing stops the input device. The app converts the samples to mono 16 kHz and checks the signal.
 3. The selected recognizer returns text. Apple Speech uses the selected locale. MLX models can decode phrases around pauses. GigaAM keeps the same optional language hint throughout a recording. Beyond 25 seconds, it can start a fresh session at a pause. One actor serializes speech recognition and local Qwen cleanup.
 4. Verbatim returns the recognizer output. Natural applies local formatting. Clean can ask an eligible editor to approve specific deletions. A failure with no compatible editor preserves the original words.
-5. The coordinator checks the request and destination again. Practice returns to the guide before the editor path. For an editor it tries selected-text replacement, then an optional targeted paste with a temporary clipboard lease. Ambiguous writes never trigger a second automatic attempt. A new request invalidates old results.
+5. The coordinator checks the request and destination again. Practice returns to the guide before the editor path. Direct replacement and optional paste both require the same app, window when exposed, control and original selection. The detector checks the expected cursor movement after either operation. Only paste uses a temporary clipboard lease. Ambiguous writes never trigger a second automatic attempt. A new request invalidates old results.
 
 ## First launch
 
@@ -28,7 +28,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Model loading | [0004 Local inference](adr/0004-local-models.md) · [0020 Tokenizer validation](adr/0020-tokenizer-digest.md) · [0022 BF16 Parakeet](adr/0022-parakeet-bfloat16.md) · [0037 GigaAM Multilingual v2](adr/0037-static-gigaam-runtime.md) |
 | Recognition and evaluation | [0008 Benchmarks](adr/0008-evaluation.md) · [0021 Languages](adr/0021-language-choice.md) · [0027 Sentence context](adr/0027-speech-context.md) · [0029 Signal checks](adr/0029-signal-check.md) · [0038 Long GigaAM recordings](adr/0038-gigaam-long-recordings.md) |
 | Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
-| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0028 Selection and ownership](adr/0028-caret-and-paste-ownership.md) |
+| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0028 Selection and ownership](adr/0028-caret-and-paste-ownership.md) · [0044 Editor detection](adr/0044-editor-focus.md) · [0045 Typing access](adr/0045-typing-access.md) |
 
 ## Proposal
 

@@ -24,7 +24,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         switch display {
         case .preparing, .recording: (icon, description) = ("record.circle.fill", "Recording")
         case .processing: (icon, description) = ("ellipsis.circle", "Transcribing")
-        case .copy: (icon, description) = ("doc.on.doc", "Text ready to copy")
+        case .copy, .accessRequired(copy: true, notice: _):
+            (icon, description) = ("doc.on.doc", "Text ready to copy")
         default: (icon, description) = ("waveform", "Talk Dirty to Me")
         }
         let image = NSImage(systemSymbolName: icon, accessibilityDescription: description)
@@ -36,6 +37,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === self.menu else { return }
         menu.removeAllItems()
+        coordinator.preferences.refreshInsertion()
         let settings = coordinator.preferences.value
         let locked = coordinator.busy || coordinator.library.modifying
         switch coordinator.phase {
@@ -53,6 +55,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             add("Discard Text", #selector(cancelRecording), symbol: "xmark")
         } else if coordinator.busy {
             add("Cancel Dictation", #selector(cancelRecording), symbol: "xmark")
+        } else {
+            let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor")
+            check.toolTip = "Check the cursor and permissions without recording or typing."
         }
         label((settings.holdToTalk ? "Hold " : "Press ") + settings.shortcut.title)
         menu.addItem(.separator())
@@ -90,6 +95,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggle() { coordinator.handle(.toggle) }
+    @objc private func checkEditor() { coordinator.checkEditor() }
     @objc private func cancelRecording() { coordinator.discard() }
     @objc private func copyText() { coordinator.copy() }
     @objc private func settingsWindow() { openSettings?(.dictation) }

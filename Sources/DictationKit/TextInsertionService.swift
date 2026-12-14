@@ -10,6 +10,7 @@ public enum PasteIssue: Equatable, Sendable {
 public enum InsertionResult: Equatable, Sendable {
     case inserted, pastePosted
     case manual(String)
+    case accessRequired
     case blocked
 }
 
@@ -19,9 +20,13 @@ struct FieldState: Equatable {
     let subrole: String?
     let selection: CFRange?
     let protected: Bool
+    var customEditor = false
 
-    var secure: Bool { protected || subrole == kAXSecureTextFieldSubrole }
-    var editable: Bool { [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) }
+    var secure: Bool { protected || role == kAXSecureTextFieldSubrole || subrole == kAXSecureTextFieldSubrole }
+    static func textRole(_ role: String) -> Bool {
+        [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXSearchFieldSubrole].contains(role)
+    }
+    var editable: Bool { Self.textRole(role) || (customEditor && [kAXGroupRole, "AXWebArea"].contains(role)) }
 
     var hasValidSelection: Bool {
         guard let selection, selection.location >= 0, selection.length >= 0 else { return false }
@@ -32,14 +37,15 @@ struct FieldState: Equatable {
         lhs.pid == rhs.pid && lhs.role == rhs.role && lhs.subrole == rhs.subrole
             && lhs.selection?.location == rhs.selection?.location
             && lhs.selection?.length == rhs.selection?.length && lhs.protected == rhs.protected
+            && lhs.customEditor == rhs.customEditor
     }
 
     func allows(_ current: Self, sameElement: Bool) -> Bool {
         sameElement && !secure && !current.secure && editable && hasValidSelection && self == current
     }
 
-    func confirmsPaste(in current: Self, sameElement: Bool, utf16Count: Int) -> Bool {
-        guard sameElement, !secure, !current.secure, editable, pid == current.pid,
+    func confirmsInsertion(in current: Self, sameElement: Bool, utf16Count: Int) -> Bool {
+        guard sameElement, !secure, !current.secure, editable, current.editable, pid == current.pid,
             hasValidSelection, current.hasValidSelection,
             role == current.role, subrole == current.subrole, let before = selection,
             let after = current.selection, utf16Count > 0, after.length == 0
@@ -52,81 +58,87 @@ struct FieldState: Equatable {
 @MainActor
 public final class TextInsertionService {
     public struct Target {
-        fileprivate let element: AXUIElement
-        fileprivate let state: FieldState
+        fileprivate let editor: FocusedEditor<AXUIElement>
+
+        fileprivate var element: AXUIElement { editor.element }
+        fileprivate var state: FieldState { editor.state }
     }
 
     public enum Destination {
         case editable(Target)
         case secure
         case manual
+        case unavailable(EditorIssue)
     }
 
-    private let clipboard = ClipboardLease()
-    public init() {}
+    private let clipboard: ClipboardLease
+    private let foreground: () -> FocusResult<AXUIElement>
+
+    public convenience init() {
+        let editor = ForegroundEditor()
+        self.init(board: .general, foreground: editor.capture)
+    }
+
+    init(board: NSPasteboard, foreground: @escaping () -> FocusResult<AXUIElement>) {
+        clipboard = ClipboardLease(board: board)
+        self.foreground = foreground
+    }
 
     public static var authorized: Bool { AXIsProcessTrusted() }
 
-    public func capture() -> Destination {
-        guard !IsSecureEventInputEnabled() else { return .secure }
-        guard Self.authorized, let front = NSWorkspace.shared.frontmostApplication,
-            front.processIdentifier != ProcessInfo.processInfo.processIdentifier
-        else { return .manual }
-        let app = AXUIElementCreateApplication(front.processIdentifier)
-        guard AXUIElementSetMessagingTimeout(app, 0.10) == .success,
-            let focused = attribute(app, kAXFocusedUIElementAttribute),
-            CFGetTypeID(focused) == AXUIElementGetTypeID()
-        else { return .manual }
-        let element = unsafeDowncast(focused, to: AXUIElement.self)
-        var pid: pid_t = 0
-        guard AXUIElementSetMessagingTimeout(element, 0.10) == .success,
-            AXUIElementGetPid(element, &pid) == .success, pid == front.processIdentifier,
-            let control = ControlSnapshot<AXUIElement>.read(element)
-        else { return .manual }
-        switch FieldProtection.assess(control, read: ControlSnapshot<AXUIElement>.read) {
-        case .secure: return .secure
-        case .unknown: return .manual
-        case .clear: break
+    public func editorStatus(allowPaste: Bool) -> EditorCheck {
+        switch foreground() {
+        case .found(let editor): .ready(editor.readiness(allowPaste: allowPaste))
+        case .secure: .secure
+        case .unavailable(let issue): .unavailable(issue)
         }
-        let state = FieldState(
-            pid: pid, role: control.role, subrole: control.subrole,
-            selection: selection(element), protected: control.protected
-        )
-        guard state.editable, state.hasValidSelection, attribute(element, kAXEnabledAttribute) as? Bool != false
-        else { return .manual }
-        return .editable(Target(element: element, state: state))
     }
 
-    private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value
+    public func capture() -> Destination {
+        switch foreground() {
+        case .secure: .secure
+        case .unavailable(let issue): .unavailable(issue)
+        case .found(let editor): .editable(Target(editor: editor))
+        }
     }
 
-    private func selection(_ element: AXUIElement) -> CFRange? {
-        guard let raw = attribute(element, kAXSelectedTextRangeAttribute),
-            CFGetTypeID(raw) == AXValueGetTypeID()
-        else { return nil }
-        let value = unsafeDowncast(raw, to: AXValue.self)
-        var range = CFRange()
-        guard AXValueGetType(value) == .cfRange, AXValueGetValue(value, .cfRange, &range) else { return nil }
-        return range
+    private enum Validation {
+        case ready(Target)
+        case stop(InsertionResult)
     }
 
-    private func check(_ target: Target) -> InsertionResult? {
+    private func check(_ target: Target) -> Validation {
+        switch capture() {
+        case .secure: return .stop(.blocked)
+        case .editable(let current)
+        where target.state.allows(
+            current.state, sameElement: target.editor.sameControl(as: current.editor)
+        ): return .ready(current)
+        case .unavailable(.accessibility): return .stop(.accessRequired)
+        case .unavailable(let issue): return .stop(.manual(issue.message))
+        default: return .stop(.manual(EditorIssue.changed.message))
+        }
+    }
+
+    static func manualResult(for original: Destination = .manual, when current: Destination) -> InsertionResult {
+        if case .secure = current { return .blocked }
+        if case .unavailable(.accessibility) = current { return .accessRequired }
+        if case .unavailable(.accessibility) = original {
+            return .manual("Typing access changed. Copy this result and start again at your cursor.")
+        }
+        if case .unavailable(let issue) = original { return .manual(issue.message) }
+        return .manual("No editable field was available. Copy the text manually.")
+    }
+
+    private func confirmation(_ target: Target, utf16Count: Int) -> InsertionResult {
         switch capture() {
         case .secure: return .blocked
         case .editable(let current)
-        where target.state.allows(
-            current.state, sameElement: CFEqual(target.element, current.element)
-        ): return nil
-        default: return .manual("The destination changed. Copy your text when ready.")
+        where target.state.confirmsInsertion(
+            in: current.state, sameElement: target.editor.sameControl(as: current.editor), utf16Count: utf16Count
+        ): return .inserted
+        default: return .manual("Insertion could not be confirmed. Check the destination before copying.")
         }
-    }
-
-    static func manualResult(when current: Destination) -> InsertionResult {
-        if case .secure = current { return .blocked }
-        return .manual("No editable field was available. Copy the text manually.")
     }
 
     public func deliver(
@@ -134,16 +146,18 @@ public final class TextInsertionService {
         report: @escaping @MainActor (PasteIssue) -> Void
     ) -> InsertionResult {
         if case .secure = destination { return .blocked }
-        guard case .editable(let target) = destination else {
-            return Self.manualResult(when: capture())
+        guard case .editable(let original) = destination else {
+            return Self.manualResult(for: destination, when: capture())
         }
-        if let mismatch = check(target) { return mismatch }
-        let key = kAXSelectedTextAttribute as CFString
-        var writable = DarwinBoolean(false)
-        if AXUIElementIsAttributeSettable(target.element, key, &writable) == .success, writable.boolValue {
-            if let mismatch = check(target) { return mismatch }
+        let target: Target
+        switch check(original) {
+        case .ready(let current): target = current
+        case .stop(let outcome): return outcome
+        }
+        if target.editor.canReplaceSelection {
+            let key = kAXSelectedTextAttribute as CFString
             let result = AXUIElementSetAttributeValue(target.element, key, text as CFString)
-            if result == .success { return .inserted }
+            if result == .success { return confirmation(target, utf16Count: text.utf16.count) }
             if result != .attributeUnsupported && result != .notImplemented {
                 return .manual("Insertion could not be confirmed. Check the destination before copying.")
             }
@@ -163,7 +177,7 @@ public final class TextInsertionService {
         else { return .manual("Could not prepare a paste.") }
         do {
             try clipboard.begin(text)
-            if let mismatch = check(target) {
+            if case .stop(let mismatch) = check(target) {
                 try clipboard.restore()
                 return mismatch
             }
@@ -179,14 +193,7 @@ public final class TextInsertionService {
             clipboard.finishAfterPaste { [weak self] error in
                 if let error { report(.clipboard(error)) }
                 guard let self else { return }
-                switch capture() {
-                case .secure: return
-                case .editable(let current)
-                where target.state.confirmsPaste(
-                    in: current.state, sameElement: CFEqual(target.element, current.element), utf16Count: count
-                ): return
-                default: report(.unconfirmed)
-                }
+                if case .manual = confirmation(target, utf16Count: count) { report(.unconfirmed) }
             }
             return .pastePosted
         } catch {

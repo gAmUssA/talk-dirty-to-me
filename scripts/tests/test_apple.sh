@@ -20,6 +20,11 @@ main() {
     reject 'positive numeric' "${driver[@]}" require_build 0
     reject 'ten-character' scripts/dmg.sh verify "$image" "$version" "$build" ''
     reject 'code failed to satisfy' "${driver[@]}" verify_identity "$app" "$team"
+    accept make check-development-team APPLE_TEAM_ID="$team"
+    reject 'ten-character' make development APPLE_TEAM_ID=
+    reject 'ten-character' make development APPLE_TEAM_ID=invalid
+    reject 'ten-character' "${driver[@]}" verify_development "$app" invalid
+    reject 'Expected Apple Development' "${driver[@]}" verify_development "$app" "$team"
     ditto "$app" "$scratch/Hidden.app"
     plutil -insert LSUIElement -bool YES "$scratch/Hidden.app/Contents/Info.plist"
     codesign --force --sign - --options runtime --entitlements Resources/Dictation.entitlements "$scratch/Hidden.app" >&2

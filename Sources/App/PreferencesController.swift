@@ -13,12 +13,19 @@ final class PreferencesController {
     private(set) var inputs: [InputDevice] = []
     private(set) var microphonePermission = Microphone.permission
     var allowsRecording: Bool { microphonePermission == .authorized }
-    private(set) var allowsInsertion = TextInsertionService.authorized
+    private(set) var allowsInsertion: Bool
+    private let checkInsertion: () -> Bool
+    @ObservationIgnored var didGrantInsertion: (() -> Void)?
     var issue: String?
     @ObservationIgnored var didChange: ((Preferences, Preferences) throws -> Void)?
 
-    init(store: PreferenceStore = PreferenceStore()) {
+    init(
+        store: PreferenceStore = PreferenceStore(),
+        checkInsertion: @escaping () -> Bool = { TextInsertionService.authorized }
+    ) {
         self.store = store
+        self.checkInsertion = checkInsertion
+        allowsInsertion = checkInsertion()
         do { value = try store.load() } catch {
             needsReset = true
             issue = "Your previous settings could not be read. Reset them to save new preferences."
@@ -52,7 +59,7 @@ final class PreferencesController {
 
     func refresh() {
         microphonePermission = Microphone.permission
-        allowsInsertion = TextInsertionService.authorized
+        refreshInsertion()
         inputs = allowsRecording ? InputDevice.devices() : []
         login = SMAppService.mainApp.status == .enabled
     }
@@ -68,17 +75,44 @@ final class PreferencesController {
         }
     }
 
+    func refreshInsertion() {
+        allowsInsertion = checkInsertion()
+        if allowsInsertion { didGrantInsertion?() }
+    }
+
+    func waitForInsertionAccess() async {
+        refreshInsertion()
+        for _ in 0..<120 {
+            guard !allowsInsertion, !Task.isCancelled else { return }
+            do {
+                try await Task.sleep(for: .seconds(1))
+            } catch is CancellationError {
+                return
+            } catch {
+                issue = "Couldn’t refresh typing access. Choose Check Again in Privacy."
+                return
+            }
+            guard !Task.isCancelled else { return }
+            refreshInsertion()
+        }
+    }
+
     func requestInsertion() {
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        allowsInsertion = AXIsProcessTrustedWithOptions(options)
-        if allowsInsertion { openPrivacy("Accessibility") }
+        _ = AXIsProcessTrustedWithOptions(options)
+        refreshInsertion()
+    }
+
+    func revealApp() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 
     func openPrivacy(_ pane: String) {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)"),
             NSWorkspace.shared.open(url)
         else {
-            issue = "Open System Settings → Privacy & Security → \(pane)."
+            let name = pane == "Accessibility" ? TypingAccess.pane : pane
+            issue = "Open System Settings → Privacy & Security → \(name)."
             return
         }
     }

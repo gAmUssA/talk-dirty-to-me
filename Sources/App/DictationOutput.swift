@@ -44,6 +44,21 @@ struct DictationOutput {
         }
     }
 
+    mutating func feedback(for result: Transcript, outcome: InsertionResult) -> Feedback.Display {
+        switch outcome {
+        case .inserted, .pastePosted:
+            return result.notice.map(Feedback.Display.message) ?? .hidden
+        case .accessRequired:
+            pending = result.text
+            return .accessRequired(copy: true, notice: result.notice)
+        case .manual(let reason):
+            pending = result.text
+            return .copy([reason, result.notice].compactMap { $0 }.joined(separator: " "))
+        case .blocked:
+            return .message("Secure field detected. Dictation discarded.")
+        }
+    }
+
     mutating func end(_ request: UUID, display: Feedback.Display) {
         guard active?.id == request else { return }
         if practicing, case .message(let error) = display { issue = error }
