@@ -3,7 +3,7 @@ import ApplicationServices
 import Carbon.HIToolbox
 
 extension EditorFocus where Element == AXUIElement {
-    static func live(pid: pid_t) -> Self {
+    static func live(pid: pid_t, host: EditorProcess.Host = .editor) -> Self {
         Self(
             belongsToApp: { element in
                 var owner: pid_t = 0
@@ -16,35 +16,80 @@ extension EditorFocus where Element == AXUIElement {
                 else { return nil }
                 return unsafeDowncast(result, to: AXUIElement.self)
             },
-            read: ControlSnapshot.read, selection: EditorSelection.read)
+            read: ControlSnapshot.read, selection: EditorSelection.read, host: host)
     }
 }
 
 @MainActor
 final class ForegroundEditor {
+    struct Focus {
+        let owner: EditorProcess
+        let element: AXUIElement?
+    }
+
     private var prepared: NSRunningApplication?
     private let system = AXUIElementCreateSystemWide()
 
     func capture() -> FocusResult<AXUIElement> {
         guard !IsSecureEventInputEnabled() else { return .secure }
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
-        guard let front = NSWorkspace.shared.frontmostApplication, front != .current, !front.isTerminated else {
-            return .unavailable(.focus)
-        }
-        let pid = front.processIdentifier
-        let app = AXUIElementCreateApplication(pid)
         // The timeout on the system element applies only to Accessibility calls from this process.
         guard AXUIElementSetMessagingTimeout(system, 0.10) == .success else { return .unavailable(.inaccessible) }
-        let ready = prepare(front, app: app)
-        let result = EditorFocus.live(pid: pid).resolve(
-            pid: pid, application: app, system: system)
+        guard let focus = systemFocus(), let process = NSRunningApplication(processIdentifier: focus.owner.pid),
+            !process.isTerminated
+        else { return .unavailable(.focus) }
+        let pid = focus.owner.pid
+        let app = AXUIElementCreateApplication(pid)
+        let ready = prepare(process, app: app)
+        let result = EditorFocus.live(pid: pid, host: focus.owner.host).resolve(
+            pid: pid, application: app, system: system, systemFocus: focus.element)
         if case .secure = result { return .secure }
         guard !IsSecureEventInputEnabled() else { return .secure }
-        guard !front.isTerminated, NSWorkspace.shared.frontmostApplication == front else {
-            return .unavailable(.changed)
-        }
+        guard !process.isTerminated, let current = systemFocus(), current.owner == focus.owner,
+            focus.owner.host == .editor || current.element == focus.element
+        else { return .unavailable(.changed) }
+        guard !IsSecureEventInputEnabled() else { return .secure }
+        guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         if case .unavailable(.focus) = result, !ready { return .unavailable(.inaccessible) }
         return result
+    }
+
+    private func systemFocus() -> Focus? {
+        let names = [kAXFocusedUIElementAttribute, kAXFocusedApplicationAttribute]
+        guard
+            let values = AXMetadata.individually(
+                names,
+                read: { key, value in
+                    AXUIElementCopyAttributeValue(system, key as CFString, &value)
+                })
+        else { return nil }
+        let front = NSWorkspace.shared.frontmostApplication.map {
+            EditorProcess(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier)
+        }
+        return Self.resolve(front: front, values: values, ownPID: NSRunningApplication.current.processIdentifier)
+    }
+
+    static func resolve(front: EditorProcess?, values: [AnyObject], ownPID: pid_t) -> Focus? {
+        guard values.count == 2 else { return nil }
+        var links: [(element: AXUIElement, owner: EditorProcess)?] = []
+        for value in values {
+            if AXMetadata.absent(value) {
+                links.append(nil)
+                continue
+            }
+            guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            let element = unsafeDowncast(value, to: AXUIElement.self)
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success,
+                let process = NSRunningApplication(processIdentifier: pid), !process.isTerminated
+            else { return nil }
+            links.append((element, EditorProcess(pid: pid, bundleID: process.bundleIdentifier)))
+        }
+        guard
+            let owner = EditorProcess.destination(
+                front: front, focused: links[0]?.owner, application: links[1]?.owner, ownPID: ownPID)
+        else { return nil }
+        return Focus(owner: owner, element: links[0]?.element)
     }
 
     private func prepare(_ process: NSRunningApplication, app: AXUIElement) -> Bool {

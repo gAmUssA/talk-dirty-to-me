@@ -59,6 +59,15 @@ struct DictationOutput {
         }
     }
 
+    mutating func reviewPaste(_ result: Transcript, brief: Bool) -> Feedback.Display {
+        pending = result.text
+        let message =
+            brief
+            ? "Paste sent. Check the destination before copying."
+            : "Couldn’t confirm the paste. Check the field before copying."
+        return .copy([message, result.notice].compactMap { $0 }.joined(separator: " "), brief: brief)
+    }
+
     mutating func end(_ request: UUID, display: Feedback.Display) {
         guard active?.id == request else { return }
         if practicing, case .message(let error) = display { issue = error }

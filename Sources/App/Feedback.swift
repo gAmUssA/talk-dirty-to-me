@@ -10,8 +10,15 @@ final class Feedback {
         case recording
         case processing
         case message(String)
-        case copy(String)
+        case copy(String, brief: Bool = false)
         case accessRequired(copy: Bool, notice: String? = nil)
+
+        var expires: Bool {
+            switch self {
+            case .message, .copy(_, brief: true): true
+            default: false
+            }
+        }
 
         static func accessMessage(notice: String?) -> String {
             [EditorCheck.unavailable(.accessibility).message, notice].compactMap { $0 }.joined(separator: " ")
@@ -53,7 +60,7 @@ final class Feedback {
         }
         display = value
         changed?(value)
-        if case .message = value {
+        if value.expires {
             expiry = Task { [weak self] in
                 do {
                     try await Task.sleep(for: .seconds(5))

@@ -170,6 +170,8 @@ Never redirect audio or text to a cloud service.
 
 - Use **Check Editor** to test focus and permission without recording or reading document text.
 - Prefer direct Accessibility insertion after verifying the original window, field and selection.
+- Target [Spotlight search](adr/0049-spotlight-focus.md) when it owns focus. If the panel closes, keep the text for Copy.
+- In [Terminal, iTerm2 and Ghostty](adr/0050-terminal-paste.md), paste one line into the same focused pane only. Leave Return to the user.
 - Offer temporary paste with safe clipboard restoration when enabled. Check the resulting caret and never repeat an uncertain write.
 - Preserve selections and normal replacement behavior.
 - Reject secure password fields.
@@ -221,7 +223,7 @@ See [latency, memory and feedback measurements](BENCHMARKS.md#five-second-latenc
 - Benchmark each speech and text engine independently.
 - Test Apple Intelligence enabled, disabled, unavailable and unsupported-language scenarios.
 - Verify automatic fallback preserves the original language and meaning.
-- Test actual insertion in TextEdit, Safari, Chrome, Slack, Messages, VS Code, JetBrains IDEs, Terminal and Rex.
+- Test actual insertion in TextEdit, Safari, Chrome, Slack, Messages, VS Code, JetBrains IDEs, Spotlight, Terminal, iTerm2, Ghostty and Rex.
 - Verify cancellation, clipboard restoration, permission denial, model failures and offline operation.
 
 ### Defaults

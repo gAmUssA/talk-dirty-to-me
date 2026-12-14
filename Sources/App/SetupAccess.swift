@@ -67,7 +67,7 @@ struct SetupAccess: View {
                 }
                 if preferences.allowsInsertion {
                     Toggle(
-                        "Allow temporary paste when direct insertion fails", isOn: preferences.binding(\.autoPaste))
+                        "Allow temporary paste in editors and terminals", isOn: preferences.binding(\.autoPaste))
                     Text("Temporary paste uses your clipboard. Clipboard managers may save the text.")
                         .font(.callout).foregroundStyle(GuideColor.detail)
                 } else if requestedInsertion {

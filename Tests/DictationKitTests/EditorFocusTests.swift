@@ -12,6 +12,7 @@ private struct AccessibilityTree {
     ]
     var links = ["app": "field"]
     var window: String? = "window"
+    var host: EditorProcess.Host = .editor
     var selections = [
         "field": EditorSelection(
             range: CFRange(location: 3, length: 2), enabled: true, editable: nil, writesSelection: true,
@@ -26,8 +27,8 @@ private struct AccessibilityTree {
                 return key == kAXFocusedUIElementAttribute ? links[origin] : nil
             },
             read: { controls[$0] },
-            selection: { selections[$0] })
-        return reader.resolve(pid: 77, application: "app", system: "system")
+            selection: { selections[$0] }, host: host)
+        return reader.resolve(pid: 77, application: "app", system: "system", systemFocus: links["system"])
     }
 
     mutating func add(_ id: String, _ role: String, parent: String?, protected: Bool = false) {
@@ -103,6 +104,110 @@ private struct AccessibilityTree {
     #expect(tree.failure() == .changed)
     tree.links = ["app": "missing"]
     #expect(tree.failure() == .inaccessible)
+}
+
+@Test func aSystemWindowMayResolveOnlyItsOwnExplicitlyFocusedControl() throws {
+    for host in [EditorProcess.Host.terminal, .spotlight] {
+        var tree = AccessibilityTree()
+        tree.host = host
+        tree.selections["field"] = EditorSelection(
+            range: CFRange(), enabled: true, editable: true, writesSelection: true, writesValue: nil)
+        tree.links["system"] = "window"
+        let target = try #require(tree.editor())
+        #expect(target.element == "field")
+        #expect(target.window == "window")
+        tree.window = "other window"
+        #expect(tree.failure() == .changed)
+        tree.add("other window", kAXWindowRole, parent: nil)
+        tree.add("field", kAXTextAreaRole, parent: "other window")
+        #expect(tree.failure() == .changed)
+        tree.links.removeValue(forKey: "app")
+        #expect(tree.failure() == .focus)
+    }
+}
+
+@Test func terminalPanesUseOnlyPasteAndRequireTheSameWindowAndSelection() throws {
+    var tree = AccessibilityTree()
+    tree.selections["field"] = EditorSelection(
+        range: CFRange(), enabled: true, editable: false, writesSelection: false, writesValue: false)
+    #expect(tree.failure() == .readOnly)
+    tree.host = .terminal
+    let pane = try #require(tree.editor())
+    #expect(!pane.canReplaceSelection)
+    #expect(pane.state.terminalPane)
+    #expect(
+        pane.readiness(allowPaste: true)
+            == "Terminal pane found. Dictation pastes one line without pressing Return.")
+    #expect(pane.readiness(allowPaste: false).contains("Enable it in Privacy"))
+    tree.selections["field"] = EditorSelection(
+        range: CFRange(), enabled: true, editable: true, writesSelection: true, writesValue: true)
+    #expect(tree.editor()?.canReplaceSelection == false)
+    tree.selections["field"] = EditorSelection(
+        range: nil, enabled: true, editable: nil, writesSelection: nil, writesValue: nil, rangeOmitted: true)
+    let omitted = try #require(tree.editor())
+    #expect(omitted.state.allows(omitted.state, sameElement: true))
+    #expect(!omitted.state.allows(pane.state, sameElement: true))
+    #expect(!omitted.state.allows(omitted.state, sameElement: false))
+    tree.selections["field"]?.rangeOmitted = false
+    #expect(tree.failure() == .selection)
+    tree.selections["field"] = EditorSelection(
+        range: CFRange(location: 0, length: 2), enabled: true, editable: nil, writesSelection: nil, writesValue: nil
+    )
+    #expect(tree.failure() == .selection)
+    tree.selections["field"] = EditorSelection(
+        range: CFRange(), enabled: false, editable: nil, writesSelection: nil, writesValue: nil)
+    #expect(tree.failure() == .readOnly)
+    tree.selections["field"] = EditorSelection(
+        range: CFRange(), enabled: true, editable: nil, writesSelection: nil, writesValue: nil)
+    tree.add("field", kAXTextFieldRole, parent: "window")
+    #expect(tree.failure() == .readOnly)
+    tree.add("field", kAXTextAreaRole, parent: nil)
+    #expect(tree.failure() == .inaccessible)
+    tree.add("field", kAXTextAreaRole, parent: "window")
+    tree.add("fragment", kAXStaticTextRole, parent: "field")
+    tree.links["system"] = "fragment"
+    #expect(tree.failure() == .focus)
+    tree.links["system"] = "field"
+    tree.add("window", kAXWindowRole, parent: nil, protected: true)
+    guard case .secure = tree.resolve() else {
+        Issue.record("Terminal paste must respect protected ancestors")
+        return
+    }
+}
+
+@Test func spotlightUsesTheSystemSearchFieldAndNeverFallsThroughToAnotherEditor() throws {
+    var tree = AccessibilityTree()
+    tree.host = .spotlight
+    tree.controls["search"] = AccessibilityTree.Control(
+        role: kAXTextFieldRole, subrole: kAXSearchFieldSubrole, protected: false, parent: "window")
+    tree.links["system"] = "search"
+    tree.selections["search"] = tree.selections["field"]
+    let search = try #require(tree.editor())
+    #expect(search.element == "search")
+    #expect(search.canReplaceSelection)
+    #expect(search.readiness(allowPaste: false) == "Spotlight search found. Dictation can type here.")
+    tree.selections["search"] = EditorSelection(
+        range: nil, enabled: true, editable: nil, writesSelection: nil, writesValue: nil, rangeOmitted: true)
+    let masked = try #require(tree.editor())
+    #expect(!masked.canReplaceSelection)
+    #expect(masked.readiness(allowPaste: true) == "Spotlight search found. Dictation uses temporary paste.")
+    #expect(masked.readiness(allowPaste: false).contains("Enable it in Privacy"))
+    #expect(!search.state.allows(masked.state, sameElement: true))
+    tree.selections["search"]?.rangeOmitted = false
+    #expect(tree.failure() == .selection)
+    tree.selections["search"] = EditorSelection(
+        range: CFRange(), enabled: true, editable: false, writesSelection: false, writesValue: false)
+    #expect(tree.failure() == .readOnly)
+    tree.links["system"] = "other process"
+    #expect(tree.failure() == .changed)
+    tree.add("result", kAXButtonRole, parent: "window")
+    tree.links["system"] = "result"
+    #expect(tree.failure() == .focus)
+    tree.add("result", kAXTextFieldRole, parent: "window", protected: true)
+    guard case .secure = tree.resolve() else {
+        Issue.record("A protected Spotlight target must block dictation")
+        return
+    }
 }
 
 @Test func knownSecureAncestorsWinOverNestedFocusAndInsertionHints() {

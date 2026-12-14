@@ -18,6 +18,7 @@ import Testing
     #expect(panel.styleMask.contains(.nonactivatingPanel))
     let states: [Feedback.Display] = [
         .preparing, .recording, .processing, .message("Ready"), .copy("Copy text"),
+        .copy("Paste sent. Check the destination before copying.", brief: true),
         .accessRequired(copy: false), .accessRequired(copy: true)
     ]
     for display in states {
@@ -31,6 +32,9 @@ import Testing
         if display == .recording {
             let host = try #require(panel.contentView)
             try capture(host, name: "Recording")
+        } else if case .copy(_, brief: true) = display {
+            let host = try #require(panel.contentView)
+            try capture(host, name: "PasteCheck")
         } else if case .accessRequired(let copy, _) = display {
             let host = try #require(panel.contentView)
             try capture(host, name: copy ? "InsertionAccess" : "CheckAccess")
@@ -114,6 +118,24 @@ import Testing
     let manual = output.feedback(for: result, outcome: .manual("Changed."))
     #expect(manual == .copy("Changed. Notice."))
     #expect(output.pending == "Test")
+}
+
+@MainActor @Test func unverifiedTerminalPastesKeepOneManualCopyWithABriefPrompt() {
+    var output = DictationOutput()
+    let result = Transcript("Check Swift", notice: "Check wording.")
+    let brief = output.reviewPaste(result, brief: true)
+    #expect(brief == .copy("Paste sent. Check the destination before copying. Check wording.", brief: true))
+    #expect(brief.expires)
+    #expect(brief.announcement?.contains("Copy or Discard") == true)
+    #expect(output.pending == "Check Swift")
+    #expect(output.start(UUID(), practice: false) { .manual })
+    #expect(output.pending == nil)
+    let persistent = output.reviewPaste(Transcript("Keep this"), brief: false)
+    #expect(persistent == .copy("Couldn’t confirm the paste. Check the field before copying."))
+    #expect(!persistent.expires)
+    #expect(output.pending == "Keep this")
+    #expect(Feedback.Display.message("Ready").expires)
+    #expect(!Feedback.Display.hidden.expires)
 }
 
 @Test func typingPermissionNamesMatchTheSystemSettingsVersion() {
