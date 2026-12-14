@@ -1,0 +1,137 @@
+SHELL := /bin/bash
+.NOTPARALLEL:
+.PHONY: build run stop reset generate runtime bench core-test integration-test test lint package check-package verify dmg
+.PHONY: lint-release check-release
+
+PROJECT := TalkDirtyToMe.xcodeproj
+LOCK := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+PRODUCTS := .build/Xcode/Build/Products/Release
+NAME := Talk Dirty to Me
+BUILT := $(PRODUCTS)/$(NAME).app
+APP := dist/$(NAME).app
+ZIP := dist/$(NAME).zip
+DRIVER = $(if $(AXBUILD),"$(AXBUILD)")
+RUNTIME := .build/GigaAMRuntime
+# Review the project-local CMake tool monthly alongside the decoder.
+CMAKE = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" uvx --no-python-downloads --from cmake==3.31.6 cmake
+XCODE = $(DRIVER) xcodebuild -project $(PROJECT) -derivedDataPath .build/Xcode \
+	-configuration Release -destination 'platform=macOS,arch=arm64' -disableAutomaticPackageResolution
+
+ifneq ($(strip $(AXBUILD)),)
+define check_build
+	@set -euo pipefail; \
+	if pgrep -lx xcodebuild; then \
+		echo 'An Xcode build is already running. Retry after it finishes.' >&2; exit 1; \
+	else rc=$$?; [[ $$rc = 1 ]] || exit "$$rc"; fi
+endef
+else
+check_build :=
+endif
+
+define verify_signature
+	codesign --verify --deep --strict "$(1)"
+	xcrun lipo -verify_arch arm64 "$(1)/Contents/MacOS/$(NAME)"
+	test -s "$(1)/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
+	@set -euo pipefail; \
+	mode=$$(plutil -convert xml1 -o - "$(1)/Contents/Info.plist" | \
+		xmllint --xpath 'count(/plist/dict/key[.="LSUIElement" or .="LSBackgroundOnly"])' -); \
+	[[ "$$mode" == 0 ]] || { echo "App must support the Dock and Command-Tab" >&2; exit 1; }
+	test ! -e "$(1)/Contents/Frameworks/CTranscribe.framework"
+	@set -euo pipefail; \
+	xcrun nm -gU "$(1)/Contents/MacOS/$(NAME)" | grep -E ' T _transcribe_run$$' >/dev/null || \
+		{ echo "Missing statically linked GigaAM decoder" >&2; exit 1; }
+	cmp Sources/DictationKit/Models.json "$(1)/Contents/Resources/DictationKit_DictationKit.bundle/Contents/Resources/Models.json"
+	cmp Resources/Transcribe-Licenses.txt "$(1)/Contents/Resources/Transcribe-Licenses.txt"
+	@set -euo pipefail; \
+	codesign --display --entitlements - --xml "$(1)" | plutil -convert xml1 -o - - | \
+		cmp - <(plutil -convert xml1 -o - Resources/Dictation.entitlements) || \
+		{ echo "Signed entitlements differ from Resources/Dictation.entitlements" >&2; exit 1; }
+endef
+
+build: generate
+	$(check_build)
+	$(XCODE) -scheme TalkDirtyToMe $(if $(RELEASE_VERSION),MARKETING_VERSION="$(RELEASE_VERSION)" CURRENT_PROJECT_VERSION="$(RELEASE_BUILD)") build
+	cmp Dependencies.resolved "$(LOCK)"
+	$(call verify_signature,$(BUILT))
+
+runtime:
+	$(CMAKE) -S Native/GigaAMRuntime -B $(RUNTIME) -G 'Unix Makefiles' \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
+	$(CMAKE) --build $(RUNTIME) --target transcribe --parallel 8
+
+generate: runtime
+	xcodegen generate
+	mkdir -p "$(dir $(LOCK))"
+	cp Dependencies.resolved "$(LOCK)"
+
+run: build
+	open "$(BUILT)"
+
+stop:
+	@xcrun swift -e 'import AppKit; let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $$0).standardizedFileURL.path }; for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.gamov.TalkDirtyToMe") where paths.contains(app.bundleURL?.standardizedFileURL.path ?? "") { guard app.terminate() else { exit(1) } }' "$(BUILT)" "$(APP)"
+
+reset: stop generate
+	$(check_build)
+	$(XCODE) -scheme TalkDirtyToMe clean
+
+bench: generate
+	$(check_build)
+	$(XCODE) -scheme DictationBench build
+	cmp Dependencies.resolved "$(LOCK)"
+	test -x "$(PRODUCTS)/DictationBench"
+
+core-test:
+	$(check_build)
+	@set -euo pipefail; \
+	mkdir -p .build/Checks; results=$$(mktemp -d .build/Checks/Core.XXXXXXXX); \
+	$(DRIVER) swift test -Xswiftc -warnings-as-errors --xunit-output "$$results/core.xml"; \
+	report="$$results/core-swift-testing.xml"; \
+	if [[ ! -s "$$report" ]]; then report="$$results/core.xml"; fi; \
+	count=$$(xmllint --xpath 'count(//testcase)' "$$report"); \
+	skipped=$$(xmllint --xpath 'count(//testcase/skipped)' "$$report"); \
+	[[ "$$count" -gt 0 && "$$skipped" -eq 0 ]] || { echo 'Empty or skipped core tests.' >&2; exit 1; }; \
+	printf 'Core tests passed: %s\n' "$$count"
+
+integration-test: generate
+	$(check_build)
+	@set -euo pipefail; \
+	mkdir -p .build/Checks; results=$$(mktemp -d .build/Checks/Native.XXXXXXXX); \
+	$(XCODE) -scheme DictationIntegration -resultBundlePath "$$results/tests.xcresult" test; \
+	xcrun xcresulttool get test-results summary --path "$$results/tests.xcresult" > "$$results/summary.json"; \
+	count=$$(plutil -extract passedTests raw "$$results/summary.json"); \
+	skipped=$$(plutil -extract skippedTests raw "$$results/summary.json"); \
+	[[ "$$count" -gt 0 && "$$skipped" -eq 0 ]] || { echo 'Empty or skipped native tests.' >&2; exit 1; }; \
+	printf 'Native tests passed: %s\n' "$$count"
+
+test: core-test integration-test
+
+lint:
+	xcrun swift-format lint --strict --recursive Package.swift Sources Tests
+	swiftlint lint --strict --quiet Package.swift Sources Tests
+
+package: build
+	@set -euo pipefail; \
+	mkdir -p dist; stage=$$(mktemp -d dist/Bundle.XXXXXXXX); \
+	ditto -c -k --sequesterRsrc --keepParent "$(BUILT)" "$$stage/$(NAME).zip"; \
+	ditto -x -k "$$stage/$(NAME).zip" "$$stage"; \
+	codesign --verify --deep --strict "$$stage/$(NAME).app"; \
+	xcrun swift -e 'import Foundation; let fm = FileManager.default; let src = URL(fileURLWithPath: CommandLine.arguments[1]); let dest = URL(fileURLWithPath: CommandLine.arguments[2]); if fm.fileExists(atPath: dest.path) { _ = try fm.replaceItemAt(dest, withItemAt: src) } else { try fm.moveItem(at: src, to: dest) }' "$$stage/$(NAME).app" "$(APP)"; \
+	mv -f "$$stage/$(NAME).zip" "$(ZIP)"; \
+	rmdir "$$stage"
+	$(call verify_signature,$(APP))
+
+check-package:
+	$(call verify_signature,$(APP))
+
+dmg: package
+	scripts/dmg.sh preview "$(APP)" dist
+
+lint-release:
+	shfmt -d -i 4 -ci -bn scripts
+	shellcheck -x scripts/*.sh scripts/tests/*.sh
+	actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml
+
+check-release: lint-release dmg
+	scripts/run-tests.sh
+
+verify: lint test bench package

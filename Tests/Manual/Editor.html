@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dictation check</title>
+  <style>
+    :root { color-scheme: light dark; font: 17px/1.45 system-ui, sans-serif; }
+    body { max-width: 40rem; margin: 3rem auto; padding: 0 1.5rem; }
+    h1 { letter-spacing: -0.035em; }
+    label { display: block; margin: 1.6rem 0 0.4rem; font-weight: 600; }
+    textarea, input { display: block; box-sizing: border-box; width: 100%; padding: 0.7rem; border: 1px solid GrayText; border-radius: 0.5rem; font: inherit; }
+    :focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    small { display: block; margin-top: 0.6rem; }
+  </style>
+</head>
+<body>
+  <h1>Dictation check</h1>
+  <p>This local page has no submit controls. Use sample words only. Reload to reset the fields.</p>
+  <label for="first">Replace a selection</label>
+  <textarea id="first" rows="3" autocomplete="off" spellcheck="false">Before [replace me] after</textarea>
+  <small>Select the bracketed words and dictate. Both surrounding words should stay.</small>
+  <label for="second">Change focus while recording</label>
+  <textarea id="second" rows="3" autocomplete="off" spellcheck="false"></textarea>
+  <small>Start in the first field, then click here. Both fields should stay unchanged.</small>
+  <label for="readonly">Read-only text</label>
+  <input id="readonly" readonly value="This value should stay unchanged.">
+  <label for="secure">Secure field</label>
+  <input id="secure" type="password" autocomplete="off" aria-describedby="warning">
+  <small id="warning">Leave this field empty. With Accessibility enabled, the app should block dictation here. Never enter a real password.</small>
+</body>
+</html>

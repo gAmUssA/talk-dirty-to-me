@@ -1,0 +1,124 @@
+name: TalkDirtyToMe
+options:
+  minimumXcodeGenVersion: 2.46.0
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  DictationKit:
+    path: .
+  Audio:
+    url: https://github.com/Neywa-Labs/mlx-audio-swift.git
+    revision: ea001a1087a813abd1d73d7267fb9f807bddb319
+  LanguageModels:
+    url: https://github.com/ml-explore/mlx-swift-lm.git
+    exactVersion: 3.33.0
+  Arrays:
+    url: https://github.com/ml-explore/mlx-swift.git
+    exactVersion: 0.33.1
+  Transformers:
+    url: https://github.com/huggingface/swift-transformers.git
+    exactVersion: 1.4.0
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    ARCHS: arm64
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEAD_CODE_STRIPPING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+targetTemplates:
+  LocalInference:
+    platform: macOS
+    sources:
+      - Sources/Engines
+    settings:
+      base:
+        SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/.build/GigaAMRuntime/include"'
+        LIBRARY_SEARCH_PATHS: '$(inherited) "$(SRCROOT)/.build/GigaAMRuntime/lib"'
+        OTHER_LDFLAGS: "$(inherited) -lc++ -framework MetalKit -framework Accelerate"
+    dependencies:
+      - package: DictationKit
+      - framework: .build/GigaAMRuntime/lib/libtranscribe.a
+        embed: false
+      - framework: .build/GigaAMRuntime/lib/libggml.a
+        embed: false
+      - framework: .build/GigaAMRuntime/lib/libggml-cpu.a
+        embed: false
+      - framework: .build/GigaAMRuntime/lib/libggml-metal.a
+        embed: false
+      - framework: .build/GigaAMRuntime/lib/libggml-base.a
+        embed: false
+      - package: Audio
+        product: MLXAudioSTT
+      - package: Arrays
+        product: MLX
+      - package: LanguageModels
+        product: MLXLLM
+      - package: LanguageModels
+        product: MLXLMCommon
+      - package: Transformers
+        product: Tokenizers
+targets:
+  TalkDirtyToMe:
+    templates: [LocalInference]
+    type: application
+    productName: Talk Dirty to Me
+    sources:
+      - Sources/App
+      - Sources/Launcher
+      - path: Resources/Transcribe-Licenses.txt
+        buildPhase: resources
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
+        type: file
+    settings:
+      base:
+        PRODUCT_NAME: Talk Dirty to Me
+        PRODUCT_MODULE_NAME: TalkDirtyToMe
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamov.TalkDirtyToMe
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.1.0"
+        INFOPLIST_FILE: Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/Dictation.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+      configs:
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+    scheme:
+      gatherCoverageData: false
+  DictationBench:
+    templates: [LocalInference]
+    type: tool
+    sources: [Sources/Bench, Sources/App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamov.dictation.bench
+    scheme:
+      gatherCoverageData: false
+  DictationIntegration:
+    templates: [LocalInference]
+    type: bundle.unit-test
+    sources:
+      - Sources/App
+      - Tests/Integration
+      - Sources/Bench/Options.swift
+      - Sources/Bench/Measure.swift
+      - Sources/Bench/Fixtures.swift
+      - Sources/Bench/FeedbackProbe.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamov.dictation.integration
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  DictationIntegration:
+    build:
+      targets:
+        DictationIntegration: all
+    test:
+      config: Release
+      targets:
+        - DictationIntegration

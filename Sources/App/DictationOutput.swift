@@ -1,0 +1,57 @@
+import DictationKit
+import Foundation
+
+@MainActor
+struct DictationOutput {
+    private enum Destination {
+        case editor(TextInsertionService.Destination)
+        case practice
+    }
+
+    private var active: (id: UUID, destination: Destination)?
+    private(set) var sample: Transcript?
+    private(set) var issue: String?
+    var pending: String?
+
+    var practicing: Bool {
+        if case .practice = active?.destination { return true }
+        return false
+    }
+
+    mutating func start(
+        _ request: UUID, practice: Bool, capture: () -> TextInsertionService.Destination
+    ) -> Bool {
+        guard active == nil else { return false }
+        if practice {
+            clearSample()
+            active = (request, .practice)
+        } else {
+            pending = nil
+            let target = capture()
+            if case .secure = target { return false }
+            active = (request, .editor(target))
+        }
+        return true
+    }
+
+    mutating func receive(_ transcript: Transcript, for request: UUID) -> TextInsertionService.Destination? {
+        guard let active, active.id == request else { return nil }
+        switch active.destination {
+        case .editor(let destination): return destination
+        case .practice:
+            sample = transcript
+            return nil
+        }
+    }
+
+    mutating func end(_ request: UUID, display: Feedback.Display) {
+        guard active?.id == request else { return }
+        if practicing, case .message(let error) = display { issue = error }
+        active = nil
+    }
+
+    mutating func clearSample() {
+        sample = nil
+        issue = nil
+    }
+}

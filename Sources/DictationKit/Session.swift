@@ -1,0 +1,86 @@
+import Foundation
+
+public enum DictationPhase: String, Equatable, Sendable {
+    case idle, preparing, recording, processing
+}
+
+public struct DictationSession: Sendable {
+    public private(set) var phase = DictationPhase.idle
+    public private(set) var request: UUID?
+    public private(set) var lastFinished: UUID?
+    public private(set) var preferences = Preferences()
+    private var finishWhenReady = false
+
+    public init() {}
+
+    @discardableResult
+    public mutating func begin(_ settings: Preferences) -> UUID? {
+        guard phase == .idle else { return nil }
+        let identifier = UUID()
+        lastFinished = nil
+        request = identifier
+        preferences = settings
+        phase = .preparing
+        finishWhenReady = false
+        return identifier
+    }
+
+    public mutating func ready(_ id: UUID) -> Bool {
+        guard id == request, phase == .preparing else { return false }
+        phase = finishWhenReady ? .processing : .recording
+        return true
+    }
+
+    public mutating func stop() -> Bool {
+        if phase == .preparing { finishWhenReady = true }
+        guard phase == .recording else { return false }
+        phase = .processing
+        return true
+    }
+
+    public mutating func end(_ id: UUID) -> Bool {
+        guard id == request else { return false }
+        cancel()
+        lastFinished = id
+        return true
+    }
+
+    public mutating func cancel() {
+        request = nil
+        lastFinished = nil
+        phase = .idle
+        finishWhenReady = false
+    }
+}
+
+public struct AudioClip: Sendable {
+    public static let sampleRate = 16_000
+    public static let maximumSeconds = 60
+    public let samples: [Float]
+
+    static func isAudible(_ sample: Float) -> Bool { abs(sample) > 0.001 }
+
+    public init(samples: [Float]) throws {
+        guard samples.count <= Self.sampleRate * Self.maximumSeconds else { throw DictationError.tooLong }
+        guard !samples.isEmpty, samples.allSatisfy(\.isFinite) else { throw DictationError.invalidAudio }
+        guard samples.contains(where: Self.isAudible) else { throw DictationError.silence }
+        self.samples = samples
+    }
+    public var duration: Double { Double(samples.count) / Double(Self.sampleRate) }
+}
+
+public enum DictationError: LocalizedError, Equatable {
+    case invalidAudio, tooLong, silence, unavailable, missingSpeech, languageUnavailable, busy, noMic
+    public var errorDescription: String? {
+        switch self {
+        case .invalidAudio: "No usable audio. Check the microphone and try again."
+        case .tooLong: "Record up to one minute per dictation."
+        case .silence: "No speech detected. Check the microphone and try again."
+        case .unavailable: "This engine is unavailable on this Mac. Choose another model."
+        case .missingSpeech: "Install the language in Storage before dictating."
+        case .languageUnavailable: "This language is unavailable on this Mac. Choose a multilingual model."
+        case .busy: "The model is still finishing a previous request. Try again."
+        case .noMic: "The selected microphone is unavailable. Choose another input."
+        }
+    }
+}

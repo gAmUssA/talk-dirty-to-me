@@ -1,0 +1,87 @@
+# Validate a local Mac build
+
+Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
+
+## Checks on 2026-12-14
+
+The reference Mac ran macOS 27.0.1 on an Apple M5 Max with 64 GB. Version 0.1.0 (build 1) opened as a menu bar app. The packaged first launch showed the bilingual example on Welcome with Reduce Motion enabled. No microphone or Accessibility permission was granted by the checks.
+
+| Command or check | Result |
+| --- | --- |
+| `make verify check-package` | Both strict linters passed. 61 Swift package tests and 27 native Release tests passed with zero skips. The app and benchmark built. The same checks passed in a second source copy under a path containing spaces using `/usr/bin/make`. |
+| `codesign --verify --deep --strict "dist/Talk Dirty to Me.app"` | Passed for the extracted arm64 bundle. The hardened runtime is enabled. The only signed entitlement is audio input. |
+| `unzip -tq "dist/Talk Dirty to Me.zip"` | No errors. This is a local ad hoc build. |
+| `make run`, `make stop`, `make reset` | The original build ran from a fresh source copy with spaces in its path using system GNU Make. Stop succeeded and reset completed twice. |
+| `.build/debug/model-tool verify gigaam qwen17 qwen06 parakeet whisper cleanup` | All six pinned revisions verified on the external drive. The app and command line have separate permissions. |
+| `DictationBench status` | All five speech models and the Qwen text model installed. Apple Speech English ready and Russian unavailable. Apple Intelligence ready and able to handle English. Its Russian check returned false. |
+| GigaAM setup and download | An isolated settings window selected GigaAM in an empty folder, cancelled a real transfer and verified that staging was empty. The retry showed progress and installed all 827,548,800 bytes. The file matched the verified external copy byte for byte. Checking the populated folder required no download. |
+| GigaAM recognition | The offline [comparison](BENCHMARKS.md#multilingual-recommendation) covered all 477 public files. An isolated Release process switched through the five speech models and back, decoded a one-minute control, cancelled a running request, recovered, and tested Clean and Verbatim. |
+| GigaAM launch and quit | The extracted bundle matched the packaged app. The signed app launched with temporary preferences and outbound IP blocked. It exited normally both during model loading and after warm-up. |
+| Settings and panel | The five settings pages rendered in light and dark modes. The panel remained nonactivating during preparation, recording, processing and recovery tests. |
+| Setup guide | All five steps rendered at 725 × 550 in light appearance and 790 × 610 in dark appearance. Local window key equivalents advanced and went back. The tests covered shortcut rehearsal, denied or restricted states, pending drives, stale requests, waiting copy text, reopening, skip, finish and failed saves. |
+| Idle app window | After the packaged app launched, `top -l 31 -s 1 -pid "$pid" -stats pid,cpu,mem,threads,time` reported 0.0% CPU and 37M for all 30 intervals after the initial sample. This measures the app before loading a model. |
+| [Optional comparison tools](LIVE-TRIAL.md) | The offline trial ran all seven samples in four comparison modes. The worksheet passed WebKit and isolated Chrome checks with simulated text insertion. Both browsers verified all 11 rankings in the results viewer. Chrome also exercised Return to expand a row, light and dark layouts from 320 to 1,160 pixels wide and no off-page requests or browser storage. |
+| Editor fixture | A fresh Chrome profile loaded the four controls. An isolated WebKit view exercised selection replacement, focus, protected controls and reset on a second load. |
+
+Live microphone recording, cross-application delivery, macOS 15 and 26 runtime behavior, changes to Apple Intelligence settings and login after a restart remain manual checks. The local browser probes exercised the test page only. Treat the [performance results](BENCHMARKS.md) and the live checklist below separately.
+
+## What the automated checks cover
+
+| Check | Evidence and limits |
+| --- | --- |
+| `make lint` | Swift formatting and strict SwiftLint on the package, app, tools and tests |
+| `make core-test` | Audio conversion, noise checks, level buffer, denial and cancellation, shortcut state, manifests, checksums, record upgrades, bilingual styles, selection safety and isolated pasteboards |
+| `make integration-test` | Release build with the real engine adapters, missing data, benchmark arguments, offline fallback, menu behavior, window layouts and panel focus |
+| `make bench` | Builds the same speech and text implementations for measuring files without microphone access |
+| `make package` | Checks the package lock, arm64 code, signature, Metal library, catalog and freshly extracted ZIP |
+| `make check-package` | Checks the packaged signature, audio-only entitlement, statically linked decoder, licenses and catalog |
+| `make run`, `make stop`, `make reset` | Launch and quit a local build and clean generated build products. Run reset twice to check repeatability. |
+
+The Makefile rejects empty test runs and skipped cases. Native result bundles are under `.build/Checks/Native.*/tests.xcresult`. SwiftPM reports are in `.build/Checks/Core.*`. Cold builds on this Mac reported 117 C++17 extension warnings from MLX’s Metal headers and three unused declarations in transcribe.cpp. Beans `jbt0` and `p3hk` track them. The app’s Swift code compiles with warnings treated as errors. No warning suppression is configured.
+
+The release signal check rejected seven non-speech inputs for each of seven engine choices. It ran before checking model availability, including for unavailable Apple Speech Russian. Qwen 1.7B and Whisper recognized both one-word controls. See [ADR 0029](adr/0029-signal-check.md).
+
+The local checks include an offscreen `NSTextView` replacement, the secure subrole on an `NSSecureTextFieldCell` and a timed restoration on a private pasteboard. A process-local Carbon probe exercised the pressed and released event handlers, modified Escape, a registration conflict and teardown. It sent no input to another process.
+
+## Manual checks that require a consenting user
+
+Use an empty document and harmless sample words. Work with one copy of the app at its final path. Leave other people’s conversations and real password fields alone. Record the build, OS, language, destination, result and failure category in the live-validation bean. Do not include dictated text.
+
+1. Open the app. Verify that the waveform appears and the guide opens on first use. Switch example languages. Close and reopen the app before finishing. The guide should appear again. Navigate with Return and ⌘←. Test the shortcut on Controls and verify that the keycaps react without recording.
+2. Connect the chosen volume. If macOS asks for removable-volume access, allow it for this app or use **Storage → Allow Folder…** and select the model root. Verify that the speech status becomes Ready. The Mac controls each app’s access independently.
+3. With Microphone off, try dictation. Denying access must leave the document unchanged and show a way to enable the microphone. Grant Microphone when ready. Select the system default and one available alternate input. Speak only the intended test sentence. The meter should respond. Verify start and finish sounds with the option on and off.
+4. With Accessibility off, dictate into a new blank document. The app should offer **Copy** without inserting anything. Discard the pending text, then enable Accessibility for the packaged app. Reopen it if macOS asks.
+5. Press **⌥ Space**, speak, press **⌥ Space** again. Repeat using **Hold to talk**. Test Escape during recording, with the shortcut modifiers held, after release while processing, and after switching apps. Cancellation before delivery must prevent insertion and clear pending text. The overlay must leave the original field focused.
+6. Verify that very short taps leave no recording running. Let a recording reach one minute. It must finish without retaining the microphone. Disconnect a test input during capture and confirm a recoverable failure with no stale insertion.
+7. Check light and dark appearances, reduced motion, reduced transparency and VoiceOver. Verify a static meter with reduced motion, readable status announcements, labels for icon buttons, keyboard access to settings and focus retention over a full-screen editor.
+8. Enable launch at login only on a test account where that change is wanted. Confirm registration in Login Items and launch after login. Turn the option off and confirm removal. A consent or registration error must be visible.
+
+### Rehearse without inserting
+
+On **Practice**, first check the route back to **Speech** or **Access** when a requirement is missing. Once ready, record an innocuous phrase with the button and then with your shortcut. Only the guide should display the result. Switch away during recording and again during recognition. Neither run should place text in an editor, replace a pending manual result or alter the clipboard. Verify **Clear**, retry, Escape, and losing focus after a completed attempt. Click **Finish**, quit and relaunch. The guide should stay closed. Reopen **Setup Guide…** from the waveform and check that your choices survived. On a separate fresh profile, repeat with **Skip Setup** and postponed permissions.
+
+## Field and clipboard checks
+
+Start with an empty scratch document. Insert `Before [replace me] after`. Select the bracketed portion. Dictate a short English phrase, then a Russian phrase and then a mixture. Only the selection should change, once. Move the caret or click a different field while processing. The app should offer manual recovery instead of inserting at the changed location.
+
+Copy harmless formatted text before testing a destination that needs paste. Paste the original clipboard in a second blank document after the app finishes. The text and formatting should match. During another transfer, copy a different test value. The newer value should win. An editor that hides the caret should offer manual copy. A copy before the final check should prevent the simulated paste. Turn **Allow temporary paste** off and confirm that a destination requiring paste now offers manual copy. If the app cannot verify the post-paste caret, check the document before using **Copy**. A manual recovery prompt alone does not establish successful insertion.
+
+| Destination | Safe fixture | Pass condition |
+| --- | --- | --- |
+| TextEdit | New unsaved plain text and rich text documents | Selection replaced once. Undo works in the editor. |
+| Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Both editable areas work. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
+| VS Code | New untitled file | A selected range changes without moving to a different editor. |
+| JetBrains IDE | New scratch file | Repeat with an active completion popup and with it closed. Record any manual-only case. |
+| Terminal and Rex | Disposable local plain-text editor buffer inside a new terminal pane | Dictation stays in the buffer. No line is submitted or command executed. |
+| Slack and Messages | Only with permission, use an unsent self-draft in a test account | One replacement and no send. Delete the draft before leaving. |
+
+Each application needs a live result. Direct AX and verified paste both count as insertion. Record manual-only outcomes separately. The local browser fixture has no scripts, submit action or external resources. Reset the two text areas by reloading the page.
+
+## Models, fallback and privacy
+
+1. Select an empty test folder. Open **Setup Guide → Speech → Select GigaAM**. Choose **Download 827.5 MB** and wait for the percentage to advance. Cancel. The partial revision must stay unavailable. Repeat to completion, verify with `swift run model-tool verify gigaam`, then confirm the installed row appears first in **Storage**. Check **AI Models** and try both Multilingual and English in **Practice**. Verify the prompt and progress behavior described in [ADR 0039](adr/0039-model-transfer-progress.md).
+2. Quit before disconnecting the test volume. Reopen the app. It should report the missing drive and avoid downloading to another path. Reconnect, return to Settings and verify readiness. Test removal only on a disposable installed revision. Confirm it appears in Trash. Restore the original model folder.
+3. In **Verbatim**, compare the words with raw recognition. In **Natural**, check punctuation, spacing and technical names. In **Clean**, test fillers, repeats, restart fragments, measurements and bilingual technical terms. A rejection should keep the words. An unavailable editor with no fallback should keep the original transcript and explain why.
+4. On a test Mac with Apple Intelligence enabled, confirm that a supported English edit can use Apple. Repeat with unsupported Russian or mixed input. With Qwen enabled and installed it can handle unsupported text. With fallback disabled the original text should survive. On a separate disabled, preparing or unsupported system, repeat the supported-language test. Use the automated policy tests when a system state cannot be changed safely. Mark the live state unverified.
+5. Repeat with previously installed models while offline. Check microphone indicators, process traffic, model state and files written in Application Support. No dictation session should fetch weights, contact a transcription service or leave an audio or transcript log. Repeat after a failed decode and after Escape.
+6. Verify **Settings → Privacy** still reports the actual permissions. Quit after a paste test and check that the previous clipboard was restored when still owned. Revoke any consent granted solely for testing through System Settings.
