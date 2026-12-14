@@ -1,0 +1,197 @@
+name: Mac app
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable release version, for example 0.1.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.event_name == 'workflow_dispatch' && 'release' || github.ref }}
+  cancel-in-progress: false
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_ANALYTICS: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Build, test and verify the app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      zip_digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate release request
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/publish.sh
+          require_main "$GITHUB_REPOSITORY"
+          require_build "$GITHUB_RUN_NUMBER"
+          scripts/release-notes.sh "$VERSION" "$RUNNER_TEMP/notes.md"
+          printf 'RELEASE_VERSION=%s\nRELEASE_BUILD=%s\n' "$VERSION" "$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - name: Prepare Xcode and checksum-pinned tools
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          if ! xcrun metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun metal --version
+          fi
+          scripts/ci-tools.sh | jq -er .bin >> "$GITHUB_PATH"
+      - name: Check secrets, Swift, scripts and Actions
+        run: |
+          set -euo pipefail
+          gitleaks git --redact --no-banner
+          make lint lint-release
+      - name: Run native and package tests, build the benchmark and mount the preview
+        run: make verify check-package check-release
+      - name: Identify the tested archive
+        id: package
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          source scripts/release-lib.sh
+          digest=$(file_digest "dist/Talk Dirty to Me.zip")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Transfer the tested app
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-input-${{ github.run_id }}
+          path: dist/Talk Dirty to Me.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  sign:
+    name: Sign and notarize the app and disk image
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: xcode-27
+    environment: signing
+    timeout-minutes: 110
+    outputs:
+      sha256: ${{ steps.notary.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signing-input-${{ github.run_id }}
+          path: input
+          digest-mismatch: error
+      - name: Check that the approved commit is current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/publish.sh
+          require_main "$GITHUB_REPOSITORY"
+      - name: Require Developer ID and two accepted Apple submissions
+        id: notary
+        env:
+          VERSION: ${{ inputs.version }}
+          ARCHIVE_SHA: ${{ needs.verify.outputs.zip_digest }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_BASE64: ${{ secrets.NOTARY_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          scripts/sign.sh "input/Talk Dirty to Me.zip" "$ARCHIVE_SHA" "$VERSION" "$GITHUB_RUN_NUMBER" signed |
+            jq -er '"sha256=" + .sha256' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notarized-${{ github.run_id }}
+          path: signed/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    name: Verify GitHub release and update the tap
+    needs: sign
+    runs-on: xcode-27
+    environment: homebrew
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      SHA256: ${{ needs.sign.outputs.sha256 }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notarized-${{ github.run_id }}
+          path: signed
+          digest-mismatch: error
+      - name: Confirm tap access before publishing
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          source scripts/update-tap.sh
+          check_tap "$GITHUB_REPOSITORY_OWNER/homebrew-talk-dirty-to-me"
+      - name: Verify draft bytes and the public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish.sh "$GITHUB_REPOSITORY" "$VERSION" "$GITHUB_RUN_NUMBER" "$APPLE_TEAM_ID" signed "$SHA256"
+      - name: Open and verify the cask pull request
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: scripts/update-tap.sh "$GITHUB_REPOSITORY" "$VERSION" "$SHA256"
+
+  install:
+    name: Install the public cask on a clean Mac
+    runs-on: xcode-27
+    needs: [publish, sign]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the installed app, entitlements and Apple ticket
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ needs.sign.outputs.sha256 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          source scripts/dmg.sh
+          tap=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          cask="$tap/talk-dirty-to-me/talk-dirty-to-me"
+          dir="$RUNNER_TEMP/Applications"
+          mkdir -p "$dir"
+          brew install --cask --require-sha --appdir="$dir" "$cask"
+          brew info --cask --json=v2 "$cask" |
+            jq -e --arg digest "$SHA256" '.casks[0].sha256 == $digest'
+          check_app "$dir/$app_bundle" "$VERSION" "$GITHUB_RUN_NUMBER" "$APPLE_TEAM_ID"
