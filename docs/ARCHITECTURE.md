@@ -1,0 +1,44 @@
+# Dictation architecture
+
+The [application plan](APP-PLAN.md) describes the product. The decisions below describe the implementation. [Local data contracts](../Sources/DictationKit/STATE.md) cover saved settings, model files and evaluation formats.
+
+## A dictation session
+
+1. The menu or registered shortcut starts a request. The coordinator snapshots its settings, presents the nonactivating panel and binds the destination. Practice uses a transient result in the focused guide. For an editor, a protected field blocks the session and a missing selection limits delivery to manual copy.
+2. An authorized microphone feeds an in-memory buffer for at most one minute. Finishing stops the input device. The app converts the samples to mono 16 kHz and checks the signal.
+3. The selected recognizer returns text. Apple Speech uses the selected locale. MLX models can decode phrases around pauses. GigaAM keeps the same optional language hint throughout a recording. Beyond 25 seconds, it can start a fresh session at a pause. One actor serializes speech recognition and local Qwen cleanup.
+4. Verbatim returns the recognizer output. Natural applies local formatting. Clean can ask an eligible editor to approve specific deletions. A failure with no compatible editor preserves the original words.
+5. The coordinator checks the request and destination again. Practice returns to the guide before the editor path. For an editor it tries selected-text replacement, then an optional targeted paste with a temporary clipboard lease. Ambiguous writes never trigger a second automatic attempt. A new request invalidates old results.
+
+## First launch
+
+The launcher asks the preferences controller for a route before it shows the single settings window. Recovery for unreadable settings takes priority. The guide uses the same preferences, model inventory and consent controls as Settings. Its step, key rehearsal and practice result stay in memory. An unconfirmed external folder waits for an explicit inventory check on first use. Only Finish or Skip saves guide completion. Reopening the guide never resets the user's choices.
+
+## Decision records
+
+| Area | Current decisions |
+| --- | --- |
+| Setup and practice | [0031 First run](adr/0031-first-run-guide.md) · [0032 Practice destination](adr/0032-practice-destination.md) · [0033 External model check](adr/0033-first-volume-check.md) |
+| Research tools | [0030 Isolated dictation trials](adr/0030-isolated-dictation-trials.md) · [0034 Script and spelling](adr/0034-script-and-spelling.md) |
+| Application and packaging | [0001 Native menu bar](adr/0001-native-application.md) · [0002 Package and Xcode targets](adr/0002-build-and-modules.md) · [0015 Local signing](adr/0015-local-bundle.md) · [0026 Release entitlements](adr/0026-release-entitlements.md) |
+| Distribution | [0041 Signed disk image](adr/0041-macos-distribution.md) · [0042 GitHub and Homebrew](adr/0042-release-and-cask.md) |
+| Session and controls | [0003 Request ownership](adr/0003-session-ownership.md) · [0009 Microphone](adr/0009-microphone-input.md) · [0023 Shortcut cancellation](adr/0023-hold-cancellation.md) · [0040 Dock and app switcher](adr/0040-dock-and-app-switcher.md) |
+| Storage | [0005 Model location](adr/0005-model-storage.md) · [0007 Preferences](adr/0007-settings.md) · [0016 Access](adr/0016-model-folder-access.md) · [0018 Compatibility](adr/0018-record-compatibility.md) · [0039 Transfer progress](adr/0039-model-transfer-progress.md) |
+| Model loading | [0004 Local inference](adr/0004-local-models.md) · [0020 Tokenizer validation](adr/0020-tokenizer-digest.md) · [0022 BF16 Parakeet](adr/0022-parakeet-bfloat16.md) · [0037 GigaAM Multilingual v2](adr/0037-static-gigaam-runtime.md) |
+| Recognition and evaluation | [0008 Benchmarks](adr/0008-evaluation.md) · [0021 Languages](adr/0021-language-choice.md) · [0027 Sentence context](adr/0027-speech-context.md) · [0029 Signal checks](adr/0029-signal-check.md) · [0038 Long GigaAM recordings](adr/0038-gigaam-long-recordings.md) |
+| Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
+| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0028 Selection and ownership](adr/0028-caret-and-paste-ownership.md) |
+
+## Proposal
+
+[0035 Vocabulary hints](adr/0035-glossary-scope.md) describes the limits of a possible manual vocabulary. The [measurements](HEX-MEASUREMENTS.md) led to this proposal. Only the separate trial sends a fixed list of hints.
+
+## Earlier decisions
+
+| Original | Superseding decision |
+| --- | --- |
+| [0012 Global shortcuts](adr/0012-shortcuts.md) | [0023 Escape while holding modifiers](adr/0023-hold-cancellation.md) |
+| [0013 Menu and feedback](adr/0013-menu-and-feedback.md) | [0040 Dock and app switcher](adr/0040-dock-and-app-switcher.md) |
+| [0014 Phrase boundaries](adr/0014-bilingual-decoding.md) | [0027 Sentence context](adr/0027-speech-context.md) |
+| [0017 Generated tokenizer](adr/0017-generated-tokenizer.md) | [0020 Tokenizer digest](adr/0020-tokenizer-digest.md) |
+| [0036 GigaAM framework](adr/0036-gigaam-multilingual.md) | [0037 Static GigaAM runtime](adr/0037-static-gigaam-runtime.md) |

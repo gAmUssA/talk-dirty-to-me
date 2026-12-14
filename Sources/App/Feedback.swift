@@ -1,0 +1,53 @@
+import DictationKit
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class Feedback {
+    enum Display: Equatable {
+        case hidden
+        case preparing
+        case recording
+        case processing
+        case message(String)
+        case copy(String)
+    }
+
+    static let barCount = 26
+    private(set) var display: Display = .hidden
+    private(set) var levels = Array(repeating: Float.zero, count: barCount)
+    private(set) var elapsed = 0
+    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored var changed: ((Display) -> Void)?
+
+    var timer: String { String(format: "%d:%02d", elapsed / 60, elapsed % 60) }
+
+    func update(level: Float, elapsed: Int) {
+        guard display == .recording else { return }
+        levels.removeFirst()
+        levels.append(level.isFinite ? min(1, max(0, level)) : 0)
+        self.elapsed = max(0, min(elapsed, AudioClip.maximumSeconds))
+    }
+
+    func present(_ value: Display) {
+        expiry?.cancel()
+        expiry = nil
+        if value != .recording {
+            elapsed = 0
+            levels = Array(repeating: .zero, count: Self.barCount)
+        }
+        display = value
+        changed?(value)
+        if case .message = value {
+            expiry = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                    self?.present(.hidden)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self?.present(.hidden)
+                }
+            }
+        }
+    }
+}

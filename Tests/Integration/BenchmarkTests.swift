@@ -1,0 +1,76 @@
+import DictationKit
+import Foundation
+import Testing
+
+@Test func gigaAMBenchmarkMatchesTheLanguageHintsInSettings() throws {
+    let standard = try Options(arguments: ["evaluate", "gigaam", "manifest.json"])
+    #expect(standard.settings.speech == .gigaam)
+    #expect(standard.settings.language == .automatic)
+    #expect(standard.decoding == .continuous)
+    for language in [SpeechLanguage.english, .russian] {
+        let code = try #require(language.code)
+        let options = try Options(arguments: ["probe", "gigaam", "manifest.json", code])
+        #expect(options.settings.language == language)
+        #expect(options.decoding == .continuous)
+        #expect(options.hint == nil)
+        #expect(SpeechRequest(options.settings).decoderHint(segmentCount: 1) == code)
+    }
+    let combined = try Options(arguments: ["pipeline", "gigaam", "automatic", "manifest.json"])
+    #expect(combined.settings.speech == .gigaam && combined.decoding == .continuous)
+    for invalid in [
+        ["probe", "gigaam", "manifest.json", "Mixed"], ["probe", "gigaam", "manifest.json", ""],
+        ["context", "gigaam", "manifest.json"], ["phrases", "gigaam", "manifest.json"]
+    ] {
+        #expect(throws: BenchError.usage) { try Options(arguments: invalid) }
+    }
+}
+
+@Test func benchmarkModesMatchTheAppAndKeepIndependentProbesSeparate() throws {
+    #expect(Fixtures.disfluent("test it", language: .english, alternate: true) == "test test it")
+    #expect(Fixtures.disfluent("test it", language: .english, alternate: false) == "um test it")
+    #expect(Fixtures.disfluent("давай", language: .russian, alternate: false) == "ну давай")
+    let arguments = ["pipeline", "qwen17", "automatic", "manifest.json"]
+    let combined = try Options(arguments: arguments)
+    #expect(combined.settings.style == .clean)
+    #expect(combined.settings.speech == .qwen17)
+    #expect(combined.settings.text == .automatic)
+    #expect(combined.settings.fallbackToQwen)
+    #expect(combined.decoding == .phrases)
+    #expect(combined.usesSpeech && combined.usesText)
+    let isolated = try Options(arguments: ["cleanup", "apple", "manifest.json"])
+    #expect(!isolated.usesSpeech)
+    #expect(!isolated.settings.fallbackToQwen)
+    let alternate = try Options(arguments: ["probe", "qwen06", "manifest.json", "Russian"])
+    #expect(alternate.hint == "Russian")
+    #expect(alternate.decoding == .continuous)
+    for invalid in [
+        [], ["unknown", "qwen17", "file"], ["evaluate", "qwen", "file"],
+        ["cleanup", "none", "file"], ["pipeline", "qwen17", "missing", "file"],
+        ["probe", "whisper", "file", "Russian"], ["probe", "qwen17", "file", ""],
+        ["context", "parakeet", "file"], ["phrases", "qwen17"]
+    ] {
+        #expect(throws: BenchError.usage) { try Options(arguments: invalid) }
+    }
+}
+
+@Test func benchmarkRejectsInvalidFixturesAndUnavailableModels() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer {
+        do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
+    }
+    #expect(throws: BenchError.usage) { try Fixtures.make(in: root, gapMS: -1) }
+    #expect(throws: BenchError.usage) { try Fixtures.make(in: root, gapMS: 501) }
+    #expect(throws: BenchError.corpus) { try Fixtures.make(in: root, gapMS: 0) }
+    let manifest = root.appending(path: "manifest.json")
+    let store = try ModelStore(root: root, catalog: ModelCatalog())
+    let options = try Options(arguments: ["phrases", "parakeet", manifest.path])
+    let measure = Measure(options: options, store: store)
+    try JSONEncoder().encode(Corpus(synthetic: true, samples: [])).write(to: manifest)
+    await #expect(throws: BenchError.corpus) { try await measure.run() }
+    let sample = Corpus.Sample(file: "clip.caf", language: .english, reference: "hello", switched: [])
+    try JSONEncoder().encode(Corpus(synthetic: true, samples: [sample])).write(to: manifest)
+    await #expect(throws: StorageError.missing(.parakeet)) { try await measure.run() }
+    let text = try Options(arguments: ["cleanup", "qwen", manifest.path])
+    await #expect(throws: StorageError.missing(.cleanup)) { try await text.validate(store: store) }
+}

@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+
+public enum ModelID: String, CaseIterable, Codable, Sendable, Identifiable {
+    case gigaam, qwen17, qwen06, parakeet, whisper, cleanup
+    public var id: String { rawValue }
+    public var name: String {
+        switch self {
+        case .gigaam: "GigaAM Multilingual v2"
+        case .qwen17: "Qwen3-ASR 1.7B"
+        case .qwen06: "Qwen3-ASR 0.6B"
+        case .parakeet: "Parakeet TDT v3"
+        case .whisper: "Whisper Large v3 Turbo"
+        case .cleanup: "Qwen3 1.7B"
+        }
+    }
+}
+
+public enum StorageError: LocalizedError, Equatable {
+    case catalog, location, offline, conflict, transfer
+    case checksum(String)
+    case missing(ModelID)
+    case invalidModel, noAccess
+    public var errorDescription: String? {
+        switch self {
+        case .catalog: "The bundled model list is invalid. Reinstall the application."
+        case .location: "The saved model location is invalid. Select a folder in Storage."
+        case .offline: "Model storage is unavailable. Connect the drive or choose another folder."
+        case .noAccess: "Select your model folder in Storage to allow access."
+        case .conflict: "This model is already being installed. Wait for it to finish."
+        case .transfer: "The model server did not return a file. Check your connection and try again."
+        case .checksum(let name): "\(name) failed verification. Remove this model and download it again."
+        case .missing(let id): "Download \(id.name) in Storage before dictating."
+        case .invalidModel:
+            "The model folder is incomplete or contains unexpected weights. Reinstall the model."
+        }
+    }
+}
+
+public struct ModelCatalog: Sendable {
+    struct File: Decodable, Sendable {
+        let name: String
+        let bytes: Int64
+        let sha256: String
+    }
+
+    struct Source: Decodable, Sendable {
+        let engine: ModelID
+        let repository: String
+        let revision: String
+        let files: [File]
+    }
+
+    private struct Manifest: Decodable {
+        let version: Int
+        let sources: [Source]
+    }
+
+    struct Asset: Sendable {
+        let url: URL
+        let file: File
+    }
+
+    let assets: [ModelID: [Asset]]
+    private let directories: [ModelID: String]
+
+    public init() throws {
+        guard let url = Bundle.module.url(forResource: "Models", withExtension: "json") else {
+            throw StorageError.catalog
+        }
+        try self.init(data: Data(contentsOf: url))
+    }
+
+    init(data: Data) throws {
+        let manifest = try JSONDecoder().decode(Manifest.self, from: data)
+        guard manifest.version == 1 else { throw StorageError.catalog }
+        var assets = [ModelID: [Asset]]()
+        var directories = [ModelID: String]()
+        for source in manifest.sources {
+            let model = source.engine
+            guard source.repository.wholeMatch(of: /[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9_.-]*/) != nil,
+                source.revision.wholeMatch(of: /[a-f0-9]{40}/) != nil,
+                !source.files.isEmpty
+            else { throw StorageError.catalog }
+            directories[model, default: model.rawValue] += "-" + source.revision.prefix(12)
+            for file in source.files {
+                guard file.name.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9_.-]*/) != nil,
+                    file.bytes > 0, file.bytes < 8_000_000_000,
+                    file.sha256.wholeMatch(of: /[a-f0-9]{64}/) != nil,
+                    !(assets[model] ?? []).contains(where: {
+                        $0.file.name.lowercased() == file.name.lowercased()
+                    }),
+                    let url = URL(
+                        string:
+                            "https://huggingface.co/\(source.repository)/resolve/\(source.revision)/\(file.name)"
+                    )
+                else { throw StorageError.catalog }
+                assets[model, default: []].append(Asset(url: url, file: file))
+            }
+        }
+        for id in ModelID.allCases {
+            let names = Set(assets[id, default: []].map(\.file.name))
+            if id == .gigaam {
+                guard names.count == 1, names.first?.hasSuffix(".gguf") == true else {
+                    throw StorageError.catalog
+                }
+                continue
+            }
+            guard names.contains("config.json"), names.contains(where: { $0.hasSuffix(".safetensors") }),
+                !names.contains(where: { $0.hasSuffix(".gguf") }),
+                id != .whisper || names.contains("tokenizer.json")
+            else { throw StorageError.catalog }
+        }
+        self.assets = assets
+        self.directories = directories
+    }
+
+    public func bytes(_ id: ModelID) -> Int64 {
+        assets[id, default: []].reduce(0) { $0 + $1.file.bytes }
+    }
+
+    func folder(_ id: ModelID) -> String {
+        directories[id, default: id.rawValue]
+    }
+}

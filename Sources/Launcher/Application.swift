@@ -1,0 +1,107 @@
+import AppKit
+import DictationKit
+
+@main
+@MainActor
+struct Application {
+    static func main() {
+        GigaAMRecognizer.disableLogging()
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let coordinator = DictationCoordinator()
+    private var started = false
+    private var quitting = false
+    private lazy var menu = StatusMenu(coordinator: coordinator)
+    private lazy var panel = RecordingPanel(coordinator: coordinator)
+    private lazy var settings = SettingsWindow(coordinator: coordinator)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        configureCommands()
+        menu.openSettings = { [weak self] page in self?.settings.show(page) }
+        let panel = self.panel
+        coordinator.feedback.changed = { [weak self, weak panel] display in
+            self?.menu.updateIcon(display)
+            panel?.show(display)
+        }
+        coordinator.start()
+        started = true
+        if let page = coordinator.preferences.launchPage {
+            settings.show(page)
+        } else if NSApp.isActive {
+            settings.reopen()
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard started, !quitting else { return }
+        coordinator.refresh()
+        if !coordinator.busy { settings.reopen() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if started, !quitting { settings.reopen() }
+        return false
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !quitting else { return .terminateLater }
+        quitting = true
+        do { try coordinator.close() } catch {
+            FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        }
+        // The Metal backend requires all warm models to be freed before process teardown.
+        Task {
+            await coordinator.library.waitForUnload()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        menu.close()
+    }
+
+    private func configureCommands() {
+        let bar = NSMenu()
+        let commands = NSMenu()
+        let main = bar.addItem(withTitle: "Talk Dirty to Me", action: nil, keyEquivalent: "")
+        main.submenu = commands
+        commands.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target =
+            self
+        commands.addItem(.separator())
+        commands.addItem(
+            withTitle: "Hide Talk Dirty to Me", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        commands.addItem(.separator())
+        commands.addItem(
+            withTitle: "Quit Talk Dirty to Me", action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+        let edit = NSMenu(title: "Edit")
+        bar.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let window = NSMenu(title: "Window")
+        bar.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = window
+        window.addItem(
+            withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(
+            withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        window.addItem(.separator())
+        window.addItem(withTitle: "Talk Dirty to Me", action: #selector(reopenWindow), keyEquivalent: "0")
+            .target = self
+        NSApp.mainMenu = bar
+    }
+
+    @objc private func showSettings() { settings.show(.dictation) }
+    @objc private func reopenWindow() { settings.reopen() }
+}

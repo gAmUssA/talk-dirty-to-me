@@ -1,0 +1,173 @@
+# Dictation benchmarks on Apple M5 Max
+
+For the separate [Hex model study](HEX-REVIEW.md), [additional measurements](HEX-MEASUREMENTS.md) and [same-recording trial](LIVE-TRIAL.md), see the linked research notes. The app results below use the production engines.
+
+**For English and Russian in the same sentence, start with GigaAM Multilingual v2.** Choose **Select GigaAM** in **Speech** or **AI Models**. Keep **Multilingual** for general use. Try the **English** hint for English names and technical terms inside Russian. Qwen3-ASR 1.7B remains the initial selection. The 95% switched-term target is still open.
+
+Measured on 2026-12-14 on a 64 GB M5 Max running macOS 27.0.1. The native Release build used Xcode 27.2, Swift 6.4.2, the [pinned dependency graph](../Dependencies.resolved) and the [pinned model revisions](../Sources/DictationKit/Models.json) on the external drive. Apple Speech English was installed and ready. Russian was unavailable. Apple Intelligence was ready for English and reported no Russian support.
+
+## Multilingual recommendation
+
+We ran the [main app’s recognizers](../Sources/Engines/LocalEngines.swift) on the same 477 [public recordings](#public-recordings-and-attribution) with Natural formatting and outbound IP connections blocked. The mixed set has 337 scripted Russian sentences with English terms, all read by one person. The other 140 recordings are evenly split between English and Russian. Lower word error rate (WER) is better. The last two columns count word edits in the single-language recordings.
+
+| Speech model and hint | English terms retained / 2,093 | Mixed WER | English edits / 1,445 | Russian edits / 1,092 |
+| --- | ---: | ---: | ---: | ---: |
+| GigaAM Multilingual v2 · Multilingual | 1,794 (85.7%) | 9.8% | 60 | 36 |
+| GigaAM Multilingual v2 · English | 1,883 (90.0%) | 9.0% | 59 | 49 |
+| GigaAM Multilingual v2 · Russian | 1,412 (67.5%) | 16.1% | 62 | 37 |
+| Whisper Large v3 Turbo | 1,492 (71.3%) | 20.1% | 69 | 61 |
+| Qwen3-ASR 1.7B | 1,323 (63.2%) | 30.9% | 56 | 62 |
+| Qwen3-ASR 0.6B | 1,082 (51.7%) | 40.5% | 105 | 156 |
+| Parakeet TDT v3 | 996 (47.6%) | 28.1% | 117 | 86 |
+
+GigaAM made 662 word edits in 6,726 mixed words without a hint. English reduced that to 605 and kept 89 additional terms, at a cost of 13 additional errors on Russian speech. Try [the same phrase in Practice](LIVE-TRIAL.md#1-check-the-main-app) with both settings. Term retention measures the spelling of marked words. A listener can hear a missed or added word elsewhere in the sentence even when that score is perfect. All three passes per GigaAM setting produced identical edit and term counts on the public files and on the long sequences below.
+
+The [model card](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2) lists 21 languages. Multilingual sends no language hint and reports no detected language. The app uses the [Q8_0 revision](../Sources/DictationKit/Models.json) with the [static decoder](adr/0037-static-gigaam-runtime.md). In a small additional check, it transcribed one generated sentence exactly in each of German, Spanish, French, Italian, Dutch and Romanian, with errors in Polish and Portuguese. The recommendation rests on the English–Russian recordings. Speech in other language pairs, spontaneous conversation and individual accents need their own checks.
+
+### Long recordings
+
+We also constructed 69 sequences over 25 seconds and up to one minute from four public recordings each. Of these, 24 went English, Russian, mixed, mixed and 23 used four mixed readings, with 350 ms of silence between recordings. The other 22 went mixed, English, mixed, Russian without added silence. The scorer counted a distinct English term once per sequence. The same readers and recordings occur in the short comparison. These controls helped choose the [pause thresholds](adr/0038-gigaam-long-recordings.md).
+
+| Language hint | Decoder input | Edits / 5,488 | WER | Terms / 1,172 |
+| --- | --- | ---: | ---: | ---: |
+| Multilingual | One session | 1,995 | 36.4% | 763 |
+| Multilingual | Fresh sessions at pauses | 671 | 12.2% | 999 |
+| English | One session | 1,672 | 30.5% | 853 |
+| English | Fresh sessions at pauses | 548 | 10.0% | 1,054 |
+
+When there is no suitable pause, the decoder handles the full input. The long-recording change preserved the mixed scores on the original 337 readings. It also recovered all eight repetitions of “Friday” on a synthetic one-minute control where the single session produced only one. Only the English hint retained all eight occurrences of “pull request” there.
+
+## Earlier human read speech comparisons
+
+The first 100 clips include 20 English (272 words), 20 Russian (185 words) and 60 mixed (1,234 words). The mixed clips have a median duration of 9.57 seconds. Each row shows word error rate (WER) for the three groups separately. The last column counts marked English terms retained in the mixed clips. Apple Speech English is a single-locale control. Its Russian error rate can exceed 100% when extra words are inserted.
+
+| Recognizer | English WER | Russian WER | Mixed WER | Terms out of 363 |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3-ASR 1.7B | 3.3% | 9.2% | 30.3% | 233 |
+| Qwen3-ASR 0.6B | 5.1% | 16.2% | 40.4% | 171 |
+| Parakeet TDT v3 | 2.6% | 8.1% | 28.1% | 153 |
+| Whisper Large v3 Turbo | 4.0% | 7.6% | 22.4% | 233 |
+| Apple Speech English | 8.8% | 110.8% | 84.0% | 290 |
+
+On a separate 50 English and 50 Russian recordings, Qwen 1.7B made 47 edits in 1,173 English words and 45 in 907 Russian words. That is 92 edits in 2,080 words (4.4%). The median duration was 10.42 seconds.
+
+### English inside Russian sentences
+
+The following sets contain different files from one speaker. The primary and second sets informed the pause and language decisions. We reserved the final 177 recordings until after that choice. The reader, direction of switching and scripted prompts limit generalization. No personal microphone audio was used.
+
+| Read set | Median duration | Qwen 1.7B retained | Qwen WER | Whisper retained | Whisper WER |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Primary, 60 | 9.57 s | 233/363 (64.2%) | 30.3% | 233/363 (64.2%) | 22.4% |
+| Second, 100 | 8.76 s | 430/649 (66.3%) | 30.1% | 490/649 (75.5%) | 19.1% |
+| Final, 177 | 9.48 s | 660/1,081 (61.1%) | 31.5% | 769/1,081 (71.1%) | 19.9% |
+| All 337 | 9.30 s | 1,323/2,093 (63.2%) | 30.9% | 1,492/2,093 (71.3%) | 20.1% |
+
+WER is the number of token insertions, substitutions and deletions divided by the number of reference tokens. The [scorer](../Sources/DictationKit/Evaluation.swift) lowercases and splits on characters other than letters and numbers. A marked term counts once if all its tokens appear in order and contiguously in the original script anywhere in the output. A transcription can use the right script and still miss an exact term. English-only speech recognition can retain an English term while losing the surrounding Russian. Evaluate the two measures together.
+
+### Decoder choice
+
+The original 80 ms low-energy split produced 287 segments from 60 mixed recordings. Qwen made 536 word edits and kept 193 terms. With the [current rule](adr/0027-speech-context.md), it made 374 edits and retained 233. An uninterrupted decode with the experimental `Mixed` prefix gave 351 edits and 238 terms. On the second set the current rule kept 430 terms against 429 for that uninterrupted variant. Very short pauses still help when there is true silence between phrases.
+
+The [signal check](adr/0029-signal-check.md) runs before choosing an engine. A generated 50 ms tap previously produced a word in Whisper. Quiet noise produced unrelated text in Qwen. All seven engine choices now return the silence error for digital silence, one impulse, a 50 ms tap, a short key-like sound, two levels of steady noise and a low hum. Qwen 1.7B and Whisper each recognized both one-word controls. This check can miss changing background sounds.
+
+The human comparison used three passes per recognizer and set with the selected decoding parameters. The subsequent signal check accepted all 477 human and 300 generated recordings. A final pass through the Release executable reproduced the word errors and term counts in all ten human comparisons, covering 1,154 file evaluations. The five-second measurements below include the signal check.
+
+## Five-second latency and memory
+
+The default Natural pipeline took **155–159 ms** across the three warm medians, below the 300 ms target. The default recognizer with Clean and automatic editing took **198–201 ms** on the disfluency set, below 800 ms. A range shows the lowest and highest result across three separate runs of 100 clips. Each run loaded the models, evaluated one clip to warm up and then measured all 100 clips. Warmup includes initial verification, loading and one inference.
+
+### Natural with 100 ms inserted silence at language changes
+
+| Recognizer | Median ms | p95 ms | Warmup s | Peak GB | Edits / 464 words | Phrases retained |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| GigaAM Multilingual v2 · Multilingual | 36–38 | 37–43 | 0.59–0.61 | 1.89 | 52 | 42/60 |
+| GigaAM Multilingual v2 · English | 36–37 | 37–41 | 0.56–0.60 | 1.89 | 9 | 54/60 |
+| GigaAM Multilingual v2 · Russian | 36–39 | 40–43 | 0.57–0.62 | 1.90 | 246 | 28/60 |
+| Qwen3-ASR 1.7B | 155–159 | 176–182 | 0.98–1.00 | 3.18 | 3 | 60/60 |
+| Qwen3-ASR 0.6B | 131–136 | 149–158 | 0.58–0.60 | 2.07 | 2 | 60/60 |
+| Parakeet TDT v3 | 29 | 31–32 | 0.72–0.74 | 2.94 | 8 | 59/60 |
+| Whisper Large v3 Turbo | 115–116 | 120–125 | 0.88–0.90 | 3.03 | 8 | 57/60 |
+| Apple Speech English | 66–70 | 78–84 | 0.12–0.13 | see below | 234 | 27/60 |
+
+The synthetic test counts the whole phrase after each switch. Qwen 1.7B kept all 60 phrases with the fixed pause. Without inserted silence, it kept **42/60**, with 116 edits and warm medians of 75–77 ms. GigaAM in Multilingual mode kept **43/60** without inserted silence, with 51 edits and warm medians of 36–42 ms. For short phrases separated by clear pauses, try Qwen. For English words within a Russian sentence, [the human readings](#multilingual-recommendation) favor GigaAM.
+
+Timing starts after audio conversion and ends after formatting. It excludes file reads, microphone start and stop, and insertion. Percentile 95 uses the 95th sorted measurement in each set of 100. Peak GB is the largest process footprint in decimal gigabytes reported by `/usr/bin/time -l` over three runs, including setup. Every open speech model stayed under 4 GB here. [Loading Parakeet in BF16](adr/0022-parakeet-bfloat16.md) removed the observed 6.53 GB startup peak. Apple system processes can own memory outside this measurement, so the Apple total is unknown.
+
+### Clean and the independent text engines
+
+The combined run includes spoken fillers and repeated words. The comparison uses Natural on the same recordings. Both use Qwen3-ASR 1.7B. The references omit the disfluencies.
+
+| Style | Median ms | p95 ms | Peak GB | Edits / 464 words | Phrases retained |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Natural | 169–177 | 188–209 | 2.99 | 178 | 59/60 |
+| Clean, automatic | 198–201 | 389–400 | 3.99 | 81 | 59/60 |
+
+Each Clean pass produced 81 approvals, 1 decline and 18 cases with no proposed edit. Apple reviewed 12 proposals and Qwen reviewed 70. No case needed the unavailable-editor fallback. On the 81 approved cases the full pipeline had a median of 203–204 ms. Recognition sometimes turned a hesitation into an ordinary word. [The cleanup policy](adr/0019-cleanup-approval.md) keeps ambiguous wording.
+
+On the same generated disfluency prompts, GigaAM in Multilingual mode made 197 word edits with Natural and 118 with Clean and automatic editing. Both kept 38 of 60 switched phrases. Warm Clean medians were 60–62 ms and p95 was 343–355 ms. Peak process footprint was 2.84 GB. Each pass had 10 Apple approvals, 69 Qwen approvals and 21 unchanged outputs. The unavailable-editor fallback count was zero.
+
+For text-only measurements, add `um ` to every reference and disable fallback to other engines. Approved medians exclude fast returns for unsupported languages.
+
+| Processor | Approved per run | Original input returned | Median for approvals |
+| --- | ---: | ---: | ---: |
+| Apple Intelligence | 20/100 | 80 | 300–305 ms |
+| Qwen3 1.7B | 100/100 | 0 | 21 ms |
+
+On a separate text-only case using the [plan’s bilingual example](APP-PLAN.md) with the same added filler, Qwen approved the bounded deletion and Apple returned the unedited input. Both kept all four marked terms on three passes. Only the local proposed edit can become output. Model-generated prose is never inserted. The disabled, preparing and unsupported Apple states are covered by policy tests. The Mac’s Apple Intelligence setting was left unchanged.
+
+## Feedback and idle use
+
+- `DictationBench feedback` opened the real nonactivating panel in three Release processes. The first committed frame took 24.7, 22.5 and 22.1 ms. The foreground PID and key window stayed the same. This is below the 100 ms panel target. It excludes physical shortcut delivery, Accessibility inspection and microphone startup.
+- With the default model loaded, `top -l 31 -s 1 -pid "$pid" -stats pid,cpu,mem,threads,time` reported 0.0% CPU and 1,632M memory over all 30 one-second intervals after the first sample. That is below the 1% idle target at the tool’s precision. This was an earlier local app build, before the final entitlement and signal checks.
+- The final signed app launched. A fresh signature can require renewed consent for access to the external drive. Only the owner of the Mac can complete the system prompts. See the [manual validation matrix](VALIDATION.md) for live acceptance.
+
+## How to repeat the tests
+
+Use the [build prerequisites](../README.md) and install the matching revisions from the [catalog](../Sources/DictationKit/Models.json) first. Keep the app and benchmark on the same model folder. The Apple adapters check the current Mac. Unsupported engines return a specific error. On a new Mac, install Apple Speech in Storage if it is offered.
+
+```sh
+make bench
+bench=".build/Xcode/Build/Products/Release/DictationBench"
+"$bench" status
+root=$(mktemp -d)
+"$bench" fixtures "$root/paused" 100
+"$bench" fixtures "$root/connected" 0
+"$bench" disfluencies "$root/filled" 100
+```
+
+Each command creates a new set of 100 five-second clips. The generator refuses an existing output directory. It uses the macOS Samantha and Milena voices at 195 words per minute. Each set reuses 20 English and 20 Russian phrases for the single-language controls and the 60 combinations in both orders. The code trims trailing silence, adds the requested gap and pads the end to five seconds. Zero gap means no extra silence was inserted. The recordings include synthetic voices, repeated words and silent padding. This makes them unsuitable for estimating spontaneous speech quality.
+
+The following macOS shell commands reproduce one pass. Use three separate passes for the ranges above. All 30 original five-second benchmark processes and 18 GigaAM processes completed with outbound IP access denied. The sandbox profile terminates the benchmark on an outbound IP attempt. The test Mac killed an outbound loopback control with status 137 and let a process with no network calls finish. This test covers the benchmark process. It cannot rule out traffic from separate system services. No privacy settings were changed for these measurements.
+
+```sh
+profile='(version 1) (allow default) (deny network-outbound (remote ip "*:*") (with send-signal SIGKILL))'
+run_offline_benchmark() {
+    /usr/bin/time -l /usr/bin/sandbox-exec -p "$profile" "$bench" "$@"
+}
+run_offline_benchmark evaluate gigaam "$root/paused/manifest.json"
+run_offline_benchmark probe gigaam "$root/paused/manifest.json" en
+run_offline_benchmark probe gigaam "$root/paused/manifest.json" ru
+run_offline_benchmark evaluate gigaam "$root/connected/manifest.json"
+run_offline_benchmark evaluate gigaam "$root/filled/manifest.json"
+run_offline_benchmark pipeline gigaam automatic "$root/filled/manifest.json"
+for engine in qwen17 qwen06 parakeet whisper appleEnglish
+do
+    run_offline_benchmark phrases "$engine" "$root/paused/manifest.json"
+done
+run_offline_benchmark phrases qwen17 "$root/connected/manifest.json"
+run_offline_benchmark phrases qwen17 "$root/filled/manifest.json"
+run_offline_benchmark pipeline qwen17 automatic "$root/filled/manifest.json"
+run_offline_benchmark cleanup apple "$root/paused/manifest.json"
+run_offline_benchmark cleanup qwen "$root/paused/manifest.json"
+"$bench" feedback
+```
+
+For personal evaluation, keep the files in a new local directory and follow the [manifest schema](../Sources/DictationKit/STATE.md). Run `"$bench" evaluate gigaam /path/to/manifest.json` for Multilingual. Use `probe gigaam` with the same manifest and a final `en` or `ru` for the two hints. The three GigaAM settings share the long-recording policy. For MLX models, use `phrases` for the app’s automatic pause handling or `evaluate` to disable it and the Qwen bilingual prefix. The measurement commands print aggregate JSON. The single-file `transcribe` command prints the actual words. Avoid saving its output when working with private recordings.
+
+### Public recordings and attribution
+
+The project does not redistribute recordings or reference text. The evaluation used local copies for noncommercial testing only. The four sets have 477 distinct names and 477 distinct audio file hashes. Recordings were kept intact. The decoder receives 16 kHz mono samples. All files in a manifest were ordered by the SHA-256 digest of their filename, with hashes evaluated as lowercase hexadecimal strings.
+
+1. For English and Russian, use the `en_us` and `ru_ru` test audio and TSV metadata from [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use the third TSV column for references. Keep numeric WAV filenames and sort each language by the hash of the filename. Take the first 20 per language with 64,000 to 96,000 samples for the primary comparison. From the remaining files with fewer than 480,000 samples, take the first 50 per language for the additional monolingual check.
+2. For code switching, use the read test partition from [Yan et al., CS-FLEURS](https://huggingface.co/datasets/byan/cs-fleurs/tree/0cdbf166c5517ae4b6eb1c54248522eedec53017) and the test Parquet from [YapayNet, CS-FLEURS Tagged](https://huggingface.co/datasets/YapayNet/cs-fleurs-tagged/tree/ef88039305ca0b78ab1ccebc7425d2bb025c98fa). Both carry [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Join the tagged `rus-eng` entries to `read/test/metadata.jsonl` by ID and check duration. The 337 recordings are human readings of constructed bilingual prompts by one reader. See the [CS-FLEURS paper](https://www.isca-archive.org/interspeech_2025/yan25c_interspeech.pdf) for the collection method.
+3. Sort these 337 entries by the SHA-256 digest of the ID without the extension. Take the first 60 for the primary comparison, the next 100 for a second comparison and the last 177 for the final check. Write the audio bytes to `ID.wav`. Use `text_plain` as the reference. For each clip normalize the `embedded_words` entries using the same letter and number tokenization as the scorer and remove duplicates. This yields 363, 649 and 1,081 marked terms respectively.

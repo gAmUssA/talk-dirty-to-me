@@ -1,0 +1,45 @@
+# Local data contracts
+
+The application stores configuration and model files. It keeps microphone samples, text, target fields and clipboard backups in process memory. A manual copy exports the result to this Mac’s clipboard. Temporary paste uses a checked lease described in [ADR 0011](../../docs/adr/0011-clipboard-lease.md).
+
+## Schema compatibility
+
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines and revision 4 for GigaAM. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+
+### Preferences
+
+`PreferenceStore` owns the `dictation.preferences` value in the app’s UserDefaults domain. Only the settings controller changes user settings. Loading a legacy record re-encodes its values. The revision 2 preference record and the original format both upgrade to revision 3 using automatic language detection. An absent record uses defaults. An invalid record disables changes until the user explicitly resets preferences.
+
+The `preferences` object has these required keys except where marked optional.
+
+| Key | Type or values | Default |
+| --- | --- | --- |
+| speech | gigaam, qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian | qwen17 |
+| languageOverride | optional english or russian, applied by GigaAM, Qwen and Whisper | automatic |
+| text | automatic, apple, qwen, none | automatic |
+| style | verbatim, natural, clean | natural |
+| shortcut | optionSpace, controlSpace, controlOptionSpace, commandShiftD, optionShiftD | optionSpace |
+| microphone | optional string containing an audio device UID | system default |
+| fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
+| holdToTalk, sounds, onboardingComplete | Boolean | false |
+
+The [GigaAM decoder](../../docs/adr/0037-static-gigaam-runtime.md) uses the [language choice](../../docs/adr/0021-language-choice.md) as an optional hint. Automatic means Multilingual without a hint. GigaAM preserves the stored `splitAtPauses` choice for other engines. Its [long-recording policy](../../docs/adr/0038-gigaam-long-recordings.md) is independent of this setting. A GigaAM selection requires revision 4. Before downgrading, select any previous engine to save revision 3 again.
+
+Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` to true. It records tour completion independently of permission, drive or model readiness. Closing the window leaves the flag unchanged. Step navigation, the initial drive check, shortcut rehearsal and practice output are transient. See [ADR 0031](../../docs/adr/0031-first-run-guide.md), [ADR 0032](../../docs/adr/0032-practice-destination.md) and [ADR 0033](../../docs/adr/0033-first-volume-check.md).
+
+Keep the record until reset or removal. Microphone and Accessibility consent, system model status and login item state always come from macOS.
+
+### Model location
+
+`ModelLocation` owns `~/Library/Application Support/Talk Dirty to Me/storage.json`. Its `path` is a standardized absolute local directory other than the filesystem root. Both the app picker and `model-tool location` select through this writer. They require an existing writable folder. A legacy read upgrades the record atomically even if the volume is offline. All readers check actual directory access. A missing record selects the application support Models folder. An explicit selection lasts until changed. Selection leaves existing weights in place.
+
+### Benchmark corpus
+
+`Fixtures` creates manifests. `Corpus` validates them. `Measure` reads them without modifying supplied recordings or manifests. `synthetic` is a required Boolean. `samples` is a nonempty array with unique local filenames. Each sample needs `file`, `language` (`en`, `ru` or `mixed`), `reference` and `switched` (an array of exact reference phrases). Mixed samples require both scripts and at least one switched term. Reject traversal and symbolic links. Keep the corpus outside the checkout until its owner deletes it.
+
+## Other data
+
+- `ModelCatalog` owns the bundled, developer-authored `Models.json` version 1. Each source pins an engine, repository, full revision and a list of names, byte counts and SHA-256 hashes. GigaAM requires exactly one GGUF. MLX entries require configuration and safetensors and reject GGUF. `ModelManager` alone installs and trashes revision directories. Only explicit installation performs network downloads. Verify the selected revision before loading. The pinned MLX Audio loader creates its own Qwen tokenizer cache from verified files. [ADR 0020](../../docs/adr/0020-tokenizer-digest.md) defines its validation.
+- `Measure` prints a summary with `schema_version` 2. `engine` and `operation` are required. `textEngine` identifies a selected editor. `synthetic` records provenance. `warmupMS` measures preparation and one run. `warm` and optional `accepted` contain count, minimum, median, p95 and maximum in milliseconds. `peakMLXBytes` counts MLX allocations. `processors`, `outcomes` and `fallbackCount` distinguish unchanged, approved, declined and fallback results. The version 1 benchmark lacked `outcomes` and pooled approvals with declines. `groups` maps language codes to clips, words, edits, switched and retained. These reports contain aggregate values. The benchmark never stores them unless its caller redirects output.
+- SwiftPM owns the format of [Package.resolved](https://docs.swift.org/swiftpm/documentation/packagemanagerdocs/resolvingpackageversions/). XcodeGen regenerates the project from `project.yml`. Preserve the exact resolved graph in `Dependencies.resolved` for clean builds.
+- Beans owns the tracker under `.beans` and its project configuration. Use the [Beans CLI](https://github.com/hmans/beans) for updates. Run `beans prime` for the local workflow.

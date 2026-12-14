@@ -1,0 +1,123 @@
+import DictationKit
+import SwiftUI
+
+struct DictationSettings: View {
+    let preferences: PreferencesController
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SettingsHeader(title: "Dictation", text: "Choose how to start, speak and finish.")
+            Form {
+                Section("Keyboard") {
+                    Picker("Shortcut", selection: preferences.binding(\.shortcut)) {
+                        ForEach(Shortcut.allCases) { Text($0.title).tag($0) }
+                    }
+                    Picker("Recording", selection: preferences.binding(\.holdToTalk)) {
+                        Text("Press to toggle").tag(false)
+                        Text("Hold to talk").tag(true)
+                    }
+                    LabeledContent("Discard recording", value: "Escape")
+                }
+                Section("Input") {
+                    InputPicker(preferences: preferences)
+                    if !preferences.allowsRecording {
+                        Button("Allow Microphone Access…") { preferences.requestMicrophone() }
+                    }
+                    Toggle("Play start and finish sounds", isOn: preferences.binding(\.sounds))
+                }
+                Section("Transcription") {
+                    StylePicker(preferences: preferences)
+                }
+                Section {
+                    Toggle(
+                        "Launch at login",
+                        isOn: Binding(
+                            get: { preferences.login }, set: { preferences.setLogin($0) }
+                        ))
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+}
+
+struct InputPicker: View {
+    let preferences: PreferencesController
+
+    var body: some View {
+        Picker("Microphone", selection: preferences.binding(\.microphone)) {
+            Text("System default").tag(String?.none)
+            let available = preferences.inputs.map(\.id)
+            if let selected = preferences.value.microphone, !available.contains(selected) {
+                Text("Unavailable microphone").tag(Optional(selected))
+            }
+            ForEach(preferences.inputs) { Text($0.name).tag(Optional($0.id)) }
+        }
+        .disabled(!preferences.allowsRecording)
+    }
+}
+
+struct StylePicker: View {
+    let preferences: PreferencesController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Style", selection: preferences.binding(\.style)) {
+                ForEach(TranscriptStyle.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(preferences.value.style.detail)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct PrivacySettings: View {
+    let preferences: PreferencesController
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SettingsHeader(title: "Privacy", text: "You decide when to record and how to insert text.")
+            Form {
+                Section("Access") {
+                    permission("Microphone", granted: preferences.allowsRecording) {
+                        preferences.requestMicrophone()
+                    }
+                    permission("Accessibility", granted: preferences.allowsInsertion) {
+                        preferences.requestInsertion()
+                    }
+                    Button("Open Privacy & Security…") { preferences.openPrivacy("Accessibility") }
+                }
+                Section {
+                    Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
+                    Text(
+                        "Direct insertion comes first. When a field needs paste, the app temporarily uses the local "
+                            + "clipboard, then restores its contents unless you copied something else.")
+                    Text(
+                        "If the field changes or Accessibility is off, choose Copy or discard the text. "
+                            + "Detected password fields block dictation.")
+                } header: {
+                    Text("Text insertion")
+                }
+                Section("On this Mac") {
+                    Label("Up to 60 seconds per recording", systemImage: "timer")
+                    Label("No saved audio or transcript history", systemImage: "lock")
+                    Label("Models run locally. Downloads require internet.", systemImage: "desktopcomputer")
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    private func permission(_ name: String, granted: Bool, action: @escaping () -> Void) -> some View {
+        LabeledContent(name) {
+            if granted {
+                StatusLabel(title: "Allowed", ready: true)
+            } else {
+                Button("Set Up…", action: action).accessibilityLabel("Set up \(name)")
+            }
+        }
+    }
+}

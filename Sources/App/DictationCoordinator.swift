@@ -1,0 +1,288 @@
+import AppKit
+import DictationKit
+import Observation
+
+@MainActor @Observable
+final class DictationCoordinator {
+    let preferences: PreferencesController
+    let library: ModelLibrary
+    let feedback = Feedback()
+    private let shortcut = GlobalShortcut()
+    private let microphone = Microphone()
+    private let insertion = TextInsertionService()
+    private var session = DictationSession()
+    private(set) var output = DictationOutput()
+    var rehearsal = ShortcutRehearsal.waiting
+    @ObservationIgnored var focusedSetup: (() -> SetupStep?)?
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var meter: Task<Void, Never>?
+
+    init(preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary()) {
+        self.preferences = preferences
+        self.library = library
+        if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
+    }
+
+    var phase: DictationPhase { session.phase }
+    var busy: Bool { phase != .idle }
+    var canCopy: Bool { output.pending != nil && !busy }
+}
+
+extension DictationCoordinator {
+    func start() {
+        shortcut.onAction = { [weak self] action in self?.receivedShortcut(action) }
+        shortcut.holdToTalk = preferences.value.holdToTalk
+        do {
+            try shortcut.bind(preferences.value.shortcut)
+        } catch {
+            rehearsal = .unavailable
+            preferences.issue = error.localizedDescription
+        }
+        preferences.didChange = { [weak self] old, next in
+            try self?.apply(old: old, next: next)
+        }
+        refresh()
+    }
+
+    private func apply(old: Preferences, next: Preferences) throws {
+        var previous = old
+        previous.onboardingComplete = next.onboardingComplete
+        if previous == next { return }
+        guard !busy, !library.modifying else { throw DictationError.busy }
+        if old.shortcut != next.shortcut {
+            try shortcut.bind(next.shortcut)
+            rehearsal = .waiting
+        }
+        if old.holdToTalk != next.holdToTalk { rehearsal.reset() }
+        shortcut.holdToTalk = next.holdToTalk
+        let textChanged = TranscriptRules.candidates(for: old) != TranscriptRules.candidates(for: next)
+        if old.speech != next.speech || textChanged {
+            library.prepare(next)
+        }
+    }
+
+    func refresh(checkDrive: Bool = false) {
+        preferences.refresh()
+        Task {
+            await library.refreshLocal(checkDrive: checkDrive)
+            await library.refreshApple()
+            if !busy && !library.modifying && !library.warming { library.prepare(preferences.value) }
+        }
+    }
+}
+
+extension DictationCoordinator {
+    func handle(_ action: KeyAction) {
+        switch action {
+        case .begin: begin()
+        case .finish: finish()
+        case .toggle:
+            if busy { finish() } else { begin() }
+        case .cancel: discard()
+        }
+    }
+
+    func togglePractice() {
+        guard focusedSetup?() == .practice, !busy || output.practicing else { return }
+        handle(.toggle)
+    }
+
+    func leavePractice() {
+        rehearsal.reset()
+        if output.practicing { discard() }
+        output.clearSample()
+    }
+
+    private func begin() {
+        guard !busy else { return }
+        let step = focusedSetup?()
+        let practice = step == .practice
+        if let step {
+            guard step == .practice, practiceRequirement == nil else { return }
+        }
+        session.cancel()
+        guard !library.modifying else {
+            feedback.present(.message("Wait for the model transfer to finish."))
+            return
+        }
+        let settings = preferences.value
+        if settings.speech.model != nil, library.pendingDrive != nil {
+            feedback.present(.message("Choose Check Drive in Setup Guide → Speech to find your models."))
+            return
+        }
+        guard library.ready(settings.speech), library.engines != nil else {
+            feedback.present(.message("\(settings.speech.name) needs attention. Check Settings → Storage."))
+            return
+        }
+        guard let request = session.begin(settings) else { return }
+        let originalPID = practice ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
+        feedback.present(.preparing)
+        listenForEscape(true)
+        let accepted = output.start(request, practice: practice) { [insertion] in
+            let target = insertion.capture()
+            if case .secure = target { return .secure }
+            return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier ? target : .manual
+        }
+        guard accepted else {
+            complete(request, .message("Dictation is blocked in secure fields."))
+            return
+        }
+        startRecording(settings, request: request)
+    }
+
+    private func startRecording(_ settings: Preferences, request: UUID) {
+        task = Task {
+            let authorized = await Microphone.authorize()
+            guard session.request == request, !Task.isCancelled else { return }
+            guard authorized else {
+                preferences.refresh()
+                complete(request, .message("Allow microphone access in Privacy & Security to dictate."))
+                return
+            }
+            do {
+                try microphone.start(device: settings.microphone)
+                guard session.ready(request), phase == .recording else {
+                    _ = microphone.stop()
+                    complete(request, .hidden)
+                    return
+                }
+                feedback.present(.recording)
+                if settings.sounds { NSSound(named: "Tink")?.play() }
+                startMeter(request)
+            } catch {
+                complete(request, .message(error.localizedDescription))
+            }
+        }
+    }
+
+    private func startMeter(_ request: UUID) {
+        let started = ContinuousClock.now
+        meter = Task {
+            while session.request == request && phase == .recording && !Task.isCancelled {
+                guard microphone.isRunning else {
+                    _ = microphone.stop()
+                    complete(request, .message("Microphone disconnected. Check your audio input."))
+                    return
+                }
+                let seconds = Int(started.duration(to: .now).components.seconds)
+                feedback.update(level: microphone.level, elapsed: seconds)
+                if microphone.full || seconds >= AudioClip.maximumSeconds {
+                    finish()
+                    return
+                }
+                do {
+                    try await Task.sleep(for: .milliseconds(40))
+                } catch {
+                    if !Task.isCancelled { discard() }
+                    return
+                }
+            }
+        }
+    }
+
+    private func finish() {
+        guard let request = session.request else { return }
+        if phase == .preparing {
+            discard()
+            return
+        }
+        guard session.stop() else { return }
+        meter?.cancel()
+        meter = nil
+        guard let recording = microphone.stop(), let engines = library.engines else {
+            complete(request, .message("Recording interrupted. Check your microphone and model."))
+            return
+        }
+        let settings = session.preferences
+        if settings.sounds { NSSound(named: "Pop")?.play() }
+        feedback.present(.processing)
+        task = Task {
+            do {
+                let clip = try await recording.clip()
+                let transcript = try await engines.recognize(clip, settings: settings)
+                try Task.checkCancellation()
+                deliver(transcript, request: request)
+            } catch is CancellationError {
+                complete(request, .hidden)
+            } catch {
+                complete(request, .message(error.localizedDescription))
+            }
+        }
+    }
+
+    private func deliver(_ result: Transcript, request: UUID) {
+        guard session.request == request, phase == .processing else { return }
+        guard let destination = output.receive(result, for: request) else {
+            complete(request, .hidden)
+            return
+        }
+        let paste = session.preferences.autoPaste
+        let outcome = insertion.deliver(result.text, to: destination, allowPaste: paste) { [weak self] issue in
+            guard let self else { return }
+            switch issue {
+            case .clipboard(let message):
+                preferences.issue = message
+                if session.lastFinished == request, !canCopy { feedback.present(.message(message)) }
+            case .unconfirmed:
+                guard session.lastFinished == request else { return }
+                output.pending = result.text
+                feedback.present(.copy("Couldn’t confirm the paste. Check the field before copying."))
+            }
+        }
+        switch outcome {
+        case .inserted, .pastePosted:
+            complete(request, result.notice.map(Feedback.Display.message) ?? .hidden)
+        case .manual(let reason):
+            output.pending = result.text
+            let message = [result.notice, reason].compactMap { $0 }.joined(separator: " ")
+            complete(request, .copy(message))
+        case .blocked:
+            complete(request, .message("Secure field detected. Dictation discarded."))
+        }
+    }
+
+    private func complete(_ request: UUID, _ display: Feedback.Display) {
+        guard session.end(request) else { return }
+        meter?.cancel()
+        meter = nil
+        task = nil
+        output.end(request, display: display)
+        listenForEscape(false)
+        feedback.present(display)
+    }
+
+    private func listenForEscape(_ active: Bool) {
+        do { try shortcut.listenForEscape(active) } catch { preferences.issue = error.localizedDescription }
+    }
+
+    func copy() {
+        guard !busy, let pending = output.pending else { return }
+        do {
+            try insertion.copy(pending)
+            output.pending = nil
+            feedback.present(.message("Copied to this Mac’s clipboard."))
+        } catch { feedback.present(.copy(error.localizedDescription)) }
+    }
+
+    func discard() {
+        if !output.practicing { output.pending = nil }
+        if let request = session.request { output.end(request, display: .hidden) }
+        session.cancel()
+        meter?.cancel()
+        task?.cancel()
+        meter = nil
+        task = nil
+        _ = microphone.stop()
+        listenForEscape(false)
+        feedback.present(.hidden)
+    }
+
+    func close() throws {
+        discard()
+        output.clearSample()
+        output.pending = nil
+        library.close()
+        try insertion.restore()
+        try shortcut.close()
+    }
+}

@@ -1,0 +1,99 @@
+import AppKit
+import DictationKit
+import Observation
+import ServiceManagement
+import SwiftUI
+
+@Observable @MainActor
+final class PreferencesController {
+    private let store: PreferenceStore
+    private(set) var value = Preferences()
+    private(set) var needsReset = false
+    private(set) var login = SMAppService.mainApp.status == .enabled
+    private(set) var inputs: [InputDevice] = []
+    private(set) var microphonePermission = Microphone.permission
+    var allowsRecording: Bool { microphonePermission == .authorized }
+    private(set) var allowsInsertion = TextInsertionService.authorized
+    var issue: String?
+    @ObservationIgnored var didChange: ((Preferences, Preferences) throws -> Void)?
+
+    init(store: PreferenceStore = PreferenceStore()) {
+        self.store = store
+        do { value = try store.load() } catch {
+            needsReset = true
+            issue = "Your previous settings could not be read. Reset them to save new preferences."
+        }
+    }
+
+    func binding<Value>(_ key: WritableKeyPath<Preferences, Value>) -> Binding<Value> {
+        Binding(get: { self.value[keyPath: key] }, set: { self.set(key, $0) })
+    }
+
+    func set<Value>(_ key: WritableKeyPath<Preferences, Value>, _ replacement: Value) {
+        guard !needsReset else { return }
+        var next = value
+        next[keyPath: key] = replacement
+        save(next)
+    }
+
+    func reset() {
+        save(Preferences())
+    }
+
+    private func save(_ next: Preferences) {
+        do {
+            try didChange?(value, next)
+            try store.save(next)
+            value = next
+            needsReset = false
+            issue = nil
+        } catch { issue = error.localizedDescription }
+    }
+
+    func refresh() {
+        microphonePermission = Microphone.permission
+        allowsInsertion = TextInsertionService.authorized
+        inputs = allowsRecording ? InputDevice.devices() : []
+        login = SMAppService.mainApp.status == .enabled
+    }
+
+    func requestMicrophone() {
+        if Microphone.permission == .notDetermined {
+            Task {
+                _ = await Microphone.authorize()
+                refresh()
+            }
+        } else {
+            openPrivacy("Microphone")
+        }
+    }
+
+    func requestInsertion() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        allowsInsertion = AXIsProcessTrustedWithOptions(options)
+        if allowsInsertion { openPrivacy("Accessibility") }
+    }
+
+    func openPrivacy(_ pane: String) {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)"),
+            NSWorkspace.shared.open(url)
+        else {
+            issue = "Open System Settings → Privacy & Security → \(pane)."
+            return
+        }
+    }
+
+    func setLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            if SMAppService.mainApp.status == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+            refresh()
+        } catch { issue = error.localizedDescription }
+    }
+}
