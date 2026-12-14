@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 356" width="1200" height="356" role="img" aria-labelledby="title desc">
+  <title id="title">Talk Dirty to Me</title>
+  <desc id="desc">English and Russian dictation on your Mac. The mixed-language example says to review the pull request and send a link.</desc>
+  <defs>
+    <clipPath id="frame"><rect width="1200" height="356" rx="28"/></clipPath>
+    <clipPath id="tile"><rect x="655" width="545" height="356"/></clipPath>
+    <path id="curve" d="M620 116C740 414 851 -242 963 98S1173 230 1250 68"/>
+    <g id="line">
+      <use xlink:href="#curve"/>
+      <use xlink:href="#curve" x="1" y="4"/>
+      <use xlink:href="#curve" x="2" y="8"/>
+      <use xlink:href="#curve" x="3" y="12"/>
+      <use xlink:href="#curve" x="4" y="16"/>
+    </g>
+    <g id="wave" fill="none" stroke-width="1.7">
+      <use xlink:href="#line"/>
+      <use xlink:href="#line" x="5" y="20"/>
+      <use xlink:href="#line" x="10" y="40"/>
+      <use xlink:href="#line" x="15" y="60"/>
+      <use xlink:href="#line" x="20" y="80"/>
+      <use xlink:href="#line" x="25" y="100"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" fill="#191918">
+    <rect width="1200" height="356" fill="#faf9f5"/>
+    <rect x="55" y="51" width="74" height="74" rx="18" fill="#ee382a"/>
+    <path d="M70 82v12m11-21v30m11-37v44m11-33v22m11-17v12" stroke="white" stroke-width="6" stroke-linecap="round"/>
+    <text x="52" y="208" font-size="77" font-weight="700" letter-spacing="-4">Talk Dirty to Me</text>
+    <text x="56" y="263" font-size="33" letter-spacing="-1.2">Dictate in English <tspan fill="#ce281b" font-family="Georgia, serif" font-style="italic" font-size="40">и по-русски.</tspan></text>
+    <text x="57" y="307" fill="#575651" font-size="21">On-device dictation for Apple silicon Macs</text>
+    <g clip-path="url(#tile)">
+      <rect x="655" width="545" height="356" fill="#ffd1ad"/>
+      <use xlink:href="#wave" stroke="#fc5533" transform="translate(0 -56)"/>
+      <use xlink:href="#wave" stroke="#e73221" transform="translate(0 52)"/>
+      <use xlink:href="#wave" stroke="#b51a1a" transform="translate(1865 524) rotate(180)"/>
+    </g>
+    <rect x="731" y="80" width="397" height="199" rx="20" fill="#58170d" opacity=".14"/>
+    <rect x="728" y="71" width="397" height="199" rx="20" fill="#fffefb"/>
+    <circle cx="753" cy="95" r="6" fill="#ff6057"/>
+    <circle cx="772" cy="95" r="6" fill="#fdbc2c"/>
+    <circle cx="791" cy="95" r="6" fill="#29c840"/>
+    <path stroke="#eae8e3" d="M728 118h397"/>
+    <g font-size="32" letter-spacing="-1">
+      <text x="753" y="169">Проверь <tspan fill="#ce281b">pull request</tspan> и</text>
+      <text x="753" y="210">пришли мне ссылку.</text>
+    </g>
+    <rect x="846" y="243" width="164" height="48" rx="24" fill="#201e1c"/>
+    <path d="M877 263v8m7-14v20m7-17v14m7-20v26m7-18v10m7-14v18m7-13v8" stroke="#ff705f" stroke-width="4" stroke-linecap="round"/>
+    <text x="941" y="273" font-size="18" fill="white">0:04</text>
+  </g>
+</svg>
