@@ -2,17 +2,19 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.2/TalkDirtyToMe-0.1.0-preview.2-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.3/TalkDirtyToMe-0.1.0-preview.3-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install the preview
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.2) carries an Apple Development signature. It has no Apple notarization ticket. macOS may block launch even if Homebrew completes the install. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.3) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.2/TalkDirtyToMe-0.1.0-preview.2-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.3/TalkDirtyToMe-0.1.0-preview.3-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
 ```
+
+To upgrade the Homebrew preview, quit the app and run `brew update && brew upgrade --cask talk-dirty-to-me-preview`.
 
 <details>
 <summary><b>If macOS blocks the downloaded DMG</b></summary>
@@ -21,8 +23,8 @@ brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.2-arm64.dmg"
-  sha256=95472b7a13c99416a45a700a5d7e2ac418614bdf63058d8fc4ca27a91b053e55
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.3-arm64.dmg"
+  sha256=8663bf6ade59601ddcae2a758f8a2123447bc9773417d4841805621157ae412a
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
     xattr -d com.apple.quarantine "$dmg"
 )
@@ -128,7 +130,11 @@ Put the cursor in a blank document and choose **Check Editor** from the waveform
 
 If the switch is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. Remove just the old Talk Dirty to Me entry in that pane and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
 
-The app verifies the original editor and one selection before writing. It can follow nested focus and asks Electron apps to expose their editor controls when you initiate a check or dictation. When a field requires paste, **Privacy → Allow temporary paste** permits a local clipboard transfer. A new copy wins over restoration. Clipboard managers may observe temporary paste content. Turn the option off to prevent temporary paste.
+For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
+
+In **Terminal, iTerm2 and Ghostty**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the text in the pane before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field. If the brief paste prompt fades, **Copy Text** remains in the waveform menu until you copy, discard, start another dictation or quit.
+
+The app verifies the original editor and its selection before writing. A focused terminal pane or Spotlight field can use temporary paste when it consistently omits the range. It can follow nested focus and asks Electron apps to expose their editor controls when you initiate a check or dictation. When a field requires paste, **Privacy → Allow temporary paste** permits a local clipboard transfer. A new copy wins over restoration. Clipboard managers may observe temporary paste content. Turn the option off to prevent temporary paste.
 
 Known secure input blocks dictation. A read-only field, an unavailable or multiple selection, a changed destination or an unsafe clipboard can produce a manual **Copy** option. The pending result stays in memory until copied, discarded, replaced by another dictation or cleared on quit. A manual copy replaces the clipboard. After an edit, the app checks how far the cursor moved. If it cannot confirm the change, inspect the document before copying. The app never repeats an uncertain write.
 
@@ -167,4 +173,4 @@ Run `beans prime` and check `beans list --json` before changing code. Keep the a
 
 Use Axiom for Apple development when installed. Set `AXBUILD` to the path of its build helper for structured diagnostics. With the helper enabled, Make checks for ongoing Xcode builds before running a new build or test. Normal builds use Xcode and Swift directly.
 
-The platform-bound checks for microphone capture, global shortcuts, cross-app Accessibility and paste, system consent, launch at login, removable drives and system model transitions are described in [manual validation](docs/VALIDATION.md). The test suites exercise their deterministic rules with isolated state. Run the live checks on a consenting Mac before treating a build as verified for daily use.
+The platform-bound checks for microphone capture, global shortcuts, cross-app Accessibility and paste (including Spotlight and terminal panes), system consent, launch at login, removable drives and system model transitions are described in [manual validation](docs/VALIDATION.md). The test suites exercise their deterministic rules with isolated state. Run the live checks on a consenting Mac before treating a build as verified for daily use.

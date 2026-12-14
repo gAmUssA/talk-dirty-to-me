@@ -2,6 +2,21 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 3
+
+[Preview 3](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.3) is version 0.1.0, build 3, for Apple silicon. Gatekeeper rejected both the disk image and the app during a macOS 27.0.1 assessment. The Apple Development signatures passed validation. This preview has no notarization ticket.
+
+| Check | Result |
+| --- | --- |
+| [Mac pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49372209161) and [merged build](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49378428332) | The reviewed and merged Git trees matched. Both Mac runs and the local `make verify check-package check-release RELEASE_VERSION=0.1.0 RELEASE_BUILD=3` passed 88 core tests, 33 native tests and 67 release checks. |
+| Spotlight | A real AppKit search field in a nonactivating panel accepted a bilingual query. The test kept a second editor unchanged. A separate fixture exercised conflicting app and system owners and rejected a mismatched window. |
+| Terminal panes | A process-local, read-only text view and a private clipboard produced exactly one Command-V down and up for the original PID. Tests intercepted the key events before dispatch. A changed pane, disabled paste, selected output, denied access, lost clipboard ownership, a line break or a control character stopped the transfer. |
+| Copy and recovery | The tests exercised an omitted range and a stationary zero range. The clipboard was restored before the recovery callback. The brief Copy panel remained nonactivating. A new request cleared the previous pending text. |
+| [Homebrew installation](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49384695146) | Homebrew recognized Preview 2 as upgradable. The clean runner installed the cask. The [Actions artifact](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49384695146/artifacts/16806955054), public DMG and locally signed disk image were byte-identical. The mounted image matched all 33 files in the local signed bundle. The app’s designated requirement matched Preview 2. |
+| Download instructions | Eight isolated Bash and zsh cases verified checksum and quarantine handling. A different download, missing file and absent quarantine attribute each failed safely. |
+
+The test process had no cross-app Accessibility grant. Live checks in [Spotlight and the three terminal apps](#field-and-clipboard-checks) remain separate. In a terminal, an interactive program or a custom paste shortcut can interpret a single line. Avoid dictating passwords and check the pane before pressing Return.
+
 ## Preview 2
 
 On 14 December 2026, [Preview 2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.2) shipped as version 0.1.0, build 2, for Apple silicon. The app and disk image carry Apple Development signatures. They have no notarization ticket. A successful installation does not guarantee that macOS will allow launch.

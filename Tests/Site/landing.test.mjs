@@ -11,6 +11,7 @@ const examples = [
   "Проверь изменения и пришли мне ссылку.",
 ];
 const command = "brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview";
+const upgrade = "brew update && brew upgrade --cask talk-dirty-to-me-preview";
 const styles = [
   ["Verbatim", "ну проверь проверь pull request 42 перед релизом"],
   ["Natural", "Ну, проверь, проверь pull request 42 перед релизом."],
@@ -49,12 +50,17 @@ test("the two download links identify the same development preview", async t => 
   const page = await visit(t, { javaScriptEnabled: false });
   assert.equal(await page.locator("h1").count(), 1);
   assert.equal(await page.locator("#phrase").textContent(), examples[0]);
-  assert.equal(await page.locator(".command code").textContent(), command);
+  assert.equal(await page.locator('[data-command="Homebrew"] .command code').textContent(), command);
+  assert.equal(await page.locator('[data-command="Upgrade"] .command code').textContent(), upgrade);
   assert.equal(await page.locator("button:visible").count(), 0);
   const urls = await page.locator('a[href$=".dmg"]').evaluateAll(links => links.map(link => link.href));
   assert.equal(urls.length, 2);
   assert.equal(urls[0], urls[1]);
   assert.match(urls[0], /^https:\/\/github\.com\/gAmUssA\/talk-dirty-to-me\/releases\/download\/v(\d+\.\d+\.\d+-preview\.\d+)\/TalkDirtyToMe-\1-arm64\.dmg$/);
+  const version = urls[0].split("/").at(-2);
+  const notes = "https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/" + version;
+  assert.equal(await page.getByRole("link", { name: "Release notes and checksum" }).getAttribute("href"), notes);
+  assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
   assert.match(await page.locator("#caution").textContent(), /may block/);
   assert.equal(await page.locator('a[href="https://github.com/anomalyco/hex#readme"]').count(), 1);
   assert.equal(await page.locator(".styles .switch").isVisible(), false);
@@ -133,6 +139,7 @@ test("the optional quarantine command checks just the linked DMG and matches the
   const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
   assert.ok(readme.includes("\n" + snippet + "\n"));
   assert.ok(readme.includes("](" + download + ")"));
+  assert.ok(readme.includes("`" + upgrade + "`"));
   if (url === "https://gamov.io/talk-dirty-to-me/") {
     const release = "https://github.com/gAmUssA/talk-dirty-to-me/releases/download/";
     assert.ok(download.startsWith(release));
@@ -256,6 +263,42 @@ test("the optional test command copies the full check only on request", async t 
   await button.click();
   assert.equal(await page.evaluate(() => getSelection().toString()), text);
   assert.match(await details.getByRole("status").textContent(), /selected/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+});
+
+test("the upgrade command is separate from installation and copies only on request", async t => {
+  const page = await visit(t, { viewport: { width: 320, height: 960 } });
+  const update = page.locator('[data-command="Upgrade"]');
+  await page.evaluate(() => {
+    window.copies = [];
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.copies.push(text); } },
+    });
+  });
+  const button = update.getByRole("button", { name: "Copy upgrade command" });
+  assert.equal(await button.isVisible(), false);
+  await update.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await button.isVisible(), true);
+  for (const width of [320, 390, 768, 881, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    assert.deepEqual(await page.locator(".command code span").evaluateAll(parts =>
+      parts.map(part => [part.textContent, part.getClientRects().length])
+    ), [["--cask", 1], ["--cask", 1]]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.setViewportSize({ width: 320, height: 960 });
+  assert.deepEqual(await page.evaluate(() => window.copies), []);
+  await button.click();
+  assert.deepEqual(await page.evaluate(() => window.copies), [upgrade]);
+  assert.equal(await update.getByRole("status").textContent(), "Upgrade command copied.");
+  assert.equal(await page.locator('[data-command="Homebrew"] [role="status"]').textContent(), "");
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await button.click();
+  assert.equal(await page.evaluate(() => getSelection().toString()), upgrade);
+  assert.match(await update.getByRole("status").textContent(), /selected/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
