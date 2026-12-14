@@ -100,16 +100,30 @@ function setUpExample() {
   replay.hidden = false;
 }
 
-function setUpCopy() {
-  const copy = document.querySelector(".copy");
-  const status = document.querySelector(".copy-status");
-  const code = document.querySelector(".command code");
+function setUpStyles() {
+  const controls = document.querySelector(".styles .switch");
+  const previews = document.querySelectorAll(".revisions [data-style]");
+  function selectStyle() {
+    const style = controls.querySelector(":checked").value;
+    for (const preview of previews) {
+      preview.setAttribute("aria-hidden", String(preview.dataset.style !== style));
+    }
+  }
+  controls.addEventListener("change", selectStyle);
+  selectStyle();
+  controls.hidden = false;
+}
+
+function setUpCopy(block) {
+  const copy = block.querySelector(".copy");
+  const status = block.querySelector(".copy-status");
+  const code = block.querySelector("code");
   copy.hidden = false;
   copy.addEventListener("click", async () => {
     if (typeof navigator.clipboard?.writeText === "function") {
       try {
         await navigator.clipboard.writeText(code.textContent);
-        status.textContent = "Homebrew command copied.";
+        status.textContent = block.dataset.command + " command copied.";
         return;
       } catch (error) {
         if (!["NotAllowedError", "SecurityError", "AbortError"].includes(error.name)) throw error;
@@ -130,4 +144,5 @@ function setUpCopy() {
 
 drawWave(document.querySelector(".sound"));
 setUpExample();
-setUpCopy();
+setUpStyles();
+document.querySelectorAll("[data-command]").forEach(setUpCopy);

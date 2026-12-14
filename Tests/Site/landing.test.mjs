@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
 
@@ -9,6 +11,12 @@ const examples = [
   "Проверь изменения и пришли мне ссылку.",
 ];
 const command = "brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview";
+const styles = [
+  ["Verbatim", "ну проверь проверь pull request 42 перед релизом"],
+  ["Natural", "Ну, проверь, проверь pull request 42 перед релизом."],
+  ["Clean", "Проверь pull request 42 перед релизом."],
+];
+const widths = [320, 375, 390, 640, 768, 881, 1024, 1280, 1440, 1920];
 let browser;
 
 before(async () => {
@@ -49,11 +57,103 @@ test("the two download links identify the same development preview", async t => 
   assert.match(urls[0], /^https:\/\/github\.com\/gAmUssA\/talk-dirty-to-me\/releases\/download\/v(\d+\.\d+\.\d+-preview\.\d+)\/TalkDirtyToMe-\1-arm64\.dmg$/);
   assert.match(await page.locator("#caution").textContent(), /may block/);
   assert.equal(await page.locator('a[href="https://github.com/anomalyco/hex#readme"]').count(), 1);
+  assert.equal(await page.locator(".styles .switch").isVisible(), false);
+  assert.deepEqual(await page.locator(".output:visible").allTextContents(), styles.map(([, text]) => text));
+  const tag = new URL(urls[0]).pathname.split("/").at(-2);
+  assert.equal(await page.locator('.section-head a[href*="/releases/tag/"]').getAttribute("href"),
+    "https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/" + tag);
+  assert.ok((await page.locator("#install-title + p").textContent()).includes(tag.slice(1)));
+});
+
+test("link previews use a public JPEG that matches the static metadata", async t => {
+  const page = await visit(t, { javaScriptEnabled: false });
+  const og = key => page.locator('meta[property="og:' + key + '"]').getAttribute("content");
+  const card = key => page.locator('meta[name="twitter:' + key + '"]').getAttribute("content");
+  const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+  assert.equal(canonical, "https://gamov.io/talk-dirty-to-me/");
+  assert.equal(await og("url"), canonical);
+  assert.equal(await og("type"), "website");
+  assert.equal(await card("card"), "summary_large_image");
+  for (const key of ["title", "description", "image", "image:alt"]) {
+    assert.ok((await og(key)).trim().length > 0);
+    assert.equal(await card(key), await og(key));
+  }
+  const image = await og("image");
+  assert.equal(image, new URL("dictation.jpg", canonical).href);
+  assert.match(await og("image:alt"), /Talk Dirty to Me.*Dictate in English и по-русски/);
+  const width = Number(await og("image:width"));
+  const height = Number(await og("image:height"));
+  assert.ok(width >= 1200 && height >= 630 && Math.abs(width / height - 1.91) < 0.02);
+  assert.equal(await og("image:type"), "image/jpeg");
+  const asset = new URL("dictation.jpg", url);
+  if (asset.protocol === "https:") assert.equal(asset.href, image);
+  let bytes;
+  if (asset.protocol === "file:") {
+    bytes = await readFile(asset);
+  } else {
+    const response = await page.request.get(asset.href, { maxRedirects: 0 });
+    assert.equal(response.status(), 200);
+    assert.equal(response.headers()["content-type"], "image/jpeg");
+    bytes = await response.body();
+  }
+  const dimensions = await page.evaluate(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, asset.href);
+  assert.deepEqual(dimensions, [width, height]);
+  assert.deepEqual([...bytes.subarray(0, 3)], [255, 216, 255]);
+  assert.ok(bytes.length < 1_000_000);
+});
+
+test("the optional quarantine command checks just the linked DMG and matches the README", async t => {
+  const page = await visit(t, { javaScriptEnabled: false });
+  const details = page.locator(".local-test");
+  const code = details.locator("pre code");
+  assert.equal(await code.isVisible(), false);
+  await details.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await code.isVisible(), true);
+  assert.match(await details.textContent(), /skips a macOS safety check/);
+  const download = await page.locator('a[href$=".dmg"]').first().getAttribute("href");
+  const name = download.split("/").at(-1);
+  const snippet = await code.textContent();
+  const lines = snippet.split("\n").map(line => line.trim());
+  assert.equal(lines.length, 6);
+  assert.match(lines[2], /^sha256=[a-f0-9]{64}$/);
+  assert.deepEqual(lines, [
+    "(",
+    'dmg="$HOME/Downloads/' + name + '"',
+    lines[2],
+    `printf '%s  %s\\n' "$sha256" "$dmg" | shasum -a 256 -c - &&`,
+    'xattr -d com.apple.quarantine "$dmg"',
+    ")",
+  ]);
+  const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  assert.ok(readme.includes("\n" + snippet + "\n"));
+  assert.ok(readme.includes("](" + download + ")"));
+  if (url === "https://gamov.io/talk-dirty-to-me/") {
+    const release = "https://github.com/gAmUssA/talk-dirty-to-me/releases/download/";
+    assert.ok(download.startsWith(release));
+    const image = await page.request.get(download, { timeout: 60000 });
+    assert.equal(image.status(), 200);
+    const hash = createHash("sha256").update(await image.body()).digest("hex");
+    assert.equal(lines[2], "sha256=" + hash);
+    const checksum = await page.request.get(download + ".sha256");
+    assert.equal(checksum.status(), 200);
+    assert.equal(await checksum.text(), hash + "  " + name + "\n");
+  }
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.equal(await code.evaluate(el => el.parentNode.scrollWidth <= el.parentNode.clientWidth), true);
+  }
 });
 
 test("language choice follows the keyboard, including rapid switching and replay", async t => {
   const page = await visit(t);
-  const options = page.getByRole("radio");
+  const options = page.locator(".demo").getByRole("radio");
   const current = page.locator("#phrase");
   await page.keyboard.press("Tab");
   assert.equal(await page.locator(".skip").evaluate(el => el === document.activeElement), true);
@@ -69,17 +169,49 @@ test("language choice follows the keyboard, including rapid switching and replay
   await page.getByRole("button", { name: "Replay typing" }).click();
   await page.locator(".demo:not(.playing)").waitFor();
   assert.equal(await current.textContent(), examples[0]);
-  assert.equal(await page.locator("figcaption").textContent(), examples[0]);
-  assert.equal(await page.locator("figcaption [lang=en]").count(), 2);
+  assert.equal(await page.locator(".demo figcaption").textContent(), examples[0]);
+  assert.equal(await page.locator(".demo figcaption [lang=en]").count(), 2);
   assert.equal(await page.locator("#phrase strong").count(), 2);
+  assert.equal(await page.locator(".styles .output:visible").textContent(), styles[2][1]);
+});
+
+test("the three Mac editing styles keep the English identifier and leave the language example alone", async t => {
+  const page = await visit(t, { reducedMotion: "reduce" });
+  const chooser = page.getByRole("group", { name: "Transcription style" });
+  const view = page.locator(".revisions");
+  assert.equal(await view.getAttribute("aria-live"), "polite");
+  await page.locator(".demo").getByRole("radio", { name: "English" }).click();
+  const selected = chooser.getByRole("radio", { checked: true });
+  assert.equal(await selected.inputValue(), "clean");
+  await selected.focus();
+  for (const [name, text] of styles) {
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await selected.inputValue(), name.toLowerCase());
+    assert.equal(await view.locator('[aria-hidden="false"]').count(), 1);
+    assert.equal(await view.locator(".output:visible").textContent(), text);
+    assert.equal(await view.locator(".output:visible").getAttribute("lang"), "ru");
+    assert.equal(await view.locator(".output:visible strong[lang=en]").textContent(), "pull request 42");
+    assert.equal(await page.locator("#phrase").textContent(), examples[1]);
+  }
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 850 });
+    const before = await page.locator(".hex-note").evaluate(el => el.offsetTop);
+    for (const [name, text] of styles) {
+      await chooser.getByRole("radio", { name }).click();
+      assert.equal(await view.locator(".output:visible").textContent(), text);
+      assert.equal(await view.locator(".output:visible strong").evaluate(el => el.getClientRects().length), 1);
+      assert.equal(await page.locator(".hex-note").evaluate(el => el.offsetTop), before);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  }
 });
 
 test("all example text and controls fit across phone, tablet and desktop layouts", async t => {
   const page = await visit(t, { reducedMotion: "reduce" });
-  for (const width of [320, 375, 390, 640, 768, 881, 1024, 1280, 1440, 1920]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 850 });
     for (const [index, sentence] of examples.entries()) {
-      await page.getByRole("radio").nth(index).click();
+      await page.locator(".demo").getByRole("radio").nth(index).click();
       assert.equal(await page.locator("#phrase").textContent(), sentence);
       const metrics = await page.evaluate(() => {
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -94,6 +226,37 @@ test("all example text and controls fit across phone, tablet and desktop layouts
       assert.deepEqual(metrics, { width, menu: true, replay: true, focus: true, motion: 0 });
     }
   }
+});
+
+test("the optional test command copies the full check only on request", async t => {
+  const page = await visit(t, { viewport: { width: 320, height: 820 } });
+  const details = page.locator(".local-test");
+  const brew = page.locator('[data-command="Homebrew"]');
+  await page.evaluate(() => {
+    window.copies = [];
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.copies.push(text); } },
+    });
+  });
+  await details.locator("summary").click();
+  const button = details.getByRole("button", { name: "Copy test command" });
+  const text = await details.locator("pre code").textContent();
+  assert.deepEqual(await page.evaluate(() => window.copies), []);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.copies), [text]);
+  assert.equal(await details.getByRole("status").textContent(), "Test command copied.");
+  assert.equal(await brew.getByRole("status").textContent(), "");
+  await brew.getByRole("button").click();
+  assert.deepEqual(await page.evaluate(() => window.copies), [text, command]);
+  assert.equal(await brew.getByRole("status").textContent(), "Homebrew command copied.");
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await button.click();
+  assert.equal(await page.evaluate(() => getSelection().toString()), text);
+  assert.match(await details.getByRole("status").textContent(), /selected/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
 test("in-page links and the Homebrew copy control work with and without clipboard access", async t => {

@@ -21,7 +21,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Setup and practice | [0031 First run](adr/0031-first-run-guide.md) · [0032 Practice destination](adr/0032-practice-destination.md) · [0033 External model check](adr/0033-first-volume-check.md) |
 | Research tools | [0030 Isolated dictation trials](adr/0030-isolated-dictation-trials.md) · [0034 Script and spelling](adr/0034-script-and-spelling.md) |
 | Application and packaging | [0001 Native menu bar](adr/0001-native-application.md) · [0002 Package and Xcode targets](adr/0002-build-and-modules.md) · [0015 Local signing](adr/0015-local-bundle.md) · [0026 Release entitlements](adr/0026-release-entitlements.md) |
-| Distribution | [0041 Signed disk image](adr/0041-macos-distribution.md) · [0042 GitHub and Homebrew](adr/0042-release-and-cask.md) |
+| Distribution | [0041 Signed disk image](adr/0041-macos-distribution.md) · [0042 GitHub and Homebrew](adr/0042-release-and-cask.md) · [0048 Preview quarantine](adr/0048-preview-quarantine.md) |
 | Product site | [0043 Static project site on gamov.io](adr/0043-product-site.md) |
 | Session and controls | [0003 Request ownership](adr/0003-session-ownership.md) · [0009 Microphone](adr/0009-microphone-input.md) · [0023 Shortcut cancellation](adr/0023-hold-cancellation.md) · [0040 Dock and app switcher](adr/0040-dock-and-app-switcher.md) |
 | Storage | [0005 Model location](adr/0005-model-storage.md) · [0007 Preferences](adr/0007-settings.md) · [0016 Access](adr/0016-model-folder-access.md) · [0018 Compatibility](adr/0018-record-compatibility.md) · [0039 Transfer progress](adr/0039-model-transfer-progress.md) |
@@ -30,9 +30,11 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
 | Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0028 Selection and ownership](adr/0028-caret-and-paste-ownership.md) · [0044 Editor detection](adr/0044-editor-focus.md) · [0045 Typing access](adr/0045-typing-access.md) |
 
-## Proposal
+## Proposals
 
 [0035 Vocabulary hints](adr/0035-glossary-scope.md) describes the limits of a possible manual vocabulary. The [measurements](HEX-MEASUREMENTS.md) led to this proposal. Only the separate trial sends a fixed list of hints.
+
+[0046 Local history](adr/0046-local-history.md) considers recovering a recent result. [0047 iCloud sync](adr/0047-icloud-sync.md) separately considers sharing a word list or selected text between Macs. Neither changes the current in-memory delivery path. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
 
 ## Earlier decisions
 
