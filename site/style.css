@@ -52,7 +52,7 @@ nav a span { font-size: 16px; }
 .lead { position: relative; z-index: 1; }
 h1, h2 { letter-spacing: -.052em; font-weight: 650; text-wrap: balance; }
 h1 { font-size: clamp(50px, 5.1vw, 71px); line-height: 1.04; }
-h1 em {
+h1 em, .compare h2 em {
   font-family: "Iowan Old Style", Georgia, "Times New Roman", serif;
   font-weight: 400;
   letter-spacing: -.048em;
@@ -180,22 +180,44 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
 .instructions { min-width: 0; }
 .instructions p { margin-top: 6px; }
 .instructions h3:not(:first-child) { margin-top: 28px; }
+.local-test { margin-top: 12px; }
+.local-test summary { font-size: 16px; font-weight: 560; cursor: pointer; padding-block: 6px; }
+.local-test summary:hover { color: var(--accent); }
+.local-test p { font-size: 16px; }
+.local-test p + p { margin-top: 12px; }
+.local-test pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #edece6;
+  padding: 14px;
+  margin: 14px 0;
+  border-radius: 10px;
+}
+.local-test pre code { font-size: 13px; }
 .command { display: flex; gap: 12px; align-items: center; padding: 13px 14px 13px 19px; margin: 12px 0 0; background-color: #edece6; border-radius: 10px; }
 code { font: 14px/1.6 "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
 .copy { margin-left: auto; padding: 10px 14px; background-color: white; border-radius: 6px; font-size: 14px; font-weight: 550; border: 1px solid #d5d3ca; }
 .copy:hover { border-color: var(--ink); }
 .copy-status { display: block; color: var(--muted); font-size: 14px; line-height: 1.5; min-height: 1.5em; margin-top: 6px; }
-.instructions .copy-status + h3 { margin-top: 10px; }
+.instructions [data-command] + h3 { margin-top: 10px; }
 .compare { border-top: 1px solid var(--rule); }
-table { border-collapse: collapse; text-align: left; font-size: 16px; letter-spacing: -.015em; line-height: 1.45; }
-th, td { padding: 16px 20px 16px 0; vertical-align: top; }
-td { color: var(--muted); }
-thead th, thead td { padding-top: 0; font-size: 17px; }
-thead th:nth-child(2) { color: var(--accent); }
-th { font-weight: 600; }
-tbody tr { border-top: 1px solid var(--rule); }
-tbody td { width: 41%; }
-tr > :last-child { padding-right: 0; }
+.compare h2 em { font-size: 1.1em; white-space: nowrap; }
+.compare .section-head p + p { margin-top: 15px; }
+.compare .section-head b { color: var(--ink); }
+.comparison-detail { min-width: 0; }
+.styles figcaption { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
+.styles .switch { max-width: 415px; margin: 16px 0 0; }
+.styles .switch span { padding: 12px 0; }
+.revisions { margin-top: 19px; }
+.revisions p { font-size: 16px; line-height: 1.45; }
+.revisions .output { font-size: clamp(24px, 2.25vw, 32px); letter-spacing: -.03em; color: var(--ink); line-height: 1.2; text-wrap: balance; margin-bottom: 12px; }
+.revisions .output strong { color: var(--accent); font-weight: 550; white-space: nowrap; }
+.revisions > div + div { margin-top: 25px; }
+.switch:not([hidden]) + .revisions { display: grid; }
+.switch:not([hidden]) + .revisions > div { grid-area: 1 / 1; margin: 0; }
+.revisions [aria-hidden="true"] { visibility: hidden; }
+.hex-note { border-top: 1px solid var(--rule); margin-top: 29px; padding-top: 24px; }
+.hex-note p { margin-top: 8px; }
 footer { min-height: 110px; color: var(--muted); border-top: 1px solid var(--rule); gap: 27px; font-size: 15px; }
 footer span { margin-right: auto; }
 footer a { color: var(--ink); }
@@ -267,12 +289,9 @@ footer a { color: var(--ink); }
   .command { gap: 8px; padding: 12px; }
   code { font-size: 13px; }
   .copy { padding-inline: 10px; }
-  table, thead th { font-size: 14px; }
-  tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
-  thead td { display: none; }
-  th, td { padding: 14px 0; }
-  tbody th { grid-column: 1/-1; padding-bottom: 0; }
-  tbody td { width: auto; padding-top: 6px; }
+  .styles figcaption { font-size: 19px; }
+  .styles .switch { margin-top: 12px; }
+  .hex-note { margin-top: 20px; padding-top: 20px; }
   footer { flex-wrap: wrap; gap: 0 22px; padding-block: 25px; }
   footer span { width: 100%; }
 }

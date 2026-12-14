@@ -81,3 +81,7 @@ gh secret set HOMEBREW_TAP_TOKEN --env homebrew -R "$repo"
 A preview with a suffix such as `-preview.1` is a separate GitHub prerelease. Its Apple Development signature verifies the test artifact's origin. It has no Apple notarization ticket. Gatekeeper can block launch even after Homebrew copies it. Test only on a development Mac. The preview and stable casks both target `Talk Dirty to Me.app`. Remove the preview before installing stable.
 
 The stable pipeline ignores prerelease tags and checks the Apple Developer ID certificate chain. It never promotes a preview. See [ADR 0041](adr/0041-macos-distribution.md) and [ADR 0042](adr/0042-release-and-cask.md).
+
+For the [local preview instructions](../README.md#install-the-preview), keep the disk image name and SHA-256 in the release notes, product page and README identical. Check both against the published preview and the separate Homebrew cask. [ADR 0048](adr/0048-preview-quarantine.md) limits the optional quarantine command to that one disk image. Never apply it during acceptance testing. Remove the command when switching to a stable download.
+
+Run the [browser tests](../README.md#development) from `Tests/Site` before release. After deployment, `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` also downloads the public DMG and checksum, verifies the advertised digest and checks that the image for shared links decodes at the dimensions in the page metadata. The tests never execute commands from the page.
