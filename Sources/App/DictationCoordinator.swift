@@ -20,6 +20,7 @@ final class DictationCoordinator {
     init(preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary()) {
         self.preferences = preferences
         self.library = library
+        preferences.didGrantInsertion = { [weak feedback] in feedback?.accessGranted() }
         if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
     }
 
@@ -121,7 +122,8 @@ extension DictationCoordinator {
         let accepted = output.start(request, practice: practice) { [insertion] in
             let target = insertion.capture()
             if case .secure = target { return .secure }
-            return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier ? target : .manual
+            return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
+                ? target : .unavailable(.changed)
         }
         guard accepted else {
             complete(request, .message("Dictation is blocked in secure fields."))
@@ -229,16 +231,9 @@ extension DictationCoordinator {
                 feedback.present(.copy("Couldn’t confirm the paste. Check the field before copying."))
             }
         }
-        switch outcome {
-        case .inserted, .pastePosted:
-            complete(request, result.notice.map(Feedback.Display.message) ?? .hidden)
-        case .manual(let reason):
-            output.pending = result.text
-            let message = [result.notice, reason].compactMap { $0 }.joined(separator: " ")
-            complete(request, .copy(message))
-        case .blocked:
-            complete(request, .message("Secure field detected. Dictation discarded."))
-        }
+        let display = output.feedback(for: result, outcome: outcome)
+        complete(request, display)
+        if canCopy { preferences.refreshInsertion() }
     }
 
     private func complete(_ request: UUID, _ display: Feedback.Display) {
@@ -253,6 +248,17 @@ extension DictationCoordinator {
 
     private func listenForEscape(_ active: Bool) {
         do { try shortcut.listenForEscape(active) } catch { preferences.issue = error.localizedDescription }
+    }
+
+    func checkEditor() {
+        guard !busy, !canCopy else { return }
+        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste)
+        if status == .unavailable(.accessibility) {
+            feedback.present(.accessRequired(copy: false))
+        } else {
+            feedback.present(.message(status.message))
+        }
+        preferences.refreshInsertion()
     }
 
     func copy() {

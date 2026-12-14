@@ -15,6 +15,19 @@ The first command unpacks the same checksum-pinned tools as CI into a new tempor
 
 The tests use isolated Git repositories, the installed Homebrew parser, a real read-only disk image and recorded GitHub response shapes. A simulated accepted submission exercises parsing only. Only the protected workflow can prove Apple's acceptance and the stable cask installation.
 
+## Keep a stable identity for local tests
+
+With an Apple Development certificate and its private key in your login keychain, use the same signing team each time. Save pending text with **Copy**, quit the old copy and replace the example value with the ten-character team ID from your [Apple Developer membership](https://developer.apple.com/account/).
+
+```sh
+make development APPLE_TEAM_ID=A1B2C3D4E5
+open "dist/Talk Dirty to Me.app"
+```
+
+The target checks the development signature and team on the app and its embedded library before packaging. It writes the app and ZIP to `dist/`. It neither notarizes nor publishes them. Quit with **Command-Q** or `make stop`. Rebuild with the same command after code changes.
+
+`make run` opens the ad hoc build in Xcode’s products directory. `make package`, `make verify` and `make dmg` write ad hoc builds to `dist/`. After using those commands, run `make development` with your team ID again before reopening the test copy. See the [permission checks](VALIDATION.md#field-and-clipboard-checks) if the switch is on and the running app still lacks access.
+
 ## Prepare the protected environments
 
 1. Confirm the public [companion tap](https://github.com/gAmUssA/homebrew-talk-dirty-to-me) uses `main` and permits squash merges. Enable the app repository's GitHub Actions workflows.

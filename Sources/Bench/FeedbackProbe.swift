@@ -24,7 +24,9 @@ enum FeedbackProbe {
             }
         }
         let coordinator = DictationCoordinator(library: ModelLibrary(location: ModelLocation(base: root)))
-        let panel = RecordingPanel(coordinator: coordinator)
+        let panel = RecordingPanel(coordinator: coordinator) {
+            coordinator.preferences.openPrivacy("Accessibility")
+        }
         let window = app.keyWindow
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         guard let foreground else { throw Failure.display }

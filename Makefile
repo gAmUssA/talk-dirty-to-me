@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .NOTPARALLEL:
 .PHONY: build run stop reset generate runtime bench core-test integration-test test lint package check-package verify dmg
-.PHONY: lint-release check-release
+.PHONY: lint-release check-release development check-development-team
 
 PROJECT := TalkDirtyToMe.xcodeproj
 LOCK := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
@@ -109,7 +109,7 @@ lint:
 	xcrun swift-format lint --strict --recursive Package.swift Sources Tests
 	swiftlint lint --strict --quiet Package.swift Sources Tests
 
-package: build
+define package_app
 	@set -euo pipefail; \
 	mkdir -p dist; stage=$$(mktemp -d dist/Bundle.XXXXXXXX); \
 	ditto -c -k --sequesterRsrc --keepParent "$(BUILT)" "$$stage/$(NAME).zip"; \
@@ -119,6 +119,18 @@ package: build
 	mv -f "$$stage/$(NAME).zip" "$(ZIP)"; \
 	rmdir "$$stage"
 	$(call verify_signature,$(APP))
+endef
+
+package: build
+	$(package_app)
+
+check-development-team:
+	@source scripts/release-lib.sh; require_team "$${APPLE_TEAM_ID-}"
+
+development: XCODE += DICTATION_TEAM="$${APPLE_TEAM_ID}" DICTATION_IDENTITY="Apple Development"
+development: check-development-team build
+	@source scripts/dmg.sh; verify_development "$(BUILT)" "$${APPLE_TEAM_ID}"
+	$(package_app)
 
 check-package:
 	$(call verify_signature,$(APP))

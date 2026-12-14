@@ -85,18 +85,25 @@ struct PrivacySettings: View {
                     permission("Microphone", granted: preferences.allowsRecording) {
                         preferences.requestMicrophone()
                     }
-                    permission("Accessibility", granted: preferences.allowsInsertion) {
+                    permission("Type into other apps", granted: preferences.allowsInsertion) {
                         preferences.requestInsertion()
                     }
-                    Button("Open Privacy & Security…") { preferences.openPrivacy("Accessibility") }
+                    if preferences.allowsInsertion {
+                        Button("Open Privacy & Security…") { preferences.openPrivacy("Accessibility") }
+                    } else {
+                        TypingAccessHelp(preferences: preferences)
+                    }
                 }
                 Section {
+                    Text(
+                        "Use Check Editor in the waveform menu to test a text field without recording."
+                    )
                     Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
                     Text(
                         "Direct insertion comes first. When a field needs paste, the app temporarily uses the local "
                             + "clipboard, then restores its contents unless you copied something else.")
                     Text(
-                        "If the field changes or Accessibility is off, choose Copy or discard the text. "
+                        "If the field changes or typing access is off, choose Copy or discard the text. "
                             + "Detected password fields block dictation.")
                 } header: {
                     Text("Text insertion")
@@ -108,6 +115,7 @@ struct PrivacySettings: View {
                 }
             }
             .formStyle(.grouped)
+            .onAppear { preferences.refreshInsertion() }
         }
     }
 

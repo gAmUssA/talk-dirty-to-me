@@ -62,6 +62,14 @@ On **Practice**, first check the route back to **Speech** or **Access** when a r
 
 ## Field and clipboard checks
 
+Click in a scratch document, then choose **Check Editor** from the waveform menu. Check that the editor keeps focus, no recording starts and neither the text nor the clipboard changes. The message should identify direct insertion, temporary paste, secure input, missing permission or an unavailable field.
+
+1. With typing access off, use **Check Editor**. Expect **Access…** and a dismiss button. Repeat with a short dictation. Expect **Copy** as well. Opening Privacy must require a click.
+2. Click **Access… → Show App in Finder**. Check that Finder selects the running copy. **Check Again** should explain a continued denial. No transcript should be pasted into Finder or System Settings.
+3. Choose **Open Settings…** and allow the running app. On macOS 27.0 through 27.2 the pane is **Device Control and Data Access**. Earlier versions call it **Accessibility**. On macOS 27.3, use **System & App Protection Override** for the intended editor. Within two minutes the warning should update automatically. For a later change, use **Check Again**. A pending result must remain available through **Copy**.
+4. If the switch was already on and the fresh check still fails, save any pending text with **Copy** before quitting the app. In the pane, remove only the old Talk Dirty to Me entry with **−**. Use **+** to select the copy shown in Finder, enable it, and reopen that same app. Never reset unrelated permissions.
+5. Return to the test field and choose **Check Editor** again. A new dictation should target that field. A consent change must never replay a previous request.
+
 Start with an empty scratch document. Insert `Before [replace me] after`. Select the bracketed portion. Dictate a short English phrase, then a Russian phrase and then a mixture. Only the selection should change, once. Move the caret or click a different field while processing. The app should offer manual recovery instead of inserting at the changed location.
 
 Copy harmless formatted text before testing a destination that needs paste. Paste the original clipboard in a second blank document after the app finishes. The text and formatting should match. During another transfer, copy a different test value. The newer value should win. An editor that hides the caret should offer manual copy. A copy before the final check should prevent the simulated paste. Turn **Allow temporary paste** off and confirm that a destination requiring paste now offers manual copy. If the app cannot verify the post-paste caret, check the document before using **Copy**. A manual recovery prompt alone does not establish successful insertion.
@@ -69,13 +77,13 @@ Copy harmless formatted text before testing a destination that needs paste. Past
 | Destination | Safe fixture | Pass condition |
 | --- | --- | --- |
 | TextEdit | New unsaved plain text and rich text documents | Selection replaced once. Undo works in the editor. |
-| Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Both editable areas work. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
-| VS Code | New untitled file | A selected range changes without moving to a different editor. |
+| Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Check both text areas and the bold text in the rich editor. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
+| VS Code and Cursor | New untitled file | Check Editor should find a single cursor after the renderer exposes its controls. A selected range changes without moving to another editor. If the app reports multiple selection ranges, only Copy should be offered. |
 | JetBrains IDE | New scratch file | Repeat with an active completion popup and with it closed. Record any manual-only case. |
 | Terminal and Rex | Disposable local plain-text editor buffer inside a new terminal pane | Dictation stays in the buffer. No line is submitted or command executed. |
 | Slack and Messages | Only with permission, use an unsent self-draft in a test account | One replacement and no send. Delete the draft before leaving. |
 
-Each application needs a live result. Direct AX and verified paste both count as insertion. Record manual-only outcomes separately. The local browser fixture has no scripts, submit action or external resources. Reset the two text areas by reloading the page.
+Each application needs a live result. Direct AX and verified paste both count as insertion. Record manual-only outcomes separately, including the displayed reason. Do not log a transcript or document content. The local browser fixture has no scripts, submit action or external resources. Reload the page to reset all fields.
 
 ## Models, fallback and privacy
 

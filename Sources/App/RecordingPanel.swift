@@ -7,11 +7,11 @@ final class RecordingPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    init(coordinator: DictationCoordinator) {
+    init(coordinator: DictationCoordinator, openPrivacy: @escaping () -> Void) {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
-        let host = NSHostingView(rootView: RecordingCapsule(coordinator: coordinator))
+        let host = NSHostingView(rootView: RecordingCapsule(coordinator: coordinator, openPrivacy: openPrivacy))
         host.sizingOptions = []
         contentView = host
         isOpaque = false
@@ -32,7 +32,7 @@ final class RecordingPanel: NSPanel {
         case .hidden:
             orderOut(nil)
             return
-        case .copy, .message:
+        case .copy, .message, .accessRequired:
             size = NSSize(width: 510, height: 118)
         default:
             size = NSSize(width: 335, height: 84)
@@ -66,12 +66,16 @@ extension Feedback.Display {
         case .processing: "Transcribing."
         case .message(let text): text
         case .copy(let text): text + " Choose Copy or Discard in the menu bar."
+        case .accessRequired(let copy, let notice):
+            Self.accessMessage(notice: notice)
+                + (copy ? " Choose Access, Copy or Discard." : " Choose Access for setup.")
         }
     }
 }
 
 struct RecordingCapsule: View {
     let coordinator: DictationCoordinator
+    let openPrivacy: () -> Void
     private var feedback: Feedback { coordinator.feedback }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -101,6 +105,9 @@ struct RecordingCapsule: View {
             case .processing: working("Transcribing…")
             case .message(let text): message(text, copy: false)
             case .copy(let text): message(text, copy: true)
+            case .accessRequired(let copy, let notice):
+                message(Feedback.Display.accessMessage(notice: notice), copy: copy, access: true)
+                    .task { await coordinator.preferences.waitForInsertionAccess() }
             }
         }
         .font(.body)
@@ -175,12 +182,18 @@ struct RecordingCapsule: View {
         }
     }
 
-    private func message(_ text: String, copy: Bool) -> some View {
+    private func message(_ text: String, copy: Bool, access: Bool = false) -> some View {
         HStack(spacing: 10) {
             Image(systemName: copy ? "doc.on.doc" : "waveform")
                 .padding(.leading, 10)
                 .accessibilityHidden(true)
-            Text(text).lineLimit(4).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).lineLimit(4).frame(maxWidth: .infinity, alignment: .leading).help(text)
+            if access {
+                Button("Access…", action: openPrivacy)
+                    .accessibilityIdentifier("recording.access")
+                    .accessibilityLabel("Review typing access for this copy")
+                    .help("Open Talk Dirty to Me’s Privacy settings.")
+            }
             if copy {
                 Button("Copy") { coordinator.copy() }.buttonStyle(.borderedProminent)
             }

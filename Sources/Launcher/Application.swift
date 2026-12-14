@@ -19,7 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var started = false
     private var quitting = false
     private lazy var menu = StatusMenu(coordinator: coordinator)
-    private lazy var panel = RecordingPanel(coordinator: coordinator)
+    private lazy var panel = RecordingPanel(coordinator: coordinator) { [weak self] in
+        self?.settings.show(.privacy)
+    }
     private lazy var settings = SettingsWindow(coordinator: coordinator)
 
     func applicationDidFinishLaunching(_ notification: Notification) {

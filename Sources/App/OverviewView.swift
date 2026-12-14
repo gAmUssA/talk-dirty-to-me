@@ -43,7 +43,7 @@ struct OverviewView: View {
                         if preferences.allowsInsertion {
                             StatusLabel(title: "Allowed", ready: true)
                         } else {
-                            Button("Set Up…") { preferences.requestInsertion() }
+                            Button("Set Up…") { navigation.page = .privacy }
                         }
                     }
                 }

@@ -8,6 +8,15 @@ app_name='Talk Dirty to Me'
 app_bundle="$app_name.app"
 bundle_id='com.gamov.TalkDirtyToMe'
 
+verify_development() {
+    local app=$1 team=$2 item
+    require_team "$team"
+    for item in "$app" "$app/Contents/Frameworks/libswiftCompatibilitySpan.dylib"; do
+        codesign --verify --strict \
+            -R="anchor apple generic and certificate leaf[subject.CN] = \"Apple Development:\"* and certificate leaf[subject.OU] = \"$team\"" "$item" || fail 'Expected Apple Development signing for this team.'
+    done
+}
+
 verify_identity() {
     local target=$1 team=$2 details
     require_team "$team"
