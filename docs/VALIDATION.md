@@ -2,6 +2,25 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 4
+
+[Preview 4](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.4) is version 0.1.0, build 4, for Apple silicon. The Apple Development signatures verified. The preview has no notarization ticket. Gatekeeper rejected both the disk image and the app during a macOS 27.0.1 assessment.
+
+| Check | Result |
+| --- | --- |
+| [Mac pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49470504454) and [merged build](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49474120533) | The Git trees matched. Both runs and the local `make verify check-package check-release RELEASE_VERSION=0.1.0 RELEASE_BUILD=4` passed 90 core tests, 33 native tests and 67 release checks. |
+| Focus in Rex | Four tests reproduced the Preview 3 failures. The fix passed those tests and three runs of seven focused tests. AppKit fixtures exercised read-only panes in the same window, changed focus, selected output and a separate search field. A private clipboard and intercepted Command-V events kept the test local. |
+| Installed client | A process-only test using DictationKit recognized the running Rex 1.0.1-preview.2 client by its bundle ID and rejected a simulated background destination. Two disposable Rex panes received distinct bilingual samples through the CLI without an extra newline. The CLI test used no Accessibility events. |
+| [Homebrew pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49477420954) and [merged install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49477547588) | Homebrew recognized Preview 3 as upgradable. Both clean installations passed. The [Actions artifact](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49477547588/artifacts/16849288788) contained the same disk image and checksum as the [public release](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.4). All 33 files in the mounted app matched the local signed bundle. |
+| Download | The disk image SHA-256 was `6dbc129c47ab6fad2be34df54e03b39094893ed11deba41b22bd977ad4f80ce1`. Eight isolated Bash and zsh cases checked the optional quarantine command and its failure paths. |
+
+**Live Rex check.** The test process lacked cross-app Accessibility access. The complete microphone-to-pane path remains unverified. Use a local Rex session with **Privacy → Allow temporary paste** enabled. Avoid password prompts and remote sessions.
+
+1. Run `rex window new "Dictation test" --shell=none -- /bin/cat` to open a tab that echoes text without executing commands.
+2. Choose **Check Editor** from the waveform menu. Expect “Terminal pane found.”
+3. Press **⌥ Space**, say “Проверь Swift” and press **⌥ Space** again. Look for one line with no automatic Return. If delivery is uncertain, check the pane before using **Copy**.
+4. Close the test tab with **Control-C**. See the [split-pane test](#field-and-clipboard-checks) for focus changes.
+
 ## Preview 3
 
 [Preview 3](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.3) is version 0.1.0, build 3, for Apple silicon. Gatekeeper rejected both the disk image and the app during a macOS 27.0.1 assessment. The Apple Development signatures passed validation. This preview has no notarization ticket.
