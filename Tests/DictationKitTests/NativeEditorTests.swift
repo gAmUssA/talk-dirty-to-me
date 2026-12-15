@@ -12,13 +12,15 @@ private final class UnresponsiveTextView: NSTextView {
 
 @MainActor
 private final class LocalEditor {
-    private static let launch: Void = {
+    private static let owner: NSRunningApplication = {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
         application.finishLaunching()
+        return .current
     }()
 
     let bounds = NSRect(x: 0, y: 0, width: 400, height: 96)
+    let ownerName: String?
     let window: NSWindow
     let board = NSPasteboard.withUniqueName()
     let service: TextInsertionService
@@ -27,7 +29,8 @@ private final class LocalEditor {
         host: EditorProcess.Host = .editor,
         post: @escaping (CGEvent, pid_t) -> Void = { _, _ in Issue.record("Unexpected paste key") }
     ) {
-        _ = Self.launch
+        // Resolve the SwiftPM host before the fixture asks AppKit to look it up by PID.
+        ownerName = Self.owner.localizedName
         if host == .spotlight {
             window = NSPanel(
                 contentRect: bounds, styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -39,6 +42,7 @@ private final class LocalEditor {
         window.ignoresMouseEvents = true
         // Limit both focus sources to this test process, including on Macs with Accessibility permission.
         let pid = ProcessInfo.processInfo.processIdentifier
+        #expect(Self.owner.processIdentifier == pid)
         let root = AXUIElementCreateApplication(pid)
         service = TextInsertionService(board: board, post: post) {
             EditorFocus.live(pid: pid, host: host).resolve(pid: pid, application: root, system: root)
@@ -76,7 +80,8 @@ private final class LocalEditor {
         service.editorStatus(allowPaste: false) == .ready("Cursor found. This editor supports direct insertion."))
     #expect(text.string == "Before [replace] after")
     let selected = service.capture()
-    #expect(selected.plan(allowPaste: false) == .insert(NSRunningApplication.current.localizedName))
+    let owner = try #require(fixture.ownerName)
+    #expect(selected.plan(allowPaste: false) == .insert(owner))
     #expect(fixture.insert(selected) == .inserted)
     #expect(text.string == "Before Проверь Swift after")
     #expect(text.selectedRange() == NSRange(location: 20, length: 0))
@@ -151,7 +156,8 @@ private final class LocalEditor {
     #expect(service.editorStatus(allowPaste: true).message.contains("Terminal pane found"))
     let original = service.capture()
     #expect(original.plan(allowPaste: false) == .copyOnly)
-    #expect(original.plan(allowPaste: true) == .paste(NSRunningApplication.current.localizedName))
+    let owner = try #require(fixture.ownerName)
+    #expect(original.plan(allowPaste: true) == .paste(owner))
     #expect(fixture.insert(original) == .manual("This field requires paste. Clipboard fallback is off."))
     #expect(fixture.board.string(forType: .string) == "before")
     #expect(events.isEmpty)
