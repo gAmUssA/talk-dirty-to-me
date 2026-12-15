@@ -2,13 +2,13 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install the preview
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.6) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
@@ -23,8 +23,8 @@ To upgrade the Homebrew preview, quit the app and run `brew update && brew upgra
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg"
-  sha256=8f1e877cd581cd8f9bb0ef56e94152b7c571e1924baf0157bcb42c128a6252ee
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg"
+  sha256=1a028447c152358e98cf4f2880dacb21f73e7ad6e587872c9b05aaed3903d27e
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
     xattr -d com.apple.quarantine "$dmg"
 )
@@ -149,7 +149,9 @@ If the switch is on but **Check Again** still reports missing access, save any p
 
 For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
 
-In **Terminal, iTerm2, Ghostty and Rex**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the text in the pane before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field. If the brief paste prompt fades, **Copy Text** is still in the waveform menu. Inspect the pane before copying to avoid repeating text.
+In **Terminal, iTerm2, Ghostty and Rex**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the line before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field.
+
+A terminal can redraw the line without telling macOS where the cursor went. If you stay in the same pane, the panel stays closed. If focus moves after the paste, a brief reminder asks you to check the original pane. When the app can’t verify the paste, **Copy Text** stays in the waveform menu. Check whether the words are already there before you paste again.
 
 **Try dictation in Rex.** In a local Rex session, run `rex window new "Dictation test" --shell=none -- /bin/cat`. Choose **Check Editor** from the waveform menu. The test tab echoes your words without executing them. Close it with **Control-C**. Rex Remote Control can stay off.
 
@@ -166,9 +168,9 @@ Known secure input blocks dictation. A read-only field, an unavailable or multip
 <details>
 <summary><b>Can I go back to an older preview?</b></summary>
 
-Preview 5 reads the same settings as Preview 6. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 6 to keep your data.
+Previews 5 and 6 read the same settings as Preview 7. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 7 to keep your data.
 
-To make the settings readable by Previews 1–4, first write down entries you want to keep. In Preview 6, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
+To make the settings readable by Previews 1–4, first write down entries you want to keep. In Preview 7, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
 
 </details>
 

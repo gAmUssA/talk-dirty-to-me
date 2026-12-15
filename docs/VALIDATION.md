@@ -2,6 +2,21 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 7
+
+[Preview 7](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7) is version 0.1.0, build 7 for Apple silicon. In a live test of the previous build, the phrase appeared in Rex before Talk Dirty to Me showed an editor warning. The exact cursor range that Rex reported in that session is unknown.
+
+The regression test reproduced three cases on the previous code. The caret moved backward, moved farther than expected or disappeared after a paste in the same pane. The fix keeps an uncertain phrase in **Copy Text** without reopening the panel. If focus moves after posting, check the original pane before pasting again. See [ADR 0056](adr/0056-terminal-paste-feedback.md).
+
+| Check | Result |
+| --- | --- |
+| [Pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49570486412) and [merged app](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49577237522) | Both passed 110 core tests, 58 native tests and 67 packaging checks. |
+| Local AppKit exercise | A read-only view stood in for a Rex pane. Five cases covered a wrapped line, stationary caret, processing notice, pane switch and exact advance. Each received one line in the original pane and restored the private clipboard. The test intercepted Command-V and used no microphone. A live retest of the fix in Rex remains open. |
+| [Homebrew pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49583595962) and [merged install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49583897850) | Both installed the app. The saved DMG and checksum matched the public assets byte for byte. |
+| Public download | SHA-256 `1a028447c152358e98cf4f2880dacb21f73e7ad6e587872c9b05aaed3903d27e`. All 33 mounted files matched the signed app. Both Apple Development signatures passed verification. Gatekeeper rejected the unnotarized DMG and app on the test Mac. |
+
+Repeat the [Rex and split-pane checks](#field-and-clipboard-checks) with a disposable local buffer. Review the line before pressing Return.
+
 ## Preview 6
 
 [Preview 6](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.6) is version 0.1.0, build 6 for Apple silicon. The only app change is how the Settings sidebar handles focus. Preview 5 and Preview 6 use the same settings format.
