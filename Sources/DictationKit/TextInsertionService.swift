@@ -66,11 +66,14 @@ struct FieldState: Equatable {
         sameElement && !secure && !current.secure && editable && acceptsSelection && self == current
     }
 
+    func sameField(as current: Self, sameElement: Bool) -> Bool {
+        sameElement && !secure && !current.secure && editable && current.editable && pid == current.pid
+            && host == current.host && role == current.role && subrole == current.subrole
+    }
+
     func confirmsInsertion(in current: Self, sameElement: Bool, utf16Count: Int) -> Bool {
-        guard sameElement, !secure, !current.secure, editable, current.editable, pid == current.pid,
-            host == current.host, !rangeOmitted, !current.rangeOmitted,
-            hasValidSelection, current.hasValidSelection,
-            role == current.role, subrole == current.subrole, let before = selection,
+        guard sameField(as: current, sameElement: sameElement), !rangeOmitted, !current.rangeOmitted,
+            hasValidSelection, current.hasValidSelection, let before = selection,
             let after = current.selection, utf16Count > 0, after.length == 0
         else { return false }
         let (expected, overflow) = before.location.addingReportingOverflow(utf16Count)
@@ -92,6 +95,11 @@ public final class TextInsertionService {
         case secure
         case manual
         case unavailable(EditorIssue)
+
+        public var isTerminalPane: Bool {
+            guard case .editable(let target) = self else { return false }
+            return target.state.terminalPane
+        }
 
         @MainActor public func plan(allowPaste: Bool) -> DeliveryPlan {
             switch self {
@@ -173,7 +181,7 @@ public final class TextInsertionService {
         return .manual("No editable field was available. Copy the text manually.")
     }
 
-    private enum Confirmation { case inserted, secure, unchanged, uncertain }
+    private enum Confirmation { case inserted, secure, checkPaste, uncertain }
 
     private func confirmation(_ target: Target, utf16Count: Int) -> Confirmation {
         switch capture() {
@@ -183,7 +191,11 @@ public final class TextInsertionService {
             if target.state.confirmsInsertion(in: current.state, sameElement: same, utf16Count: utf16Count) {
                 return .inserted
             }
-            if same && target.state == current.state { return .unchanged }
+            // Terminal redraws can move the reported caret independently of the pasted text.
+            if target.state.terminalPane, target.state.sameField(as: current.state, sameElement: same) {
+                return .checkPaste
+            }
+            if target.state.rangeOmitted && same && target.state == current.state { return .checkPaste }
             return .uncertain
         default: return .uncertain
         }
@@ -220,7 +232,7 @@ public final class TextInsertionService {
             switch confirmation(target, utf16Count: text.utf16.count) {
             case .inserted: return .inserted
             case .secure: return .blocked
-            case .unchanged, .uncertain: break
+            case .checkPaste, .uncertain: break
             }
         }
         return .manual("Insertion could not be confirmed. Check the destination before copying.")
@@ -267,8 +279,8 @@ public final class TextInsertionService {
         switch confirmation(target, utf16Count: count) {
         case .inserted: confirmed?()
         case .secure: break
-        case .unchanged where target.state.terminalPane || target.state.rangeOmitted: report(.checkPaste)
-        case .unchanged, .uncertain: report(.unconfirmed)
+        case .checkPaste: report(.checkPaste)
+        case .uncertain: report(.unconfirmed)
         }
     }
 

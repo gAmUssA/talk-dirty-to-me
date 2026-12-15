@@ -64,7 +64,7 @@ import Testing
     }
     #expect(slot.available)
     var output = DictationOutput()
-    _ = output.reviewPaste(Transcript("Second"), brief: true, consent: slot.consent)
+    _ = output.reviewPaste(Transcript("Second"), issue: .checkPaste, terminalPane: true, consent: slot.consent)
     let request = UUID()
     #expect(output.start(request, practice: false) { .manual })
     let busy = try output.copyPending { _ in Issue.record("Cannot copy while recording") }
@@ -101,7 +101,7 @@ import Testing
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         var output = DictationOutput()
-        _ = output.reviewPaste(Transcript("Check first"), brief: true)
+        _ = output.reviewPaste(Transcript("Check first"), issue: .checkPaste, terminalPane: true)
         let coordinator = DictationCoordinator(
             preferences: settings, library: ModelLibrary(location: ModelLocation(base: root)),
             output: output, insertion: TextInsertionService(pasteboard: board))

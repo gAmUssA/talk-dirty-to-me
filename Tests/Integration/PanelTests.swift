@@ -170,22 +170,61 @@ import Testing
     #expect(output.pending == "Test")
 }
 
-@MainActor @Test func unverifiedTerminalPastesKeepOneManualCopyWithABriefPrompt() {
+@MainActor @Test func unverifiedEditorPastesKeepOneManualCopyWithTheAppropriatePrompt() throws {
     var output = DictationOutput()
     let result = Transcript("Check Swift", notice: "Check wording.")
-    let brief = output.reviewPaste(result, brief: true)
+    let check = output.reviewPaste(result, issue: .checkPaste, terminalPane: false)
+    let brief = try #require(check)
     #expect(brief == .copy("Paste sent. Check the destination before copying. Check wording.", brief: true))
     #expect(brief.expires)
     #expect(brief.announcement?.contains("Copy or Discard") == true)
     #expect(output.pending == "Check Swift")
     #expect(output.start(UUID(), practice: false) { .manual })
     #expect(output.pending == nil)
-    let persistent = output.reviewPaste(Transcript("Keep this"), brief: false)
+    let uncertain = output.reviewPaste(Transcript("Keep this"), issue: .unconfirmed, terminalPane: false)
+    let persistent = try #require(uncertain)
     #expect(persistent == .copy("Couldn’t confirm the paste. Check the field before copying."))
     #expect(!persistent.expires)
     #expect(output.pending == "Keep this")
     #expect(Feedback.Display.message("Ready").expires)
     #expect(!Feedback.Display.hidden.expires)
+}
+
+@MainActor @Test func terminalReviewKeepsCopyWithoutReopeningThePanel() throws {
+    let consent = UUID()
+    var output = DictationOutput()
+    for notice in [nil, "Check wording."] {
+        let result = Transcript("Проверь Swift", notice: notice)
+        let initial = output.feedback(for: result, outcome: .pastePosted, consent: consent)
+        #expect(initial == (notice.map(Feedback.Display.message) ?? .hidden))
+        let update = output.reviewPaste(result, issue: .checkPaste, terminalPane: true, consent: consent)
+        #expect(update == nil)
+        #expect(output.pending == "Проверь Swift")
+        let copied = try output.copyPending { #expect($0 == "Проверь Swift") }
+        #expect(copied?.consent == consent)
+        #expect(output.pending == nil)
+    }
+}
+
+@MainActor @Test func terminalFocusChangesAndClipboardErrorsRemainVisible() throws {
+    var output = DictationOutput()
+    let result = Transcript("Review this")
+    let warning = output.reviewPaste(result, issue: .clipboard("Restore failed."), terminalPane: true)
+    #expect(warning == .message("Restore failed."))
+    #expect(output.pending == nil)
+    let redraw = output.reviewPaste(result, issue: .checkPaste, terminalPane: true)
+    #expect(redraw == nil)
+    #expect(output.pending == "Review this")
+    output.discardPending()
+    let moved = output.reviewPaste(result, issue: .unconfirmed, terminalPane: true)
+    let changed = try #require(moved)
+    #expect(changed == .copy("Paste sent. Check the original pane before copying.", brief: true))
+    #expect(changed.expires)
+    #expect(changed.announcement?.contains("Copy or Discard") == true)
+    #expect(output.pending == "Review this")
+    let error = output.reviewPaste(Transcript("Other"), issue: .clipboard("Restore failed."), terminalPane: true)
+    #expect(error == nil)
+    #expect(output.pending == "Review this")
 }
 
 @Test func typingPermissionNamesMatchTheSystemSettingsVersion() {

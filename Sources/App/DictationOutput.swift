@@ -82,12 +82,22 @@ struct DictationOutput {
         }
     }
 
-    mutating func reviewPaste(_ result: Transcript, brief: Bool, consent: UUID? = nil) -> Feedback.Display {
+    mutating func reviewPaste(
+        _ result: Transcript, issue: PasteIssue, terminalPane: Bool, consent: UUID? = nil
+    ) -> Feedback.Display? {
+        if case .clipboard(let message) = issue { return waiting == nil ? .message(message) : nil }
         waiting = PendingText(text: result.text, consent: consent)
-        let message =
-            brief
-            ? "Paste sent. Check the destination before copying."
-            : "Couldn’t confirm the paste. Check the field before copying."
+        // Leave the panel closed or preserve an existing notice when only terminal caret evidence is missing.
+        if terminalPane && issue == .checkPaste { return nil }
+        let brief = terminalPane || issue == .checkPaste
+        let message: String
+        if terminalPane {
+            message = "Paste sent. Check the original pane before copying."
+        } else if brief {
+            message = "Paste sent. Check the destination before copying."
+        } else {
+            message = "Couldn’t confirm the paste. Check the field before copying."
+        }
         return .copy([message, result.notice].compactMap { $0 }.joined(separator: " "), brief: brief)
     }
 
