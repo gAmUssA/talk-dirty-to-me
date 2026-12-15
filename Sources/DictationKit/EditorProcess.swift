@@ -12,7 +12,8 @@ struct EditorProcess: Equatable {
         self.pid = pid
         switch bundleID {
         case "com.apple.Spotlight": host = .spotlight
-        case "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty": host = .terminal
+        case "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex":
+            host = .terminal
         default: host = .editor
         }
     }

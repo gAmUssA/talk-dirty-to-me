@@ -76,10 +76,16 @@ struct EditorFocus<Element: Equatable> {
         pid: pid_t, application: Element, system: Element, systemFocus: Element? = nil
     ) -> FocusResult<Element> {
         let result = candidate(pid: pid, application: application, system: system, systemFocus: systemFocus)
-        guard host != .editor, case .found(let editor) = result, let window = editor.window,
-            let active = link(application, kAXFocusedWindowAttribute)
-        else { return result }
-        return active == window ? result : .unavailable(.changed)
+        guard host != .editor, case .found(let editor) = result, let window = editor.window else { return result }
+        if let active = link(application, kAXFocusedWindowAttribute), active != window {
+            return .unavailable(.changed)
+        }
+        // Split panes can share the same window and caret range while focus moves between them.
+        if editor.state.terminalPane, let focused = link(application, kAXFocusedUIElementAttribute) {
+            guard focused == editor.element || focused == systemFocus || focused == window || focused == application
+            else { return .unavailable(.changed) }
+        }
+        return result
     }
 
     private func candidate(

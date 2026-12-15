@@ -28,7 +28,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Model loading | [0004 Local inference](adr/0004-local-models.md) · [0020 Tokenizer validation](adr/0020-tokenizer-digest.md) · [0022 BF16 Parakeet](adr/0022-parakeet-bfloat16.md) · [0037 GigaAM Multilingual v2](adr/0037-static-gigaam-runtime.md) |
 | Recognition and evaluation | [0008 Benchmarks](adr/0008-evaluation.md) · [0021 Languages](adr/0021-language-choice.md) · [0027 Sentence context](adr/0027-speech-context.md) · [0029 Signal checks](adr/0029-signal-check.md) · [0038 Long GigaAM recordings](adr/0038-gigaam-long-recordings.md) |
 | Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
-| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0045 Typing access](adr/0045-typing-access.md) · [0049 Spotlight focus](adr/0049-spotlight-focus.md) · [0050 Terminal paste](adr/0050-terminal-paste.md) |
+| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0045 Typing access](adr/0045-typing-access.md) · [0049 Spotlight focus](adr/0049-spotlight-focus.md) · [0051 Terminal paste and split panes](adr/0051-rex-and-split-panes.md) |
 
 ## Proposals
 

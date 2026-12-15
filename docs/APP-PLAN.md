@@ -171,7 +171,7 @@ Never redirect audio or text to a cloud service.
 - Use **Check Editor** to test focus and permission without recording or reading document text.
 - Prefer direct Accessibility insertion after verifying the original window, field and selection.
 - Target [Spotlight search](adr/0049-spotlight-focus.md) when it owns focus. If the panel closes, keep the text for Copy.
-- In [Terminal, iTerm2 and Ghostty](adr/0050-terminal-paste.md), paste one line into the same focused pane only. Leave Return to the user.
+- In [Terminal, iTerm2, Ghostty and Rex](adr/0051-rex-and-split-panes.md), paste one line into the original focused pane. Offer Copy if focus changes. Leave Return to the user.
 - Offer temporary paste with safe clipboard restoration when enabled. Check the resulting caret and never repeat an uncertain write.
 - Preserve selections and normal replacement behavior.
 - Reject secure password fields.

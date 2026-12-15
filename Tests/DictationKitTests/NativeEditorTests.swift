@@ -131,10 +131,12 @@ private final class LocalEditor {
     #expect(behind.string.isEmpty)
 }
 
-@Test @MainActor func nativeTerminalPanePostsOnlyCommandVToItsOwner() throws {
+@Test(arguments: ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex"])
+@MainActor func nativeTerminalPanePostsOnlyCommandVToItsOwner(bundle: String) throws {
     var events: [CGEvent] = []
     var recipients: [pid_t] = []
-    let fixture = LocalEditor(host: .terminal) { event, pid in
+    let host = EditorProcess(pid: getpid(), bundleID: bundle).host
+    let fixture = LocalEditor(host: host) { event, pid in
         events.append(event)
         recipients.append(pid)
     }
@@ -165,6 +167,45 @@ private final class LocalEditor {
     #expect(fixture.board.string(forType: .string) == "Проверь Swift")
     try service.restore()
     #expect(fixture.board.string(forType: .string) == "before")
+}
+
+@Test @MainActor func rexRejectsASwitchedSplitPaneAndKeepsSearchAsAnEditor() throws {
+    let host = EditorProcess(pid: getpid(), bundleID: "com.superlogical.rex").host
+    let fixture = LocalEditor(host: host)
+    defer { fixture.close() }
+    let split = NSSplitView(frame: fixture.bounds)
+    split.isVertical = true
+    let left = NSTextView(frame: fixture.bounds)
+    let right = NSTextView(frame: fixture.bounds)
+    for pane in [left, right] {
+        pane.isEditable = false
+        pane.isSelectable = true
+        pane.string = "Output"
+        pane.setSelectedRange(NSRange(location: 0, length: 0))
+        split.addArrangedSubview(pane)
+    }
+    fixture.window.contentView = split
+    fixture.window.makeKeyAndOrderFront(nil)
+    try #require(fixture.window.makeFirstResponder(left))
+    let service = fixture.service
+    #expect(fixture.board.setString("before", forType: .string))
+    let before = fixture.board.changeCount
+    try #require(service.editorStatus(allowPaste: true).message.contains("Terminal pane found"))
+    let original = service.capture()
+    try #require(fixture.window.makeFirstResponder(right))
+    let result = service.deliver("Проверь Swift", to: original, allowPaste: true) { _ in
+        Issue.record("Changing panes must stop the paste")
+    }
+    #expect(result == .manual("The destination changed. Copy your text when ready."))
+    right.setSelectedRange(NSRange(location: 0, length: 2))
+    #expect(service.editorStatus(allowPaste: true) == .unavailable(.selection))
+    #expect(left.string == "Output")
+    #expect(right.string == "Output")
+    let search = NSSearchField(frame: fixture.bounds)
+    fixture.focus(search)
+    #expect(fixture.insert(service.capture()) == .inserted)
+    #expect(search.currentEditor()?.string == "Проверь Swift")
+    #expect(fixture.board.changeCount == before)
 }
 
 @Test @MainActor func secureReadOnlyAndUnconfirmedWritesCannotTriggerAnotherAttempt() throws {
