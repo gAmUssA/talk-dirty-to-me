@@ -48,6 +48,7 @@ public struct DictationSession: Sendable {
     public mutating func cancel() {
         request = nil
         lastFinished = nil
+        preferences = Preferences()
         phase = .idle
         finishWhenReady = false
     }

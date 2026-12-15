@@ -14,6 +14,7 @@ extension SpeechLanguage {
 }
 
 struct SetupWelcome: View {
+    let selectBilingual: () -> Void
     @State private var language = SpeechLanguage.automatic
     @State private var replay = 0
     @State private var count = 0
@@ -40,6 +41,15 @@ struct SetupWelcome: View {
                 .padding(.top, 30)
             controls
                 .padding(.top, 17)
+            Button(action: selectBilingual) {
+                Label("Set up English + Russian with GigaAM", systemImage: "globe.europe.africa")
+                    .fontWeight(.medium)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(accent)
+            .help("Select Multilingual and review the download on the next step.")
+            .accessibilityIdentifier("setup.bilingual")
+            .padding(.top, 18)
         }
         .multilineTextAlignment(.center)
         .task(id: replay) {

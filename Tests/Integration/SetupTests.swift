@@ -90,7 +90,7 @@ import Testing
     let request = UUID()
     let stale = UUID()
     var captures = 0
-    output.pending = "unsent editor text"
+    _ = output.feedback(for: Transcript("unsent editor text"), outcome: .accessRequired)
     let started = output.start(request, practice: true) {
         captures += 1
         return .secure

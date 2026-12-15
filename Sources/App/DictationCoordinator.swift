@@ -6,20 +6,27 @@ import Observation
 final class DictationCoordinator {
     let preferences: PreferencesController
     let library: ModelLibrary
+    let last: LastDictation
     let feedback = Feedback()
     private let shortcut = GlobalShortcut()
     private let microphone = Microphone()
-    private let insertion = TextInsertionService()
+    private let insertion: TextInsertionService
     private var session = DictationSession()
-    private(set) var output = DictationOutput()
+    private(set) var output: DictationOutput
     var rehearsal = ShortcutRehearsal.waiting
     @ObservationIgnored var focusedSetup: (() -> SetupStep?)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
 
-    init(preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary()) {
+    init(
+        preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary(),
+        output: DictationOutput = DictationOutput(), insertion: TextInsertionService = TextInsertionService()
+    ) {
         self.preferences = preferences
         self.library = library
+        self.output = output
+        self.insertion = insertion
+        last = LastDictation(enabled: preferences.value.copyLast != nil)
         preferences.didGrantInsertion = { [weak feedback] in feedback?.accessGranted() }
         if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
     }
@@ -32,12 +39,18 @@ final class DictationCoordinator {
 extension DictationCoordinator {
     func start() {
         shortcut.onAction = { [weak self] action in self?.receivedShortcut(action) }
+        shortcut.onCopyLast = { [weak self] in self?.copyLatest() }
         shortcut.holdToTalk = preferences.value.holdToTalk
         do {
             try shortcut.bind(preferences.value.shortcut)
         } catch {
             rehearsal = .unavailable
             preferences.issue = error.localizedDescription
+        }
+        do {
+            try shortcut.bindCopyLast(preferences.value.copyLast)
+        } catch {
+            preferences.issue = "Copy Last is available in the waveform menu. " + error.localizedDescription
         }
         preferences.didChange = { [weak self] old, next in
             try self?.apply(old: old, next: next)
@@ -53,6 +66,10 @@ extension DictationCoordinator {
         if old.shortcut != next.shortcut {
             try shortcut.bind(next.shortcut)
             rehearsal = .waiting
+        }
+        if old.copyLast != next.copyLast {
+            try shortcut.bindCopyLast(next.copyLast)
+            last.setEnabled(next.copyLast != nil)
         }
         if old.holdToTalk != next.holdToTalk { rehearsal.reset() }
         shortcut.holdToTalk = next.holdToTalk
@@ -94,8 +111,17 @@ extension DictationCoordinator {
         output.clearSample()
     }
 
+    func updatePracticeSpelling() {
+        guard !busy else { return }
+        output.updateSample(using: preferences.value)
+    }
+
     private func begin() {
         guard !busy else { return }
+        guard !insertion.pasteInFlight else {
+            feedback.present(.message("Finishing the previous paste. Try the shortcut again."))
+            return
+        }
         let step = focusedSetup?()
         let practice = step == .practice
         if let step {
@@ -125,14 +151,14 @@ extension DictationCoordinator {
             return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
                 ? target : .unavailable(.changed)
         }
-        guard accepted else {
+        guard accepted, let target = output.recordingTarget(allowPaste: settings.autoPaste) else {
             complete(request, .message("Dictation is blocked in secure fields."))
             return
         }
-        startRecording(settings, request: request)
+        startRecording(settings, request: request, target: target)
     }
 
-    private func startRecording(_ settings: Preferences, request: UUID) {
+    private func startRecording(_ settings: Preferences, request: UUID, target: RecordingTarget) {
         task = Task {
             let authorized = await Microphone.authorize()
             guard session.request == request, !Task.isCancelled else { return }
@@ -148,7 +174,7 @@ extension DictationCoordinator {
                     complete(request, .hidden)
                     return
                 }
-                feedback.present(.recording)
+                feedback.beginRecording(target)
                 if settings.sounds { NSSound(named: "Tink")?.play() }
                 startMeter(request)
             } catch {
@@ -214,25 +240,36 @@ extension DictationCoordinator {
 
     private func deliver(_ result: Transcript, request: UUID) {
         guard session.request == request, phase == .processing else { return }
-        guard let destination = output.receive(result, for: request) else {
+        let allowsVocabulary = session.preferences.allowsVocabulary
+        guard let destination = output.receive(result, for: request, allowsVocabulary: allowsVocabulary) else {
             complete(request, .hidden)
             return
         }
-        let paste = session.preferences.autoPaste
-        let outcome = insertion.deliver(result.text, to: destination, allowPaste: paste) { [weak self] issue in
-            guard let self else { return }
-            switch issue {
-            case .clipboard(let message):
-                preferences.issue = message
-                if session.lastFinished == request, !canCopy { feedback.present(.message(message)) }
-            case .unconfirmed, .checkPaste:
-                guard session.lastFinished == request else { return }
-                feedback.present(output.reviewPaste(result, brief: issue == .checkPaste))
-            }
-        }
-        let display = output.feedback(for: result, outcome: outcome)
+        let consent = session.preferences.copyLast == nil ? nil : last.consent
+        let outcome = insertion.deliver(
+            result.text, to: destination, allowPaste: session.preferences.autoPaste,
+            confirmedPaste: { [weak self] in
+                guard let self, session.lastFinished == request else { return }
+                last.remember(result.text, consent: consent)
+            },
+            report: { [weak self] issue in
+                self?.report(issue, for: result, request: request, consent: consent)
+            })
+        if outcome == .inserted { last.remember(result.text, consent: consent) }
+        let display = output.feedback(for: result, outcome: outcome, consent: consent)
         complete(request, display)
         if canCopy { preferences.refreshInsertion() }
+    }
+
+    private func report(_ issue: PasteIssue, for result: Transcript, request: UUID, consent: UUID?) {
+        switch issue {
+        case .clipboard(let message):
+            preferences.issue = message
+            if session.lastFinished == request, !canCopy { feedback.present(.message(message)) }
+        case .unconfirmed, .checkPaste:
+            guard session.lastFinished == request else { return }
+            feedback.present(output.reviewPaste(result, brief: issue == .checkPaste, consent: consent))
+        }
     }
 
     private func complete(_ request: UUID, _ display: Feedback.Display) {
@@ -250,10 +287,10 @@ extension DictationCoordinator {
     }
 
     func checkEditor() {
-        guard !busy, !canCopy else { return }
+        guard !busy else { return }
         let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste)
         if status == .unavailable(.accessibility) {
-            feedback.present(.accessRequired(copy: false))
+            feedback.present(.accessRequired(copy: canCopy))
         } else {
             feedback.present(.message(status.message))
         }
@@ -261,17 +298,42 @@ extension DictationCoordinator {
     }
 
     func copy() {
-        guard !busy, let pending = output.pending else { return }
+        guard canCopy, !insertion.pasteInFlight else { return }
         do {
-            try insertion.copy(pending)
-            output.pending = nil
+            guard let copied = try output.copyPending(using: insertion.copy) else { return }
+            last.remember(copied.text, consent: copied.consent)
             feedback.present(.message("Copied to this Mac’s clipboard."))
         } catch { feedback.present(.copy(error.localizedDescription)) }
     }
 
+    func copyLatest() {
+        guard !busy, preferences.value.copyLast != nil else { return }
+        guard !insertion.pasteInFlight else {
+            feedback.present(.message("Paste is finishing. Try Copy Last again."))
+            return
+        }
+        if canCopy {
+            copy()
+            return
+        }
+        do {
+            let copied = try last.copy(using: insertion.copy)
+            feedback.present(.message(copied ? "Copied the last dictation." : "No recent dictation to copy."))
+        } catch { feedback.present(.message(error.localizedDescription)) }
+    }
+
+    func discardText() {
+        guard canCopy else { return }
+        output.discardPending()
+        feedback.present(.hidden)
+    }
+
     func discard() {
-        if !output.practicing { output.pending = nil }
-        if let request = session.request { output.end(request, display: .hidden) }
+        guard let request = session.request else {
+            feedback.present(.hidden)
+            return
+        }
+        output.end(request, display: .hidden)
         session.cancel()
         meter?.cancel()
         task?.cancel()
@@ -285,7 +347,8 @@ extension DictationCoordinator {
     func close() throws {
         discard()
         output.clearSample()
-        output.pending = nil
+        output.discardPending()
+        last.setEnabled(false)
         library.close()
         try insertion.restore()
         try shortcut.close()

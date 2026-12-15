@@ -4,10 +4,12 @@ import SwiftUI
 
 @MainActor
 final class RecordingPanel: NSPanel {
+    private let feedback: Feedback
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
     init(coordinator: DictationCoordinator, openPrivacy: @escaping () -> Void) {
+        feedback = coordinator.feedback
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
@@ -24,6 +26,9 @@ final class RecordingPanel: NSPanel {
         isReleasedWhenClosed = false
         isRestorable = false
         setAccessibilityLabel("Dictation")
+        feedback.timeWarning = { [weak self] seconds in
+            self?.announce("\(seconds) seconds of recording left.")
+        }
     }
 
     func show(_ display: Feedback.Display) {
@@ -34,6 +39,8 @@ final class RecordingPanel: NSPanel {
             return
         case .copy, .message, .accessRequired:
             size = NSSize(width: 510, height: 118)
+        case .recording:
+            size = NSSize(width: 408, height: 105)
         default:
             size = NSSize(width: 335, height: 84)
         }
@@ -48,13 +55,21 @@ final class RecordingPanel: NSPanel {
             displayIfNeeded()
             CATransaction.flush()
         }
-        if NSWorkspace.shared.isVoiceOverEnabled, let description = display.announcement {
-            NSAccessibility.post(
-                element: self, notification: .announcementRequested,
-                userInfo: [
-                    .announcement: description, .priority: NSAccessibilityPriorityLevel.high.rawValue
-                ])
+        if var description = display.announcement {
+            if display == .recording, let target = feedback.target?.label {
+                description = "\(target). " + description
+            }
+            announce(description)
         }
+    }
+
+    private func announce(_ description: String) {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        NSAccessibility.post(
+            element: self, notification: .announcementRequested,
+            userInfo: [
+                .announcement: description, .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ])
     }
 }
 
@@ -88,12 +103,16 @@ struct RecordingCapsule: View {
 
     @ViewBuilder private var material: some View {
         if reduceTransparency {
-            content.background(Color(nsColor: .windowBackgroundColor), in: Capsule())
+            opaqueContent
         } else if #available(macOS 26, *) {
             content.glassEffect(.regular, in: Capsule())
         } else {
             content.background(.regularMaterial, in: Capsule())
         }
+    }
+
+    var opaqueContent: some View {
+        content.background(Color(nsColor: .windowBackgroundColor), in: Capsule())
     }
 
     private var content: some View {
@@ -119,15 +138,23 @@ struct RecordingCapsule: View {
     private var recording: some View {
         Group {
             dismissButton("Cancel dictation")
-            if reduceMotion {
-                stationaryMeter
-            } else {
-                meter
+            VStack(spacing: 2) {
+                if let target = feedback.target {
+                    Label(target.label, systemImage: target.symbol)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(target.label)
+                        .accessibilityIdentifier("recording.destination")
+                }
+                if reduceMotion {
+                    stationaryMeter
+                } else {
+                    meter
+                }
             }
-            Text(feedback.timer)
-                .font(.system(.body, design: .rounded, weight: .semibold))
-                .monospacedDigit()
-                .accessibilityLabel("Recording \(feedback.elapsed) seconds")
+            .frame(maxWidth: .infinity)
+            recordingTime
             Button {
                 coordinator.handle(.finish)
             } label: {
@@ -141,6 +168,22 @@ struct RecordingCapsule: View {
             .accessibilityLabel("Finish dictation")
             .help("Finish dictation")
         }
+    }
+
+    private var recordingTime: some View {
+        Group {
+            if let seconds = feedback.remaining {
+                Text("\(seconds)s left")
+                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .accessibilityLabel("\(seconds) seconds left")
+            } else {
+                Text(feedback.timer)
+                    .accessibilityLabel("Recording \(feedback.elapsed) seconds")
+            }
+        }
+        .font(.system(.body, design: .rounded, weight: .semibold))
+        .monospacedDigit()
+        .frame(width: 55)
     }
 
     private var stationaryMeter: some View {
@@ -197,14 +240,14 @@ struct RecordingCapsule: View {
             if copy {
                 Button("Copy") { coordinator.copy() }.buttonStyle(.borderedProminent)
             }
-            dismissButton(copy ? "Discard text" : "Dismiss")
+            dismissButton(copy ? "Discard text" : "Dismiss", discardText: copy)
         }
         .padding(.horizontal, 6)
     }
 
-    private func dismissButton(_ label: String) -> some View {
+    private func dismissButton(_ label: String, discardText: Bool = false) -> some View {
         Button {
-            coordinator.discard()
+            if discardText { coordinator.discardText() } else { coordinator.discard() }
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 12, weight: .bold))

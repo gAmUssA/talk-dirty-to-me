@@ -18,8 +18,9 @@ struct GigaAMRecommendation: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            Button("Select GigaAM") { preferences.set(\.speech, .gigaam) }
+            Button("Select GigaAM") { preferences.selectBilingualSpeech() }
                 .fixedSize()
+                .help("Use GigaAM with the Multilingual hint.")
                 .accessibilityIdentifier("speech.selectGigaAM")
         }
     }

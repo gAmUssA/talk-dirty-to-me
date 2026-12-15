@@ -26,7 +26,7 @@ Users can independently choose the speech recognition engine and the text proces
 | Whisper Large v3 Turbo | Multilingual compatibility |
 | **Apple Speech** | Native, on-device Apple transcription |
 
-Choose **Select GigaAM** in **Speech** or **AI Models**. Start with **Multilingual**. Use **Practice** to compare your own examples with the **English** hint. In [337 mixed sentences](BENCHMARKS.md#multilingual-recommendation) read by one speaker, the English hint preserved 89 more of the 2,093 marked English terms. The hint also increased word errors on Russian-only recordings. The [full comparison](HEX-MEASUREMENTS.md) covers additional models tested outside the main app.
+Choose **Set up English + Russian with GigaAM** on Welcome, or **Select GigaAM** in **Speech** or **AI Models**. Start with **Multilingual**. Use **Practice** to compare your own examples with the **English** hint. In [337 mixed sentences](BENCHMARKS.md#multilingual-recommendation) read by one speaker, the English hint preserved 89 more of the 2,093 marked English terms. The hint also increased word errors on Russian-only recordings. The [full comparison](HEX-MEASUREMENTS.md) covers additional models tested outside the main app.
 
 Apple Speech uses [SpeechAnalyzer and SpeechTranscriber](https://developer.apple.com/documentation/speech/speechanalyzer) with system-managed model downloads.
 
@@ -70,7 +70,9 @@ The overlay preserves keyboard focus.
 |---|---|
 | Toggle (default) | Press `⌥ Space` to start and finish |
 | Push-to-talk | Hold a configurable shortcut while speaking |
-| Cancel | Press Escape to discard |
+| Cancel | Press Escape to discard the active request |
+| Recover pending text | Choose **Copy Text** from the waveform menu. Failed and cancelled attempts preserve it. |
+| Recover a recent result | Enable **Copy Last Dictation** in Privacy and choose the menu or a shortcut. The most recent confirmed or copied phrase expires after ten minutes or when the app quits. |
 
 ### Transcription styles
 
@@ -81,6 +83,16 @@ The overlay preserves keyboard focus.
 | **Clean** | Проверь pull request 42 перед релизом. |
 
 Verbatim preserves the recognizer’s output. Natural applies punctuation, capitalization and spacing. In Clean, the selected local editor can approve specific cuts for fillers, repetitions and interrupted words. [Try these three styles](https://gamov.io/talk-dirty-to-me/#hex). They use the same supplied transcript. Recognition errors can survive every style.
+
+### Manual profiles
+
+Choose the speech model, language and style in **AI Models**, then save a name under **Profiles**. Try **Chat** for GigaAM Multilingual with Natural and **Terminal** for the same model with Verbatim. Select a name from the waveform menu. A missing model leads to Storage and keeps your previous choices. [ADR 0055](adr/0055-manual-dictation-profiles.md) covers how switching works.
+
+### Personal vocabulary
+
+In **Settings → Vocabulary**, enter a preferred spelling such as **Kubernetes**. Add **кубернетес** to **Also match** if that is how the recognizer writes it. **Try an example** lets you preview a change before you save anything. In **Setup Guide → Practice**, choose **Teach a spelling** to try it on the same sentence.
+
+The optional list works across speech engines. It matches whole names after Natural formatting or successful Clean processing. Verbatim and the original-text fallback keep their exact output. The app never reads documents to learn new words. Pause the list or remove entries in Settings. See [names, aliases and measured results](VOCABULARY.md) and [ADR 0054](adr/0054-personal-vocabulary.md).
 
 ### Settings
 
@@ -143,7 +155,10 @@ flowchart TD
     L --> M[Apple Intelligence]
     L --> N[Local Qwen]
     M -->|Unsupported language| N
-    J & K & M & N --> O{Destination check}
+    K --> V[Optional exact spellings]
+    M & N -->|Successful cleanup| V
+    L -->|None or unavailable| J
+    J & V --> O{Destination check}
     O -->|Verified editor| P[Insert at original selection]
     O -->|Uncertain| R[Offer manual Copy]
     O -->|Protected| S[Discard]
@@ -190,13 +205,13 @@ Never redirect audio or text to a cloud service.
 
 ### What to test next
 
-These are proposals. The current app has no transcript history or iCloud sync. Dictation runs on the Mac, and **Copy** keeps a pending result available until it is copied, discarded, replaced or cleared on quit.
+The app has no persistent transcript history or iCloud sync. [Copy Last](adr/0053-copy-last.md) is optional and memory-only. Dictation runs on the Mac, and **Copy** keeps a pending result available until it is copied, discarded, replaced or cleared on quit.
 
 | Priority | User problem | Smallest useful experiment | Bean |
 | --- | --- | --- | --- |
-| 1 | “I closed my draft. Can I get that paragraph back?” | Try **Copy Last** in memory first. Then test short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
-| 2 | “It keeps spelling our product name differently.” | Let someone enter a few names and try a phrase with and without those hints in Practice. Explain which models can use them. [Vocabulary proposal](adr/0035-glossary-scope.md) | `g2om` |
-| 3 | “My code editor and my chat app need different settings.” | Switch a named model, language hint and style together from the waveform menu. Start manually. Test per-app defaults later. | `k1k6` |
+| 1 | “I closed my draft. Can I get that paragraph back?” | Evaluate short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
+| 2 | “It keeps spelling our product name differently.” | Check the [spelling pass](adr/0054-personal-vocabulary.md) with consenting bilingual speakers. Keep [decoder prompts](adr/0035-glossary-scope.md) experimental until they can avoid unspoken insertions. | `g2om` |
+| 3 | “My code editor and my chat app need different settings.” | Evaluate [manual profiles](adr/0055-manual-dictation-profiles.md) in real workflows before considering per-app defaults. | `k1k6` |
 | 4 | “Can my second Mac use the same terms?” | Evaluate optional iCloud sync for a chosen word list first. Consider selected history entries only under a separate switch after local deletion and expiry work reliably. [Sync proposal](adr/0047-icloud-sync.md) | `x9nk` |
 
 The [Hex review](HEX-REVIEW.md#features-worth-testing-in-order) explains the inspiration and further experiments. Evaluate each with the same bilingual phrases, including identifiers, names and numbers. Protect the original transcript and keep ordinary dictation available offline.

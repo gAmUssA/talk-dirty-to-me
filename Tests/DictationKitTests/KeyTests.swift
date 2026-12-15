@@ -3,6 +3,22 @@ import Testing
 
 @testable import DictationKit
 
+@Test @MainActor func menuOnlyCopyShortcutNeedsNoGlobalKey() throws {
+    let shortcut = GlobalShortcut()
+    try shortcut.bindCopyLast(.menuOnly)
+    try shortcut.bindCopyLast(nil)
+    try shortcut.close()
+}
+
+@Test func optionalCopyKeysAreDistinctAndNeverClaimCommandC() {
+    #expect(CopyLastShortcut.menuOnly.modifiers == nil)
+    let options = CopyLastShortcut.allCases.compactMap(\.modifiers)
+    #expect(options == [controlKey | optionKey, optionKey | shiftKey, controlKey | optionKey | cmdKey])
+    #expect(Set(options).count == options.count)
+    #expect(!options.contains(cmdKey))
+    #expect(CopyLastShortcut.allCases.map(\.title) == ["Menu only", "⌃⌥ C", "⌥⇧ C", "⌃⌥⌘ C"])
+}
+
 @Test func handlesOneActionPerPhysicalPress() {
     var key = PressState()
     let sequence = [false, true, true, false, true, false].map { key.action(press: $0, holdToTalk: false) }

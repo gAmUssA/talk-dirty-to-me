@@ -4,7 +4,7 @@ The application stores configuration and model files. It keeps microphone sample
 
 ## Schema compatibility
 
-[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines and revision 4 for GigaAM. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM, revision 5 for Copy Last, revision 6 for a saved vocabulary and revision 7 for saved profiles. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
 
 ### Preferences
 
@@ -19,11 +19,24 @@ The `preferences` object has these required keys except where marked optional.
 | text | automatic, apple, qwen, none | automatic |
 | style | verbatim, natural, clean | natural |
 | shortcut | optionSpace, controlSpace, controlOptionSpace, commandShiftD, optionShiftD | optionSpace |
+| copyLast | optional menuOnly, controlOptionC, optionShiftC or controlOptionCommandC | absent (off) |
+| vocabulary | optional object with enabled and entries | absent (off) |
+| profiles | optional array of named speech, language and style combinations | absent |
 | microphone | optional string containing an audio device UID | system default |
 | fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
 | holdToTalk, sounds, onboardingComplete | Boolean | false |
 
-The [GigaAM decoder](../../docs/adr/0037-static-gigaam-runtime.md) uses the [language choice](../../docs/adr/0021-language-choice.md) as an optional hint. Automatic means Multilingual without a hint. GigaAM preserves the stored `splitAtPauses` choice for other engines. Its [long-recording policy](../../docs/adr/0038-gigaam-long-recordings.md) is independent of this setting. A GigaAM selection requires revision 4. Before downgrading, select any previous engine to save revision 3 again.
+The [GigaAM decoder](../../docs/adr/0037-static-gigaam-runtime.md) uses the [language choice](../../docs/adr/0021-language-choice.md) as an optional hint. Automatic means Multilingual without a hint. GigaAM preserves the stored `splitAtPauses` choice for other engines. Its [long-recording policy](../../docs/adr/0038-gigaam-long-recordings.md) is independent of this setting. A GigaAM selection requires at least revision 4.
+
+[Copy Last](../../docs/adr/0053-copy-last.md) requires at least revision 5. Earlier records load with it disabled. Disable it and remove saved spellings to return to revision 3 or 4. Switch away from GigaAM as well for revision 3. The recent phrase, expiry and consent token exist only in memory. The token changes when the user clears the phrase or changes consent. Pending Copy is independent. Neither phrase is serialized.
+
+[Vocabulary](../../docs/adr/0054-personal-vocabulary.md) requires at least revision 6. Older records have no list. The required `enabled` Boolean controls application. The `entries` array holds 1–64 explicit names. Each object has a required `spelling` and an optional `heardAs` string. Both fields use at most 6 words, 64 characters and 256 UTF-8 bytes. They require a letter and allow alphanumeric words with internal dots and hyphens and a trailing `++` or `#`. Saving normalizes Unicode and separates words with a single ASCII space. Reject invalid or repeated names and aliases on both input and decode, ignoring case and preserving accents. The lookup table is derived in memory. Its keys, unsaved drafts, test phrases and Practice samples are never serialized.
+
+Adding, editing, pausing and removing entries use the same preferences writer. A paused list remains saved. Removing every entry removes the field and restores the revision for the remaining choices. Clear the list before downgrading to a version without vocabulary support.
+
+[Profiles](../../docs/adr/0055-manual-dictation-profiles.md) require revision 7. Each of 1–8 entries requires a `name`, `speech`, `language` and `style`. Names use 1–32 characters and at most 128 UTF-8 bytes with a letter or number, single internal ASCII spaces, no controls or newlines and no case-insensitive duplicates. Speech and style use the values above. Language is automatic, english or russian and must be supported by the chosen engine. A combination can have only one name. A current selection, menu state, readiness and application identities are never written into a profile. Older records have no profiles. Remove all profiles to return to the revision required by the other choices.
+
+Before a downgrade remove features unsupported by the older version, starting with profiles. Unknown revisions, inconsistent gates and malformed lists leave the original record unchanged.
 
 Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` to true. It records tour completion independently of permission, drive or model readiness. Closing the window leaves the flag unchanged. Step navigation, the initial drive check, shortcut rehearsal and practice output are transient. See [ADR 0031](../../docs/adr/0031-first-run-guide.md), [ADR 0032](../../docs/adr/0032-practice-destination.md) and [ADR 0033](../../docs/adr/0033-first-volume-check.md).
 

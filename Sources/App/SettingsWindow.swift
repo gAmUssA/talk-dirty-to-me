@@ -43,6 +43,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    func windowDidResignKey(_ notification: Notification) { navigation.leavePractice?() }
-    func windowWillClose(_ notification: Notification) { navigation.leavePractice?() }
+    func windowDidResignKey(_ notification: Notification) { navigation.endPractice() }
+    func windowWillClose(_ notification: Notification) { navigation.close() }
 }

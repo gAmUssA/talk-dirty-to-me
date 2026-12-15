@@ -3,6 +3,36 @@ import Testing
 
 @testable import DictationKit
 
+@Test func copyLastIsAnExplicitSettingAndCannotBeEnabledByOldRecords() throws {
+    let domain = "recovery-record-tests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let store = PreferenceStore(defaults)
+    var settings = try store.load()
+    #expect(settings.copyLast == nil)
+    settings.speech = .gigaam
+    settings.language = .english
+    for choice in CopyLastShortcut.allCases {
+        settings.copyLast = choice
+        try store.save(settings)
+        #expect(try store.load() == settings)
+        let saved = try #require(defaults.data(forKey: PreferenceStore.key))
+        var record = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        #expect(record["schema_version"] as? Int == 5)
+        record["schema_version"] = 4
+        let invalid = try JSONSerialization.data(withJSONObject: record)
+        defaults.set(invalid, forKey: PreferenceStore.key)
+        #expect(throws: PreferenceStore.ReadError.incompatible) { try store.load() }
+        #expect(defaults.data(forKey: PreferenceStore.key) == invalid)
+    }
+    settings.copyLast = nil
+    try store.save(settings)
+    let data = try #require(defaults.data(forKey: PreferenceStore.key))
+    let restored = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    #expect(restored["schema_version"] as? Int == 4)
+    #expect(try store.load() == settings)
+}
+
 @Test func legacyLocationUpgradesWithoutCreatingAnAbsentDrive() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: base, withIntermediateDirectories: false)

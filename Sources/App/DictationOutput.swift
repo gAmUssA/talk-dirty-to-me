@@ -9,13 +9,29 @@ struct DictationOutput {
     }
 
     private var active: (id: UUID, destination: Destination)?
+    struct PendingText {
+        let text: String
+        let consent: UUID?
+    }
+
+    private var waiting: PendingText?
+    private var previousPending: PendingText?
     private(set) var sample: Transcript?
+    private(set) var canTeachSpelling = false
     private(set) var issue: String?
-    var pending: String?
+    var pending: String? { waiting?.text }
 
     var practicing: Bool {
         if case .practice = active?.destination { return true }
         return false
+    }
+
+    func recordingTarget(allowPaste: Bool) -> RecordingTarget? {
+        switch active?.destination {
+        case .practice: .practice
+        case .editor(let destination): .delivery(destination.plan(allowPaste: allowPaste))
+        case nil: nil
+        }
     }
 
     mutating func start(
@@ -26,41 +42,48 @@ struct DictationOutput {
             clearSample()
             active = (request, .practice)
         } else {
-            pending = nil
             let target = capture()
             if case .secure = target { return false }
+            previousPending = waiting
+            waiting = nil
             active = (request, .editor(target))
         }
         return true
     }
 
-    mutating func receive(_ transcript: Transcript, for request: UUID) -> TextInsertionService.Destination? {
+    mutating func receive(
+        _ transcript: Transcript, for request: UUID, allowsVocabulary: Bool = false
+    ) -> TextInsertionService.Destination? {
         guard let active, active.id == request else { return nil }
         switch active.destination {
         case .editor(let destination): return destination
         case .practice:
             sample = transcript
+            canTeachSpelling = allowsVocabulary && transcript.outcome != .fallback
             return nil
         }
     }
 
-    mutating func feedback(for result: Transcript, outcome: InsertionResult) -> Feedback.Display {
+    mutating func feedback(
+        for result: Transcript, outcome: InsertionResult, consent: UUID? = nil
+    ) -> Feedback.Display {
         switch outcome {
         case .inserted, .pastePosted:
+            previousPending = nil
             return result.notice.map(Feedback.Display.message) ?? .hidden
         case .accessRequired:
-            pending = result.text
+            waiting = PendingText(text: result.text, consent: consent)
             return .accessRequired(copy: true, notice: result.notice)
         case .manual(let reason):
-            pending = result.text
+            waiting = PendingText(text: result.text, consent: consent)
             return .copy([reason, result.notice].compactMap { $0 }.joined(separator: " "))
         case .blocked:
             return .message("Secure field detected. Dictation discarded.")
         }
     }
 
-    mutating func reviewPaste(_ result: Transcript, brief: Bool) -> Feedback.Display {
-        pending = result.text
+    mutating func reviewPaste(_ result: Transcript, brief: Bool, consent: UUID? = nil) -> Feedback.Display {
+        waiting = PendingText(text: result.text, consent: consent)
         let message =
             brief
             ? "Paste sent. Check the destination before copying."
@@ -71,11 +94,32 @@ struct DictationOutput {
     mutating func end(_ request: UUID, display: Feedback.Display) {
         guard active?.id == request else { return }
         if practicing, case .message(let error) = display { issue = error }
+        if waiting == nil { waiting = previousPending }
+        previousPending = nil
         active = nil
+    }
+
+    @discardableResult
+    mutating func copyPending(using write: (String) throws -> Void) throws -> PendingText? {
+        guard active == nil, let waiting else { return nil }
+        try write(waiting.text)
+        self.waiting = nil
+        return waiting
+    }
+
+    mutating func discardPending() {
+        waiting = nil
+        previousPending = nil
+    }
+
+    mutating func updateSample(using settings: Preferences) {
+        guard canTeachSpelling, active == nil else { return }
+        sample = sample?.applyingVocabulary(settings)
     }
 
     mutating func clearSample() {
         sample = nil
+        canTeachSpelling = false
         issue = nil
     }
 }
