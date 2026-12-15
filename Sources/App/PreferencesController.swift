@@ -47,6 +47,27 @@ final class PreferencesController {
         save(Preferences())
     }
 
+    @discardableResult
+    func selectBilingualSpeech() -> Bool {
+        guard !needsReset else { return false }
+        var next = value
+        next.speech = .gigaam
+        next.language = .automatic
+        save(next)
+        return issue == nil && value == next
+    }
+
+    func useProfile(_ profile: DictationProfile) -> Bool {
+        guard !needsReset else { return false }
+        guard value.profiles?.entries.contains(profile) == true else {
+            issue = DictationProfiles.Failure.missing.localizedDescription
+            return false
+        }
+        let next = profile.applying(to: value)
+        save(next)
+        return issue == nil && value == next
+    }
+
     private func save(_ next: Preferences) {
         do {
             try didChange?(value, next)

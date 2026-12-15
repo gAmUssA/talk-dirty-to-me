@@ -59,6 +59,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         label((settings.holdToTalk ? "Hold " : "Press ") + settings.shortcut.title)
         menu.addItem(.separator())
+        addProfiles(settings, locked: locked || coordinator.preferences.needsReset)
         label("Transcription Style")
         for style in TranscriptStyle.allCases {
             let entry = add(style.name, #selector(changeStyle), enabled: !locked)
@@ -71,6 +72,47 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add("Settings…", #selector(settingsWindow), key: ",", symbol: "gearshape")
         menu.addItem(.separator())
         add("Quit Talk Dirty to Me", #selector(quit), key: "q")
+    }
+
+    private func addProfiles(_ settings: Preferences, locked: Bool) {
+        let action = #selector(manageProfiles)
+        let icon = "slider.horizontal.3"
+        guard let profiles = settings.profiles else {
+            add("Profiles…", action, symbol: icon)
+            return
+        }
+        let picker = NSMenu()
+        picker.autoenablesItems = false
+        let active = settings.activeProfile
+        let title = active.map { "Profile · \($0.name)" } ?? "Profiles"
+        let parent = add(title, action, symbol: icon)
+        parent.submenu = picker
+        for entry in profiles.entries {
+            let item = picker.addItem(withTitle: entry.name, action: #selector(selectProfile), keyEquivalent: "")
+            item.target = self
+            item.representedObject = entry
+            item.state = active == entry ? .on : .off
+            item.isEnabled = !locked
+            let library = coordinator.library
+            item.subtitle = library.ready(entry.speech) ? entry.summary : entry.unavailable(in: library)
+        }
+        picker.addItem(.separator())
+        picker.addItem(withTitle: "Manage Profiles…", action: action, keyEquivalent: "").target = self
+    }
+
+    @objc private func manageProfiles() { openSettings?(.profiles) }
+
+    @objc private func selectProfile(_ item: NSMenuItem) {
+        guard let entry = item.representedObject as? DictationProfile else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            switch await coordinator.selectProfile(entry) {
+            case .selected: break
+            case .needsModel: openSettings?(.storage)
+            case .unavailable:
+                if !coordinator.busy && coordinator.preferences.issue != nil { openSettings?(.profiles) }
+            }
+        }
     }
 
     private func addCopyCommands(_ shortcut: CopyLastShortcut?) {

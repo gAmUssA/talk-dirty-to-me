@@ -26,7 +26,7 @@ final class ModelLibrary {
     @ObservationIgnored private var warmingTask: Task<Void, Never>?
     @ObservationIgnored private var retirement: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var scan = 0
+    @ObservationIgnored private var scan: Task<Void, Never>?
 
     init(location: ModelLocation = ModelLocation()) {
         self.location = location
@@ -53,7 +53,8 @@ final class ModelLibrary {
         retireEngines()
         manager = ModelManager(store: store)
         engines = LocalEngines(store: store)
-        scan += 1
+        scan?.cancel()
+        scan = nil
         checking = true
         connected = false
         pendingDrive = nil
@@ -73,13 +74,18 @@ final class ModelLibrary {
             checking = true
         }
         guard let store = manager?.store else { return }
-        scan += 1
-        let token = scan
-        let result = await Self.inspect(store)
-        guard token == scan else { return }
-        connected = result != nil
-        states = result ?? [:]
-        checking = false
+        scan?.cancel()
+        scan = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let result = await Self.inspect(store)
+            guard let self, !Task.isCancelled else { return }
+            connected = result != nil
+            states = result ?? [:]
+            checking = false
+            scan = nil
+        }
+        // A newer refresh can replace this one while an action waits for a current inventory.
+        while let scan { await scan.value }
     }
 
     func refreshApple() async {
@@ -231,7 +237,8 @@ final class ModelLibrary {
         transfer?.cancel()
         retireEngines()
         manager = nil
-        scan += 1
+        scan?.cancel()
+        scan = nil
     }
 
     private func retireEngines() {

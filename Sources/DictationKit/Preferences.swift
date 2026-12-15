@@ -93,6 +93,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var autoPaste = true
     public var copyLast: CopyLastShortcut?
     public var vocabulary: Vocabulary?
+    public var profiles: DictationProfiles?
     public var onboardingComplete = false
 
     public init() {}
@@ -102,9 +103,19 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate var schema: Int {
+        if profiles != nil { return 7 }
         if vocabulary != nil { return 6 }
         if copyLast != nil { return 5 }
         return speech == .gigaam ? 4 : 3
+    }
+
+    fileprivate func supports(revision: Int?) -> Bool {
+        switch revision {
+        case nil, 2, 3: schema == 3
+        case 4: schema <= 4
+        case 5, 6, 7: revision == schema
+        default: false
+        }
     }
 }
 
@@ -132,12 +143,7 @@ public struct PreferenceStore {
         guard let value = defaults.object(forKey: Self.key) else { return Preferences() }
         guard let data = value as? Data else { throw ReadError.incompatible }
         let record = try JSONDecoder().decode(PreferenceRecord.self, from: data)
-        let revision = record.schemaVersion
-        guard record.version == 1, [nil, 2, 3, 4, 5, 6].contains(revision),
-            (record.preferences.vocabulary != nil) == (revision == 6),
-            revision == 6 || (record.preferences.copyLast != nil) == (revision == 5),
-            record.preferences.speech != .gigaam || (revision ?? 1) >= 4
-        else {
+        guard record.version == 1, record.preferences.supports(revision: record.schemaVersion) else {
             throw ReadError.incompatible
         }
         if record.schemaVersion == nil || record.schemaVersion == 2 { try save(record.preferences) }

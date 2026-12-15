@@ -18,7 +18,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 
 | Area | Current decisions |
 | --- | --- |
-| Setup and practice | [0031 First run](adr/0031-first-run-guide.md) · [0032 Practice destination](adr/0032-practice-destination.md) · [0033 External model check](adr/0033-first-volume-check.md) |
+| Setup and practice | [0031 First run](adr/0031-first-run-guide.md) · [0032 Practice destination](adr/0032-practice-destination.md) · [0033 External model check](adr/0033-first-volume-check.md) · [0055 Bilingual setup and profiles](adr/0055-manual-dictation-profiles.md) |
 | Research tools | [0030 Isolated dictation trials](adr/0030-isolated-dictation-trials.md) · [0034 Script and spelling](adr/0034-script-and-spelling.md) |
 | Application and packaging | [0001 Native menu bar](adr/0001-native-application.md) · [0002 Package and Xcode targets](adr/0002-build-and-modules.md) · [0015 Local signing](adr/0015-local-bundle.md) · [0026 Release entitlements](adr/0026-release-entitlements.md) |
 | Distribution | [0041 Signed disk image](adr/0041-macos-distribution.md) · [0042 GitHub and Homebrew](adr/0042-release-and-cask.md) · [0048 Preview quarantine](adr/0048-preview-quarantine.md) |

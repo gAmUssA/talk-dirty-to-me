@@ -76,44 +76,15 @@ import Testing
     #expect(try store.load().vocabulary == nil)
 }
 
-@MainActor private func showWordsWindow(_ fixture: GuideFixture) async throws -> NSView {
-    let window = fixture.settings.window
-    let view = try #require(window.contentView)
-    window.setContentSize(window.contentMinSize)
-    window.orderFront(nil)
-    let app = AXUIElementCreateApplication(getpid())
-    var windows: CFTypeRef?
-    try #require(AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success)
-    await Task.yield()
-    await fixture.coordinator.library.refreshLocal()
-    view.layoutSubtreeIfNeeded()
-    view.displayIfNeeded()
-    return view
-}
-
-@MainActor private func pressWordButton(_ id: String, in view: NSView) async throws {
-    let button = try #require(control(id, in: view), "Missing \(id)")
-    try #require(button.isAccessibilityEnabled?() == true, "Disabled \(id)")
-    try #require(button.accessibilityPerformPress?() == true, "Couldn’t press \(id)")
-    await Task.yield()
-    view.layoutSubtreeIfNeeded()
-    view.displayIfNeeded()
-}
-
-@MainActor private func wordsFields(_ root: NSView) -> [NSTextField] {
-    if let field = root as? NSTextField, field.isEditable { return [field] }
-    return root.subviews.flatMap { wordsFields($0) }
-}
-
 @MainActor @Test func vocabularyExamplePreviewsBeforeSavingAndCanBeRemoved() async throws {
     NSApplication.shared.finishLaunching()
     let fixture = try GuideFixture(checkInsertion: { false })
     defer { fixture.close() }
     let navigation = fixture.settings.navigation
     navigation.page = .vocabulary
-    let view = try await showWordsWindow(fixture)
+    let view = try await showTestWindow(fixture)
     let store = PreferenceStore(fixture.defaults)
-    try await pressWordButton("words.example", in: view)
+    try await pressTestButton("words.example", in: view)
     try capture(view, name: "Words-Draft")
     let result = try #require(control("words.result", in: view))
     let role = result.accessibilityRole?()
@@ -121,21 +92,21 @@ import Testing
     let reading: String? = result.accessibilityValue?()
     #expect(reading == "Spelling preview. Проверь Kubernetes перед релизом.")
     #expect(try store.load().vocabulary == nil)
-    try await pressWordButton("words.cancel", in: view)
+    try await pressTestButton("words.cancel", in: view)
     #expect(try store.load().vocabulary == nil)
-    try await pressWordButton("words.example", in: view)
-    try await pressWordButton("words.save", in: view)
+    try await pressTestButton("words.example", in: view)
+    try await pressTestButton("words.save", in: view)
     #expect(try store.load().vocabulary?.entries.first?.spelling == "Kubernetes")
     try capture(view, name: "Words-Saved")
-    try await pressWordButton("words.edit", in: view)
-    try await pressWordButton("words.cancel", in: view)
-    try await pressWordButton("words.remove", in: view)
+    try await pressTestButton("words.edit", in: view)
+    try await pressTestButton("words.cancel", in: view)
+    try await pressTestButton("words.remove", in: view)
     #expect(try store.load().vocabulary == nil)
-    try await pressWordButton("words.example", in: view)
+    try await pressTestButton("words.example", in: view)
     let initial = navigation.windowSession
     fixture.settings.window.performClose(nil)
     #expect(navigation.windowSession != initial)
-    _ = try await showWordsWindow(fixture)
+    _ = try await showTestWindow(fixture)
     #expect(control("words.result", in: view) == nil)
     #expect(try store.load().vocabulary == nil)
 }
@@ -155,17 +126,17 @@ import Testing
     let navigation = fixture.settings.navigation
     navigation.openGuide()
     navigation.move(to: .practice)
-    let view = try await showWordsWindow(fixture)
-    try await pressWordButton("setup.teachSpelling", in: view)
+    let view = try await showTestWindow(fixture)
+    try await pressTestButton("setup.teachSpelling", in: view)
     #expect(navigation.editingSpelling)
     try capture(view, name: "Words-Teach")
-    try await pressWordButton("words.cancel", in: view)
+    try await pressTestButton("words.cancel", in: view)
     #expect(!navigation.editingSpelling)
     #expect(coordinator.preferences.value.vocabulary == nil)
-    try await pressWordButton("setup.teachSpelling", in: view)
+    try await pressTestButton("setup.teachSpelling", in: view)
     #expect(control("words.spelling", in: view) != nil)
     #expect(control("words.alias", in: view) != nil)
-    let fields = wordsFields(view)
+    let fields = editableTextFields(view)
     try #require(fields.count == 2)
     for value in ["Kubernetes", "кубернетес"] {
         let field = try #require(fields.first { $0.placeholderString == value })
@@ -176,7 +147,7 @@ import Testing
     }
     await Task.yield()
     view.layoutSubtreeIfNeeded()
-    try await pressWordButton("words.save", in: view)
+    try await pressTestButton("words.save", in: view)
     #expect(!navigation.editingSpelling)
     await Task.yield()
     try capture(view, name: "Words-Compared")

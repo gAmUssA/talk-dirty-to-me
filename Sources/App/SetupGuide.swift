@@ -71,7 +71,11 @@ struct SetupGuide: View {
 
     @ViewBuilder private var content: some View {
         switch step {
-        case .welcome: SetupWelcome()
+        case .welcome:
+            SetupWelcome {
+                if preferences.selectBilingualSpeech() { navigation.move(to: .speech) }
+            }
+            .disabled(coordinator.busy || coordinator.library.modifying || preferences.needsReset)
         case .speech: SetupSpeech(coordinator: coordinator, navigation: navigation)
         case .access: SetupAccess(preferences: preferences).disabled(coordinator.busy)
         case .controls:
