@@ -213,6 +213,55 @@ test("the three Mac editing styles keep the English identifier and leave the lan
   }
 });
 
+test("the spelling example works from the keyboard and stays separate from the other examples", async t => {
+  const page = await visit(t, { reducedMotion: "reduce" });
+  const checkbox = page.getByRole("checkbox", { name: "Use saved spelling" });
+  const output = page.locator("#spelling [role=status]");
+  const term = output.locator("strong");
+  const original = "Проверь кубернетес перед релизом.";
+  const corrected = "Проверь Kubernetes перед релизом.";
+  assert.equal(await checkbox.count(), 1);
+  assert.equal(await checkbox.isChecked(), true);
+  assert.equal(await output.textContent(), corrected);
+  assert.equal(await term.getAttribute("lang"), "en");
+  await checkbox.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await output.textContent(), original);
+  assert.equal(await term.getAttribute("lang"), "ru");
+  assert.equal(await page.locator("#phrase").textContent(), examples[0]);
+  assert.equal(await page.locator(".styles .output:visible").textContent(), styles[2][1]);
+  await page.getByRole("radio", { name: "Verbatim" }).click();
+  assert.equal(await output.textContent(), original);
+  for (const width of [...widths, 411, 1097, 1104]) {
+    await page.setViewportSize({ width, height: 850 });
+    const top = await checkbox.evaluate(input => input.getBoundingClientRect().top + scrollY);
+    for (const text of [corrected, original]) {
+      await page.locator("#spelling label").click();
+      assert.equal(await output.textContent(), text);
+      assert.equal(await page.locator(".styles .output:visible").textContent(), styles[0][1]);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.equal(await checkbox.evaluate(input => input.getBoundingClientRect().top + scrollY), top);
+    }
+  }
+});
+
+test("the spelling and recovery guidance remains readable without scripts", async t => {
+  const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
+  const example = page.locator("#spelling");
+  assert.equal(await example.count(), 1);
+  assert.equal(await example.locator("label").isVisible(), false);
+  assert.match(await example.innerText(), /кубернетес/);
+  assert.match(await example.innerText(), /Проверь Kubernetes перед релизом\./);
+  const install = await page.locator("#install").innerText();
+  assert.match(install, /Set up English \+ Russian with GigaAM/);
+  assert.match(install, /Copy Last Dictation/);
+  assert.match(install, /ten minutes/);
+  assert.match(install, /off by default/);
+  assert.match(install, /Check Editor/);
+  assert.match(install, /Terminal, iTerm2, Ghostty or Rex/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+});
+
 test("all example text and controls fit across phone, tablet and desktop layouts", async t => {
   const page = await visit(t, { reducedMotion: "reduce" });
   for (const width of widths) {
@@ -317,18 +366,19 @@ test("in-page links and the Homebrew copy control work with and without clipboar
     });
   });
   const button = page.getByRole("button", { name: "Copy", exact: true });
+  const homebrewStatus = page.locator('[data-command="Homebrew"]').getByRole("status");
   const lastHeading = page.locator(".instructions h3").last();
   const initialOffset = await lastHeading.evaluate(element => element.offsetTop);
   await button.click();
   assert.equal(await page.evaluate(() => window.copied), command);
-  assert.match(await page.getByRole("status").textContent(), /copied/);
+  assert.match(await homebrewStatus.textContent(), /copied/);
   for (const name of ["NotAllowedError", "SecurityError", "AbortError"]) {
     await page.evaluate(name => {
       navigator.clipboard.writeText = async () => { throw new DOMException("Denied", name); };
     }, name);
     await button.click();
     assert.equal(await page.evaluate(() => getSelection().toString()), command);
-    assert.match(await page.getByRole("status").textContent(), /selected/);
+    assert.match(await homebrewStatus.textContent(), /selected/);
     assert.equal(await lastHeading.evaluate(element => element.offsetTop), initialOffset);
   }
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
@@ -336,5 +386,5 @@ test("in-page links and the Homebrew copy control work with and without clipboar
   assert.equal(await page.evaluate(() => getSelection().toString()), command);
   await page.evaluate(() => { window.getSelection = () => null; });
   await button.click();
-  assert.match(await page.getByRole("status").textContent(), /Select the command/);
+  assert.match(await homebrewStatus.textContent(), /Select the command/);
 });

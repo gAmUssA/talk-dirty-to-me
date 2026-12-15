@@ -23,15 +23,17 @@ private final class PasteSession {
         })
 
     func focus(
-        element: AXUIElement? = nil, container: AXUIElement? = nil, location: Int? = nil
+        element: AXUIElement? = nil, container: AXUIElement? = nil, location: Int? = nil,
+        pid: pid_t = getpid(), canReplaceSelection: Bool = false
     ) -> Focus {
         let state = FieldState(
-            pid: getpid(), role: host == .terminal ? kAXTextAreaRole : kAXTextFieldRole,
+            pid: pid, role: host == .terminal ? kAXTextAreaRole : kAXTextFieldRole,
             subrole: nil, selection: location.map { CFRange(location: $0, length: 0) }, protected: false,
             host: host, rangeOmitted: location == nil)
         return .found(
             FocusedEditor(
-                element: element ?? pane, window: container ?? window, state: state, canReplaceSelection: false))
+                element: element ?? pane, window: container ?? window, state: state,
+                canReplaceSelection: canReplaceSelection))
     }
 
     func send(_ text: String) -> InsertionResult {
@@ -58,6 +60,25 @@ private final class PasteSession {
         #expect(destination.plan(allowPaste: false) == .copyOnly)
     }
     #expect(TextInsertionService.Destination.secure.plan(allowPaste: true) == .blocked)
+}
+
+@Test @MainActor func missingApplicationNameKeepsTheCapturedActionWithoutReadingFocusAgain() throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    let unassigned = pid_t.max
+    try #require(NSRunningApplication(processIdentifier: unassigned) == nil)
+    let pane = session.focus(location: 0, pid: unassigned, canReplaceSelection: true)
+    session.host = .editor
+    let editor = session.focus(location: 0, pid: unassigned, canReplaceSelection: true)
+    session.onRead = { $0 == 1 ? pane : editor }
+    let terminal = session.service.capture()
+    let document = session.service.capture()
+    #expect(terminal.plan(allowPaste: true) == .paste(nil))
+    #expect(terminal.plan(allowPaste: false) == .copyOnly)
+    #expect(document.plan(allowPaste: false) == .insert(nil))
+    #expect(session.reads == 2)
+    #expect(session.events == 0)
+    #expect(session.board.string(forType: .string) == nil)
 }
 
 @Test @MainActor func multilineAndControlInputNeverReachesTheClipboardOrKeyboard() throws {

@@ -44,13 +44,13 @@
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
         <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.4/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg" aria-describedby="caution">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg" aria-describedby="caution">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download preview
           </a>
           <a class="under" href="#brew">Use Homebrew</a>
         </div>
-        <p class="spec">Apple silicon · macOS 15 or later · 23.5 MB</p>
+        <p class="spec">Apple silicon · macOS 15 or later · 23.7 MB</p>
         <p id="caution">This preview isn’t notarized. macOS may block launch.</p>
       </div>
 
@@ -89,20 +89,20 @@
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
         <h2 id="install-title">Get the preview.</h2>
-        <p>Version 0.1.0-preview.4 is signed with Apple Development for testing. It has no notarization ticket. If macOS blocks launch, you can <a href="https://github.com/gAmUssA/talk-dirty-to-me#build-from-source">build from source</a> or wait for the notarized release.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.4">Release notes and checksum</a>
+        <p>Version 0.1.0-preview.5 is signed with Apple Development for testing. It has no notarization ticket. If macOS blocks launch, you can <a href="https://github.com/gAmUssA/talk-dirty-to-me#build-from-source">build from source</a> or wait for the notarized release.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.5">Release notes and checksum</a>
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.4/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications.</p>
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications.</p>
         <details class="local-test">
           <summary>If macOS blocks the downloaded DMG</summary>
           <p id="test-warning"><b>For local testing only.</b> Removing quarantine skips a <a href="https://support.apple.com/en-us/102445">macOS safety check</a>. It does not notarize the app or grant typing access.</p>
           <p>Only continue if you trust this release and downloaded the DMG directly from this project. Eject the disk image, then paste the whole block into Terminal. It checks the SHA-256 and clears quarantine only on the matching file in Downloads.</p>
           <div data-command="Test">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg"
-  sha256=6dbc129c47ab6fad2be34df54e03b39094893ed11deba41b22bd977ad4f80ce1
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg"
+  sha256=37b34743394afc7b6eb06d3310779b6a9568af9988c84b37af30f8884dd75ea7
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &amp;&amp;
     xattr -d com.apple.quarantine "$dmg"
 )</code></pre>
@@ -128,19 +128,33 @@
           </div>
           <span class="copy-status" role="status"></span>
         </details>
+      </div>
+      <div class="instructions first-try">
         <h3>For your first sentence</h3>
-        <p>Choose <b>GigaAM Multilingual v2</b> in Speech and download the model (828 MB). Allow the microphone and try Practice. To type in another app, put your cursor in a document and choose <b>Check Editor</b> from the waveform menu. Choose <b>Access…</b> if macOS needs your permission.</p>
+        <p>Choose <b>Set up English + Russian with GigaAM</b> on the welcome screen. Download the model (828 MB), allow the microphone and try Practice.</p>
+        <p>Put your cursor in a document and choose <b>Check Editor</b> from the waveform menu. Choose <b>Access…</b> if macOS needs your permission. While you speak, the app shows the destination and counts down the last ten seconds.</p>
         <p>Open <b>Spotlight</b>, then press <kbd>⌥</kbd> <kbd>Space</kbd> to dictate a search.</p>
         <p>In <b>Terminal, iTerm2, Ghostty or Rex</b>, enable <b>Allow temporary paste</b> in Privacy. Stay in the same pane and review the line before pressing Return.</p>
+      </div>
+      <div class="instructions recovery">
+        <h3>Get your last sentence back</h3>
+        <p>If typing fails, choose <b>Copy Text</b> from the waveform menu. It stays available if you cancel the next recording.</p>
+        <p>Turn on <b>Copy Last Dictation</b> in Privacy to keep one confirmed or copied phrase in memory for ten minutes. It’s off by default. Use the waveform menu to copy or clear it.</p>
       </div>
     </section>
 
     <section class="wrap section compare" id="hex" aria-labelledby="comparison">
       <div class="section-head">
         <h2 id="comparison">Keep <em>pull request</em> in English.</h2>
-        <p>Say the rest in Russian. Choose GigaAM Multilingual v2 in Speech and try your sentence in Practice. Switch the language hint to English and repeat.</p>
+        <p>Say the rest in Russian. Try GigaAM Multilingual v2 in Practice, then switch the language hint to English and repeat. Save both setups in <b>Profiles</b> to switch from the menu.</p>
         <p>With the hint, the same model kept <b>89 more English terms</b> across 337 mixed sentences read by one speaker. Without it, the model made fewer errors on Russian-only speech.</p>
         <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/BENCHMARKS.md#multilingual-recommendation">See the 2,093-term test</a>
+        <figure id="spelling" aria-labelledby="spelling-title">
+          <figcaption id="spelling-title">Teach it a name</figcaption>
+          <p>In <b>Settings → Vocabulary</b>, save <b>Kubernetes</b> and enter <b lang="ru" class="alias">кубернетес</b> under <b>Also match</b>.</p>
+          <p class="result" lang="ru" role="status" aria-atomic="true">Проверь <strong lang="en">Kubernetes</strong> перед релизом.</p>
+          <label hidden><input type="checkbox" checked>Use saved spelling</label>
+        </figure>
       </div>
       <div class="comparison-detail">
         <figure class="styles" aria-labelledby="style-title">
@@ -168,7 +182,9 @@
         </figure>
         <div class="hex-note">
           <h3>How this compares with <a href="https://github.com/anomalyco/hex#readme">Hex ↗</a></h3>
-          <p>Hex offers several multilingual models. Its GigaAM v3 is Russian-only. Here you can use GigaAM Multilingual v2 for the whole sentence, then let a local editor trim repeats. The editor can approve or reject a cut. It can’t add new words.</p>
+          <p>Hex offers multilingual models including Whisper and Qwen. Its GigaAM v3 is Russian-only. Here you can use GigaAM Multilingual v2 for the whole sentence and let a local editor trim repeats.</p>
+          <p>The editor can only accept or reject a cut. Your saved spellings apply separately, in Natural or after a successful Clean edit, with any speech model. Verbatim keeps the original words.</p>
+          <p>In our <a href="https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/VOCABULARY.md">synthetic spelling test</a>, GigaAM Multilingual spelled a technical term correctly in <b>208 of 432</b> attempts with the list, up from 99 without it. We haven’t run those clips through Hex.</p>
         </div>
       </div>
     </section>

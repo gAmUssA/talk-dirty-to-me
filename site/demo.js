@@ -114,6 +114,21 @@ function setUpStyles() {
   controls.hidden = false;
 }
 
+function setUpSpelling() {
+  const demo = document.querySelector("#spelling");
+  const checkbox = demo.querySelector("input");
+  const term = demo.querySelector(".result strong");
+  const alias = demo.querySelector(".alias").textContent;
+  const preferred = term.textContent;
+  function updateSpelling() {
+    term.lang = checkbox.checked ? "en" : "ru";
+    term.textContent = checkbox.checked ? preferred : alias;
+  }
+  checkbox.addEventListener("change", updateSpelling);
+  updateSpelling();
+  demo.querySelector("label").hidden = false;
+}
+
 function setUpCopy(block) {
   const copy = block.querySelector(".copy");
   const status = block.querySelector(".copy-status");
@@ -145,4 +160,5 @@ function setUpCopy(block) {
 drawWave(document.querySelector(".sound"));
 setUpExample();
 setUpStyles();
+setUpSpelling();
 document.querySelectorAll("[data-command]").forEach(setUpCopy);
