@@ -2,13 +2,13 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.4/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install the preview
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.4) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.5) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.4/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
@@ -23,8 +23,8 @@ To upgrade the Homebrew preview, quit the app and run `brew update && brew upgra
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.4-arm64.dmg"
-  sha256=6dbc129c47ab6fad2be34df54e03b39094893ed11deba41b22bd977ad4f80ce1
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg"
+  sha256=37b34743394afc7b6eb06d3310779b6a9568af9988c84b37af30f8884dd75ea7
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
     xattr -d com.apple.quarantine "$dmg"
 )
@@ -40,11 +40,16 @@ Speech models download separately. Start with **GigaAM Multilingual v2** for mix
 
 ## Start dictating
 
+Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Insert** or **Paste**. **Copy only** means you’ll place the text yourself. The app rechecks the destination before writing. A countdown and VoiceOver announcement mark the last ten seconds of a one-minute recording.
+
 | Action | Shortcut or control |
 | --- | --- |
 | Start or finish | <kbd>⌥ Space</kbd> or the waveform menu |
 | Check a field without recording or typing | Waveform menu → **Check Editor** |
 | Cancel a recording or recognition | <kbd>Esc</kbd> |
+| Recover undelivered text | Waveform menu → **Copy Text** |
+| Copy a recent phrase | Enable **Copy Last Dictation** in **Privacy**, then use the menu or choose a shortcut |
+| Switch model, language and style together | Save a profile in **Settings → Profiles**, then choose it from the waveform menu |
 | Return to the last page | <kbd>⌘ Tab</kbd> or the Dock icon |
 | Change the shortcut or enable hold to talk | <kbd>⌘ ,</kbd> |
 | Close the window and keep dictating | <kbd>⌘ W</kbd> |
@@ -54,8 +59,8 @@ Speech models download separately. Start with **GigaAM Multilingual v2** for mix
 <summary><b>Walk through first launch, permissions and practice</b></summary>
 
 1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
-2. In **Welcome**, switch between English, Russian and Both to see sample text. Click **Get Started**. The examples use no microphone.
-3. In **Speech**, choose **Select GigaAM** for mixed English and Russian. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download 827.5 MB**. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
+2. In **Welcome**, switch between English, Russian and Both to see sample text without a microphone. Choose **Set up English + Russian with GigaAM** to select the multilingual model and hint. **Get Started** keeps your current choice.
+3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download 827.5 MB**. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
 4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice or use manual **Copy** without typing access.
 5. In **Controls**, try the shortcut. The keycaps respond without recording. Switch styles to compare the same words. In **Practice**, choose **Record** or use your shortcut. The result stays in the guide. Leaving the step or switching apps clears it.
 6. Click **Finish**. Put the caret in a blank TextEdit document and press **⌥ Space**. Wait for the recording meter, say “Проверь pull request завтра” and press **⌥ Space** again. If you chose a different shortcut or hold mode, use those controls. Check mixed-language terms before using the result.
@@ -64,13 +69,25 @@ You can jump to any step. **Return** advances and **⌘←** goes back. **Skip S
 
 The [local comparison instructions](docs/LIVE-TRIAL.md) cover the optional research app, paired insertion worksheet and offline results viewer on the evaluation Mac. The dictation ZIP contains only the main app.
 
-Choose a different shortcut, hold to talk, an input device, feedback sounds or launch at login in **Dictation**. Recordings finish at 60 seconds. A short tap or steady noise can trigger “No speech detected.” To quit, choose **Quit Talk Dirty to Me** from the waveform menu.
+Choose a different shortcut, hold to talk, an input device, feedback sounds or launch at login in **Dictation**. A short tap or steady noise can trigger “No speech detected.” To quit, choose **Quit Talk Dirty to Me** from the waveform menu.
 
 </details>
 
+## Teach it a name
+
+Open **Settings → Vocabulary → Try an example**. The preview shows what happens when you save **Kubernetes** with **кубернетес** under **Also match**.
+
+| Before | After |
+| --- | --- |
+| Проверь кубернетес перед релизом. | Проверь **Kubernetes** перед релизом. |
+
+[Toggle the spelling in your browser](https://gamov.io/talk-dirty-to-me/#spelling) or record a sentence in **Setup Guide → Practice** with Natural selected. Choose **Teach a spelling** to compare the same sentence before and after. Only entries you save go on the list.
+
+Up to 64 spellings work across all speech models in **Natural** and after successful **Clean** edits. Verbatim and failed cleanup preserve the recognizer’s text. In a [synthetic test with 24 technical names](docs/VOCABULARY.md), GigaAM Multilingual spelled the marked term exactly, including capitalization, in **208 of 432** attempts with the list, up from 99 without it.
+
 ## How it compares with Hex
 
-**Keep *pull request* in English while you dictate in Russian.** In **Speech**, choose **GigaAM Multilingual v2** and leave **Language hint** on **Multilingual**. Try a phrase in **Practice**, return to **Speech** to switch the hint to **English**, then repeat the phrase. You can change the editing style independently of the speech model.
+**Keep *pull request* in English while you dictate in Russian.** In **Speech**, choose **GigaAM Multilingual v2** and leave **Language hint** on **Multilingual**. Try a phrase in **Practice**, switch the hint to **English**, then repeat it. Save the two setups under **Settings → Profiles** to compare them from the waveform menu. A profile stores the speech model, language and style. The app checks the model before switching and keeps your current setup if a download is missing.
 
 | Style | One transcript, three results |
 | --- | --- |
@@ -82,13 +99,13 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 
 On [337 mixed sentences read by one speaker](docs/BENCHMARKS.md#multilingual-recommendation), the English hint preserved **89 more English terms** out of 2,093. The same hint cost 13 additional word errors on Russian-only speech. This test compares two settings in Talk Dirty to Me. We haven’t measured the two apps head to head.
 
-[Hex](https://github.com/anomalyco/hex#readme) inspired this project. It offers multilingual models, a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648), custom vocabulary and history. Choose Talk Dirty to Me to pair bilingual GigaAM with local editing, preview the result in **Practice** and **Check Editor** before dictating into a Mac app.
+[Hex](https://github.com/anomalyco/hex#readme) inspired this project. It offers multilingual models, a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648), custom vocabulary and history. Talk Dirty to Me pairs bilingual GigaAM with local editing and the same saved spellings you use with Whisper or Qwen. Try a phrase in **Practice**, then use **Check Editor** to see whether your Mac can deliver the result.
 
-See the [Hex review](docs/HEX-REVIEW.md), [model measurements](docs/HEX-MEASUREMENTS.md) and [what to test next](docs/APP-PLAN.md#what-to-test-next). Local history and optional iCloud sync are proposals. This preview stores no transcript history.
+See the [Hex review](docs/HEX-REVIEW.md), [model measurements](docs/HEX-MEASUREMENTS.md) and [what to test next](docs/APP-PLAN.md#what-to-test-next). Searchable history and iCloud sync remain proposals. [Copy Last Dictation](#get-a-phrase-back) keeps one recent phrase in memory if you opt in.
 
 ## Models and styles
 
-**We recommend GigaAM Multilingual v2 for mixing English and Russian.** Choose **Select GigaAM** in **AI Models** or the guide’s **Speech** step. **Storage** lists the download first. If it is already installed, selecting it loads the local copy. Choosing a model keeps your text editor and permission choices intact.
+**We recommend GigaAM Multilingual v2 for mixing English and Russian.** Use the bilingual setup button on **Welcome**, or choose **Select GigaAM** in **AI Models** or the guide’s **Speech** step. **Storage** lists the download first. If it is already installed, selecting it loads the local copy. Choosing a model keeps your text editor and permission choices intact.
 
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). In the [mixed-speech benchmark](docs/BENCHMARKS.md#multilingual-recommendation), selecting **English** raised retention of marked English terms from 85.7% to 90.0%. For Russian-only speech, **Multilingual** made fewer errors.
 
@@ -124,7 +141,7 @@ swift run model-tool verify gigaam
 
 ## Privacy and delivery
 
-The app captures audio in memory and has no transcript history, account, telemetry or cloud transcription path. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. The project stores [preferences and a model path](Sources/DictationKit/STATE.md). The models live outside the bundle.
+The app captures audio in memory. It has no transcript archive, account, telemetry or cloud transcription path. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. The project stores [preferences and a model path](Sources/DictationKit/STATE.md). The models live outside the bundle.
 
 Put the cursor in a blank document and choose **Check Editor** from the waveform menu. It checks the field without recording or reading document text. If it reports missing access, choose **Access… → Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 
@@ -132,13 +149,26 @@ If the switch is on but **Check Again** still reports missing access, save any p
 
 For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
 
-In **Terminal, iTerm2, Ghostty and Rex**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the text in the pane before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field. If the brief paste prompt fades, **Copy Text** remains in the waveform menu until you copy, discard, start another dictation or quit.
+In **Terminal, iTerm2, Ghostty and Rex**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the text in the pane before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field. If the brief paste prompt fades, **Copy Text** is still in the waveform menu. Inspect the pane before copying to avoid repeating text.
 
 **Try dictation in Rex.** In a local Rex session, run `rex window new "Dictation test" --shell=none -- /bin/cat`. Choose **Check Editor** from the waveform menu. The test tab echoes your words without executing them. Close it with **Control-C**. Rex Remote Control can stay off.
 
 The app verifies the original editor and its selection before writing. A focused terminal pane or Spotlight field can use temporary paste when it consistently omits the range. It can follow nested focus and asks Electron apps to expose their editor controls when you initiate a check or dictation. When a field requires paste, **Privacy → Allow temporary paste** permits a local clipboard transfer. A new copy wins over restoration. Clipboard managers may observe temporary paste content. Turn the option off to prevent temporary paste.
 
-Known secure input blocks dictation. A read-only field, an unavailable or multiple selection, a changed destination or an unsafe clipboard can produce a manual **Copy** option. The pending result stays in memory until copied, discarded, replaced by another dictation or cleared on quit. A manual copy replaces the clipboard. After an edit, the app checks how far the cursor moved. If it cannot confirm the change, inspect the document before copying. The app never repeats an uncertain write.
+Known secure input blocks dictation. A read-only field, an unavailable or multiple selection, a changed destination or an unsafe clipboard can produce a manual **Copy** option. A manual copy replaces the clipboard. After an edit, the app checks how far the cursor moved. If it cannot confirm the change, inspect the document before copying. The app never repeats an uncertain write.
+
+### Get a phrase back
+
+- **Pending text.** If delivery fails or a paste is uncertain, choose **Copy Text** from the waveform menu. **Check Editor** and a cancelled, blocked or failed attempt leave the previous phrase available. It stays in memory until you copy it, choose **Discard Text**, get a new usable result or quit.
+- **Copy Last Dictation.** It’s off by default. Turn it on in **Settings → Privacy** before recording. The app keeps one confirmed or copied phrase in memory for ten minutes. Use the menu or set a shortcut. Pending text takes priority. Copying the recent phrase never types it into an app or extends its lifetime.
+- **Clear Last Dictation** removes the recent phrase. Turning recovery off or quitting clears it too. Pending text has its own **Discard Text** action. Clearing either leaves the Mac clipboard alone. Practice stays out of both.
+
+<details>
+<summary><b>Can I go back to Preview 4?</b></summary>
+
+Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 5 to keep your data. To make the settings readable by the older build, first write down entries you want to keep. In Preview 5, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
+
+</details>
 
 ## Build from source
 

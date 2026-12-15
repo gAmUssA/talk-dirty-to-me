@@ -2,6 +2,21 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 5
+
+[Preview 5](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.5) is version 0.1.0, build 5 for Apple silicon. The Apple Development signatures on the app and disk image verified. The signing requirement matched the installed Preview 3 on the test Mac. **Gatekeeper rejected both the app and the disk image on macOS 27.0.1.** The preview has no notarization ticket. A successful install does not establish that the app will open.
+
+| Check | Result |
+| --- | --- |
+| [Mac pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49494638024) and [merged build](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49499380307) | The Git trees matched. Both hosted builds and local `make verify check-package check-release RELEASE_VERSION=0.1.0 RELEASE_BUILD=5` passed 107 core tests, 55 native tests and 67 release checks. The 150 inputs checked for signing matched the tested and merged versions. |
+| Delivery and recovery | The original native tests found four failed assertions for pending text. The fixed version preserved it through blocked, cancelled and failed attempts. AppKit tests covered a nonactivating recording panel, isolated controls and a private pasteboard. A controlled clock tested the ten-minute expiry and delayed confirmations. |
+| Profiles and preferences | Tests reproduced a race between overlapping model scans and verified that selection now waits for the newest result. With isolated defaults, the readers compiled from Previews 1–4 each exchanged Qwen and GigaAM settings with Preview 5. All eight round trips passed. Old builds refused revisions 5–7 without rewriting them and accepted the old format after the new entries were removed. |
+| [Personal vocabulary](VOCABULARY.md) | Six speech settings, 720 synthetic clips per setting and three repeats produced 12,960 decodes with outbound IP blocked. Scores matched across repeats. With a separate 64-entry list, 64 test passages matched the expected spelling and 320 connected identifiers, flags, paths, email addresses and code samples stayed intact. |
+| [Homebrew pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49504728177) and [merged install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49504986951) | Both clean Mac installations passed. Homebrew marked Preview 3 upgradable. The [Actions artifact](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49504986951/artifacts/16862060882), public release and cask downloads matched the local disk image and checksum. The 33 files in the publicly downloaded app matched the signed bundle. |
+| Download | The image SHA-256 was `37b34743394afc7b6eb06d3310779b6a9568af9988c84b37af30f8884dd75ea7`. Eight isolated Bash and zsh cases exercised the optional command on copies of the image and checked its failure paths. The installed app and its permissions were left alone. |
+
+These runs did not use a live microphone, type into another app with Accessibility permission or exercise a complete VoiceOver session. Use the [manual checks](#manual-checks-that-require-a-consenting-user) for those paths. For a quick trial, [compare profiles and spellings](#try-the-bilingual-setup-profiles-and-spellings), then [test recovery](#verify-pending-text-and-copy-last).
+
 ## Preview 4
 
 [Preview 4](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.4) is version 0.1.0, build 4, for Apple silicon. The Apple Development signatures verified. The preview has no notarization ticket. Gatekeeper rejected both the disk image and the app during a macOS 27.0.1 assessment.
@@ -101,13 +116,29 @@ Use an empty document and harmless sample words. Work with one copy of the app a
 3. With Microphone off, try dictation. Denying access must leave the document unchanged and show a way to enable the microphone. Grant Microphone when ready. Select the system default and one available alternate input. Speak only the intended test sentence. The meter should respond. Verify start and finish sounds with the option on and off.
 4. With Accessibility off, dictate into a new blank document. The app should offer **Copy** without inserting anything. Discard the pending text, then enable Accessibility for the packaged app. Reopen it if macOS asks.
 5. Press **⌥ Space**, speak, press **⌥ Space** again. Repeat using **Hold to talk**. Test Escape during recording, with the shortcut modifiers held, after release while processing, and after switching apps. Cancellation before delivery must prevent insertion and clear pending text. The overlay must leave the original field focused.
-6. Verify that very short taps leave no recording running. Let a recording reach one minute. It must finish without retaining the microphone. Disconnect a test input during capture and confirm a recoverable failure with no stale insertion.
+6. Verify that very short taps leave no recording running. Let a recording reach one minute. Watch the final ten seconds count down and listen for the VoiceOver warning. It must finish without retaining the microphone. Disconnect a test input during capture and confirm a recoverable failure with no stale insertion.
 7. Check light and dark appearances, reduced motion, reduced transparency and VoiceOver. Verify a static meter with reduced motion, readable status announcements, labels for icon buttons, keyboard access to settings and focus retention over a full-screen editor.
 8. Enable launch at login only on a test account where that change is wanted. Confirm registration in Login Items and launch after login. Turn the option off and confirm removal. A consent or registration error must be visible.
 
 ### Rehearse without inserting
 
 On **Practice**, first check the route back to **Speech** or **Access** when a requirement is missing. Once ready, record an innocuous phrase with the button and then with your shortcut. Only the guide should display the result. Switch away during recording and again during recognition. Neither run should place text in an editor, replace a pending manual result or alter the clipboard. Verify **Clear**, retry, Escape, and losing focus after a completed attempt. Click **Finish**, quit and relaunch. The guide should stay closed. Reopen **Setup Guide…** from the waveform and check that your choices survived. On a separate fresh profile, repeat with **Skip Setup** and postponed permissions.
+
+### Try the bilingual setup, profiles and spellings
+
+1. In a fresh test account, choose **Set up English + Russian with GigaAM** on Welcome. Verify that Speech shows GigaAM Multilingual v2 with the Multilingual hint. Choosing the preset alone should leave the model download up to you.
+2. In **Settings → Profiles**, save your current setup as **Chat**. Change to the English hint and Verbatim and save **Code**. Alternate between them in the waveform menu. Verify that only model, language and style change. For a model that is no longer available, expect Storage to open with your previous setup intact.
+3. Open **Settings → Vocabulary → Try an example**. Check “Проверь Kubernetes перед релизом.” Cancel and verify nothing was saved. Repeat and save it. In Natural, record a harmless phrase in **Practice**. Use **Teach a spelling** to preview a second correction using the words you actually see. Leave the step and confirm only explicitly saved entries remain.
+4. Pause the list and verify it stops changing text. Turn it back on and compare Natural with Verbatim. Remove only the test entries. The spelling pass needs a matching phrase. A recognizer may already output the preferred spelling.
+
+### Verify pending text and Copy Last
+
+Use only test content on the clipboard. A manual copy replaces it.
+
+1. With **Copy Last Dictation** off, create a pending phrase by speaking with the cursor outside an editor. Confirm the panel says **Copy only**. Run **Check Editor**, then start another recording and press Escape. **Copy Text** should still recover the first phrase. Enabling Copy Last afterward must leave the recent slot empty.
+2. With Copy Last enabled, dictate into a blank TextEdit document. Check the app name and delivery method during capture. Look for the phrase exactly once. Use **Copy Last Dictation** and verify it changes only the clipboard. A Practice attempt must leave that phrase intact.
+3. Create a different pending result. Check that the configured copy shortcut favors pending text. Repeat the test with **Discard Text**. **Clear Last Dictation** should clear the recent phrase and keep the pending slot and clipboard independent.
+4. Leave a fresh confirmed phrase untouched for ten minutes. Copy Last should expire. Repeat with recovery disabled and after a restart. Neither path should recover an earlier phrase.
 
 ## Field and clipboard checks
 
