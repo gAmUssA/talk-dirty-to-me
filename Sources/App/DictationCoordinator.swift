@@ -11,15 +11,19 @@ final class DictationCoordinator {
     private let microphone = Microphone()
     private let insertion = TextInsertionService()
     private var session = DictationSession()
-    private(set) var output = DictationOutput()
+    private(set) var output: DictationOutput
     var rehearsal = ShortcutRehearsal.waiting
     @ObservationIgnored var focusedSetup: (() -> SetupStep?)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
 
-    init(preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary()) {
+    init(
+        preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary(),
+        output: DictationOutput = DictationOutput()
+    ) {
         self.preferences = preferences
         self.library = library
+        self.output = output
         preferences.didGrantInsertion = { [weak feedback] in feedback?.accessGranted() }
         if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
     }
@@ -125,14 +129,14 @@ extension DictationCoordinator {
             return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
                 ? target : .unavailable(.changed)
         }
-        guard accepted else {
+        guard accepted, let target = output.recordingTarget(allowPaste: settings.autoPaste) else {
             complete(request, .message("Dictation is blocked in secure fields."))
             return
         }
-        startRecording(settings, request: request)
+        startRecording(settings, request: request, target: target)
     }
 
-    private func startRecording(_ settings: Preferences, request: UUID) {
+    private func startRecording(_ settings: Preferences, request: UUID, target: RecordingTarget) {
         task = Task {
             let authorized = await Microphone.authorize()
             guard session.request == request, !Task.isCancelled else { return }
@@ -148,7 +152,7 @@ extension DictationCoordinator {
                     complete(request, .hidden)
                     return
                 }
-                feedback.present(.recording)
+                feedback.beginRecording(target)
                 if settings.sounds { NSSound(named: "Tink")?.play() }
                 startMeter(request)
             } catch {
@@ -250,10 +254,10 @@ extension DictationCoordinator {
     }
 
     func checkEditor() {
-        guard !busy, !canCopy else { return }
+        guard !busy else { return }
         let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste)
         if status == .unavailable(.accessibility) {
-            feedback.present(.accessRequired(copy: false))
+            feedback.present(.accessRequired(copy: canCopy))
         } else {
             feedback.present(.message(status.message))
         }
@@ -261,16 +265,20 @@ extension DictationCoordinator {
     }
 
     func copy() {
-        guard !busy, let pending = output.pending else { return }
+        guard canCopy else { return }
         do {
-            try insertion.copy(pending)
-            output.pending = nil
+            try output.copyPending(using: insertion.copy)
             feedback.present(.message("Copied to this Mac’s clipboard."))
         } catch { feedback.present(.copy(error.localizedDescription)) }
     }
 
+    func discardText() {
+        guard canCopy else { return }
+        output.pending = nil
+        feedback.present(.hidden)
+    }
+
     func discard() {
-        if !output.practicing { output.pending = nil }
         if let request = session.request { output.end(request, display: .hidden) }
         session.cancel()
         meter?.cancel()

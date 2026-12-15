@@ -1,5 +1,6 @@
 import AppKit
 import DictationKit
+import SwiftUI
 import Testing
 
 @MainActor @Test func recordingPanelDoesNotTakeFocus() throws {
@@ -43,6 +44,13 @@ import Testing
         #expect(!panel.isKeyWindow)
         #expect(application.keyWindow == originalKeyWindow)
     }
+    try checkDestinations(panel, coordinator)
+    panel.show(.hidden)
+    #expect(!panel.isVisible)
+    try coordinator.close()
+}
+
+@Test func feedbackAnnouncementsExplainAvailableActions() {
     #expect(Feedback.Display.hidden.announcement == nil)
     #expect(Feedback.Display.preparing.announcement == nil)
     #expect(Feedback.Display.recording.announcement?.contains("Escape") == true)
@@ -50,9 +58,34 @@ import Testing
     #expect(Feedback.Display.copy("Check the field.").announcement?.contains("Copy or Discard") == true)
     #expect(Feedback.Display.accessRequired(copy: false).announcement?.contains("Choose Access for setup.") == true)
     #expect(Feedback.Display.accessRequired(copy: true).announcement?.contains("Access, Copy or Discard") == true)
-    panel.show(.hidden)
-    #expect(!panel.isVisible)
-    try coordinator.close()
+}
+
+@MainActor private func checkDestinations(_ panel: RecordingPanel, _ coordinator: DictationCoordinator) throws {
+    let originalKeyWindow = NSApplication.shared.keyWindow
+    let targets: [(RecordingTarget, String)] = [
+        (.delivery(.paste("Rex")), "Rex · Paste"),
+        (.delivery(.insert("Visual Studio Code")), "Visual Studio Code · Insert"),
+        (.delivery(.copyOnly), "Copy only"),
+        (.practice, "Practice")
+    ]
+    for (target, label) in targets {
+        let time = target == .delivery(.copyOnly) ? 53 : 17
+        coordinator.feedback.beginRecording(target)
+        for index in 0..<Feedback.barCount {
+            coordinator.feedback.update(level: Float(index % 6) / 8, elapsed: time)
+        }
+        panel.show(.recording)
+        let capsule = RecordingCapsule(coordinator: coordinator, openPrivacy: {})
+        let host = NSHostingView(rootView: capsule.opaqueContent.padding(14))
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: panel.frame.size)
+        try capture(host, name: label)
+        #expect(coordinator.feedback.target?.label == label)
+        #expect(NSApplication.shared.keyWindow == originalKeyWindow)
+        #expect(!panel.isKeyWindow)
+        coordinator.feedback.present(.processing)
+        #expect(coordinator.feedback.target == nil)
+    }
 }
 
 @MainActor @Test func typingAccessTracksTheRunningCopyWithoutReplayingText() async throws {

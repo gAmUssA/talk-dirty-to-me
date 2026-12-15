@@ -52,8 +52,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         if coordinator.canCopy {
             add("Copy Text", #selector(copyText), symbol: "doc.on.doc")
-            add("Discard Text", #selector(cancelRecording), symbol: "xmark")
-        } else if coordinator.busy {
+            add("Discard Text", #selector(discardText), symbol: "xmark")
+        }
+        if coordinator.busy {
             add("Cancel Dictation", #selector(cancelRecording), symbol: "xmark")
         } else {
             let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor")
@@ -97,6 +98,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func toggle() { coordinator.handle(.toggle) }
     @objc private func checkEditor() { coordinator.checkEditor() }
     @objc private func cancelRecording() { coordinator.discard() }
+    @objc private func discardText() { coordinator.discardText() }
     @objc private func copyText() { coordinator.copy() }
     @objc private func settingsWindow() { openSettings?(.dictation) }
     @objc private func setup() { openSettings?(.setup) }

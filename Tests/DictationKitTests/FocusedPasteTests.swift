@@ -41,6 +41,25 @@ private final class PasteSession {
     }
 }
 
+@Test @MainActor func previewUsesOnlyTheCapturedDestinationAndNeverActivatesAnEditor() {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    session.host = .spotlight
+    let target = session.service.capture()
+    session.host = .terminal
+    #expect(target.plan(allowPaste: true) == .paste("Spotlight"))
+    #expect(target.plan(allowPaste: false) == .copyOnly)
+    #expect(session.reads == 1)
+    #expect(session.events == 0)
+    for destination in [
+        TextInsertionService.Destination.manual, .unavailable(.changed), .unavailable(.accessibility)
+    ] {
+        #expect(destination.plan(allowPaste: true) == .copyOnly)
+        #expect(destination.plan(allowPaste: false) == .copyOnly)
+    }
+    #expect(TextInsertionService.Destination.secure.plan(allowPaste: true) == .blocked)
+}
+
 @Test @MainActor func multilineAndControlInputNeverReachesTheClipboardOrKeyboard() throws {
     let session = PasteSession()
     defer { session.board.releaseGlobally() }

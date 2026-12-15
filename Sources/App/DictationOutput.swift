@@ -9,6 +9,7 @@ struct DictationOutput {
     }
 
     private var active: (id: UUID, destination: Destination)?
+    private var previousPending: String?
     private(set) var sample: Transcript?
     private(set) var issue: String?
     var pending: String?
@@ -16,6 +17,14 @@ struct DictationOutput {
     var practicing: Bool {
         if case .practice = active?.destination { return true }
         return false
+    }
+
+    func recordingTarget(allowPaste: Bool) -> RecordingTarget? {
+        switch active?.destination {
+        case .practice: .practice
+        case .editor(let destination): .delivery(destination.plan(allowPaste: allowPaste))
+        case nil: nil
+        }
     }
 
     mutating func start(
@@ -26,9 +35,10 @@ struct DictationOutput {
             clearSample()
             active = (request, .practice)
         } else {
-            pending = nil
             let target = capture()
             if case .secure = target { return false }
+            previousPending = pending
+            pending = nil
             active = (request, .editor(target))
         }
         return true
@@ -47,6 +57,7 @@ struct DictationOutput {
     mutating func feedback(for result: Transcript, outcome: InsertionResult) -> Feedback.Display {
         switch outcome {
         case .inserted, .pastePosted:
+            previousPending = nil
             return result.notice.map(Feedback.Display.message) ?? .hidden
         case .accessRequired:
             pending = result.text
@@ -71,7 +82,15 @@ struct DictationOutput {
     mutating func end(_ request: UUID, display: Feedback.Display) {
         guard active?.id == request else { return }
         if practicing, case .message(let error) = display { issue = error }
+        if pending == nil { pending = previousPending }
+        previousPending = nil
         active = nil
+    }
+
+    mutating func copyPending(using write: (String) throws -> Void) throws {
+        guard active == nil, let text = pending else { return }
+        try write(text)
+        pending = nil
     }
 
     mutating func clearSample() {

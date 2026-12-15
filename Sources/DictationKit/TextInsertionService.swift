@@ -15,6 +15,13 @@ public enum InsertionResult: Equatable, Sendable {
     case blocked
 }
 
+public enum DeliveryPlan: Equatable, Sendable {
+    case insert(String?)
+    case paste(String?)
+    case copyOnly
+    case blocked
+}
+
 struct FieldState: Equatable {
     let pid: pid_t
     let role: String
@@ -85,6 +92,20 @@ public final class TextInsertionService {
         case secure
         case manual
         case unavailable(EditorIssue)
+
+        @MainActor public func plan(allowPaste: Bool) -> DeliveryPlan {
+            switch self {
+            case .secure: return .blocked
+            case .manual, .unavailable: return .copyOnly
+            case .editable(let target):
+                let direct = target.editor.canReplaceSelection && !target.state.terminalPane
+                guard direct || allowPaste else { return .copyOnly }
+                let name =
+                    target.state.host == .spotlight
+                    ? "Spotlight" : NSRunningApplication(processIdentifier: target.state.pid)?.localizedName
+                return direct ? .insert(name) : .paste(name)
+            }
+        }
     }
 
     private let clipboard: ClipboardLease
