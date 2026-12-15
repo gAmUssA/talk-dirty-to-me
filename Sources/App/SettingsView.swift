@@ -30,6 +30,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     let coordinator: DictationCoordinator
     @Bindable var navigation: SettingsNavigation
+    @FocusState private var focusedPage: SettingsPage?
     private var preferences: PreferencesController { coordinator.preferences }
     private var library: ModelLibrary { coordinator.library }
     private var locked: Bool { coordinator.busy || library.modifying }
@@ -81,6 +82,12 @@ struct SettingsView: View {
                 ForEach(SettingsPage.allCases.filter { $0 != .setup }) { page in navigationButton(page) }
             }
             .padding(.horizontal, 10)
+            // Menu and setup links bypass the buttons and need focus after the new page mounts.
+            .task(id: navigation.page) {
+                if focusedPage != nil || NSApp.isFullKeyboardAccessEnabled {
+                    focusedPage = navigation.page
+                }
+            }
             Spacer()
             Divider().padding(.horizontal, 16)
             VStack(alignment: .leading, spacing: 5) {
@@ -99,6 +106,8 @@ struct SettingsView: View {
         let selected = navigation.page == page
         return Button {
             navigation.page = page
+            // Reselecting the same page must also bring focus back from another row.
+            focusedPage = page
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: page.symbol)
@@ -115,6 +124,9 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focused($focusedPage, equals: page)
+        .focusEffectDisabled(selected)
+        .accessibilityIdentifier("sidebar.\(page.id)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
