@@ -111,6 +111,11 @@ extension DictationCoordinator {
         output.clearSample()
     }
 
+    func updatePracticeSpelling() {
+        guard !busy else { return }
+        output.updateSample(using: preferences.value)
+    }
+
     private func begin() {
         guard !busy else { return }
         guard !insertion.pasteInFlight else {
@@ -235,7 +240,8 @@ extension DictationCoordinator {
 
     private func deliver(_ result: Transcript, request: UUID) {
         guard session.request == request, phase == .processing else { return }
-        guard let destination = output.receive(result, for: request) else {
+        let allowsVocabulary = session.preferences.allowsVocabulary
+        guard let destination = output.receive(result, for: request, allowsVocabulary: allowsVocabulary) else {
             complete(request, .hidden)
             return
         }

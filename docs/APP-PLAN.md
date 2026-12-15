@@ -84,6 +84,12 @@ The overlay preserves keyboard focus.
 
 Verbatim preserves the recognizer’s output. Natural applies punctuation, capitalization and spacing. In Clean, the selected local editor can approve specific cuts for fillers, repetitions and interrupted words. [Try these three styles](https://gamov.io/talk-dirty-to-me/#hex). They use the same supplied transcript. Recognition errors can survive every style.
 
+### Personal vocabulary
+
+In **Settings → Vocabulary**, enter a preferred spelling such as **Kubernetes**. Add **кубернетес** to **Also match** if that is how the recognizer writes it. **Try an example** lets you preview a change before you save anything. In **Setup Guide → Practice**, choose **Teach a spelling** to try it on the same sentence.
+
+The optional list works across speech engines. It matches whole names after Natural formatting or successful Clean processing. Verbatim and the original-text fallback keep their exact output. The app never reads documents to learn new words. Pause the list or remove entries in Settings. See [ADR 0054](adr/0054-personal-vocabulary.md).
+
 ### Settings
 
 The Models settings screen provides independent selectors and clear availability indicators.
@@ -197,7 +203,7 @@ The app has no persistent transcript history or iCloud sync. [Copy Last](adr/005
 | Priority | User problem | Smallest useful experiment | Bean |
 | --- | --- | --- | --- |
 | 1 | “I closed my draft. Can I get that paragraph back?” | Evaluate short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
-| 2 | “It keeps spelling our product name differently.” | Let someone enter a few names and try a phrase with and without those hints in Practice. Explain which models can use them. [Vocabulary proposal](adr/0035-glossary-scope.md) | `g2om` |
+| 2 | “It keeps spelling our product name differently.” | Check the [spelling pass](adr/0054-personal-vocabulary.md) with consenting bilingual speakers. Keep [decoder prompts](adr/0035-glossary-scope.md) experimental until they can avoid unspoken insertions. | `g2om` |
 | 3 | “My code editor and my chat app need different settings.” | Switch a named model, language hint and style together from the waveform menu. Start manually. Test per-app defaults later. | `k1k6` |
 | 4 | “Can my second Mac use the same terms?” | Evaluate optional iCloud sync for a chosen word list first. Consider selected history entries only under a separate switch after local deletion and expiry work reliably. [Sync proposal](adr/0047-icloud-sync.md) | `x9nk` |
 

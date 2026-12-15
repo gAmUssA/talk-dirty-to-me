@@ -1,4 +1,5 @@
 import DictationKit
+import Foundation
 import Observation
 
 enum SetupStep: Int, CaseIterable, Identifiable {
@@ -31,11 +32,13 @@ extension PreferencesController {
 final class SettingsNavigation {
     var page: SettingsPage = .overview {
         didSet {
-            if oldValue == .setup && page != .setup { leavePractice?() }
+            if oldValue == .setup && page != .setup { endPractice() }
         }
     }
     private(set) var step: SetupStep = .welcome
     private(set) var returnToGuide = false
+    private(set) var windowSession = UUID()
+    var editingSpelling = false
     @ObservationIgnored var closeWindow: (() -> Void)?
     @ObservationIgnored var leavePractice: (() -> Void)?
 
@@ -44,13 +47,23 @@ final class SettingsNavigation {
         page = .setup
     }
 
+    func close() {
+        endPractice()
+        windowSession = UUID()
+    }
+
+    func endPractice() {
+        editingSpelling = false
+        leavePractice?()
+    }
+
     func inspect(_ destination: SettingsPage) {
         returnToGuide = true
         page = destination
     }
 
     func move(to step: SetupStep) {
-        if self.step == .practice && step != .practice { leavePractice?() }
+        if self.step == .practice && step != .practice { endPractice() }
         self.step = step
     }
 

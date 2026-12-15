@@ -17,6 +17,7 @@ struct DictationOutput {
     private var waiting: PendingText?
     private var previousPending: PendingText?
     private(set) var sample: Transcript?
+    private(set) var canTeachSpelling = false
     private(set) var issue: String?
     var pending: String? { waiting?.text }
 
@@ -50,12 +51,15 @@ struct DictationOutput {
         return true
     }
 
-    mutating func receive(_ transcript: Transcript, for request: UUID) -> TextInsertionService.Destination? {
+    mutating func receive(
+        _ transcript: Transcript, for request: UUID, allowsVocabulary: Bool = false
+    ) -> TextInsertionService.Destination? {
         guard let active, active.id == request else { return nil }
         switch active.destination {
         case .editor(let destination): return destination
         case .practice:
             sample = transcript
+            canTeachSpelling = allowsVocabulary && transcript.outcome != .fallback
             return nil
         }
     }
@@ -108,8 +112,14 @@ struct DictationOutput {
         previousPending = nil
     }
 
+    mutating func updateSample(using settings: Preferences) {
+        guard canTeachSpelling, active == nil else { return }
+        sample = sample?.applyingVocabulary(settings)
+    }
+
     mutating func clearSample() {
         sample = nil
+        canTeachSpelling = false
         issue = nil
     }
 }

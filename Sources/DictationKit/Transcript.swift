@@ -14,14 +14,28 @@ public struct Transcript: Equatable, Sendable {
     public let outcome: Outcome
     public let processor: TextEngine
     public let notice: String?
+    public let beforeVocabulary: String?
 
     public init(
-        _ text: String, processor: TextEngine = .none, notice: String? = nil, outcome: Outcome = .direct
+        _ text: String, processor: TextEngine = .none, notice: String? = nil, outcome: Outcome = .direct,
+        beforeVocabulary: String? = nil
     ) {
         self.text = text
         self.outcome = outcome
         self.processor = processor
         self.notice = notice
+        self.beforeVocabulary = beforeVocabulary
+    }
+
+    public func applyingVocabulary(_ settings: Preferences) -> Transcript {
+        guard settings.allowsVocabulary, outcome != .fallback, let vocabulary = settings.vocabulary else {
+            return self
+        }
+        let original = beforeVocabulary ?? text
+        let revised = vocabulary.applying(to: original)
+        return Transcript(
+            revised, processor: processor, notice: notice, outcome: outcome,
+            beforeVocabulary: revised == original ? nil : original)
     }
 }
 
@@ -102,11 +116,14 @@ public struct TranscriptProcessor: Sendable {
     public func process(_ raw: String, settings: Preferences) async throws -> Transcript {
         try Task.checkCancellation()
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw DictationError.silence }
+        let formatted: Transcript
         switch settings.style {
         case .verbatim: return Transcript(raw)
-        case .natural: return Transcript(TranscriptRules.natural(raw))
-        case .clean: return try await clean(raw, settings: settings)
+        case .natural: formatted = Transcript(TranscriptRules.natural(raw))
+        case .clean: formatted = try await clean(raw, settings: settings)
         }
+        try Task.checkCancellation()
+        return formatted.applyingVocabulary(settings)
     }
 
     private func clean(_ raw: String, settings: Preferences) async throws -> Transcript {

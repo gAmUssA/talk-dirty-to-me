@@ -62,7 +62,11 @@ struct SetupPractice: View {
                     active
                 } else {
                     result
-                    if let missing = coordinator.practiceRequirement {
+                    if navigation.editingSpelling, let sample = output.sample {
+                        PracticeSpelling(
+                            coordinator: coordinator, navigation: navigation,
+                            sample: sample.beforeVocabulary ?? sample.text)
+                    } else if let missing = coordinator.practiceRequirement {
                         HStack {
                             Text(missing.message)
                             Button(missing.step == .speech ? "Check Speech" : "Check Access") {
@@ -94,6 +98,7 @@ struct SetupPractice: View {
             .padding(.horizontal, 14)
         }
         .onChange(of: output.sample) { _, result in
+            if result == nil { navigation.editingSpelling = false }
             guard result != nil, NSWorkspace.shared.isVoiceOverEnabled else { return }
             NSAccessibility.post(
                 element: NSApplication.shared, notification: .announcementRequested,
@@ -122,6 +127,21 @@ struct SetupPractice: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Your practice transcript. \(transcript.text)")
             if let notice = transcript.notice { Text(notice).foregroundStyle(GuideColor.detail) }
+            if let before = transcript.beforeVocabulary {
+                Text("Before vocabulary · \(before)")
+                    .foregroundStyle(GuideColor.detail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("setup.beforeVocabulary")
+            }
+            if output.canTeachSpelling && settings.allowsVocabulary && !navigation.editingSpelling {
+                if settings.vocabulary?.enabled == false {
+                    Button("Vocabulary is paused. Review spellings…") { navigation.inspect(.vocabulary) }
+                } else {
+                    Button("Teach a spelling…") { navigation.editingSpelling = true }
+                        .accessibilityIdentifier("setup.teachSpelling")
+                        .disabled(coordinator.library.modifying || coordinator.preferences.needsReset)
+                }
+            }
         } else if let issue = output.issue {
             Label(issue, systemImage: "exclamationmark.triangle")
                 .fixedSize(horizontal: false, vertical: true)
@@ -179,6 +199,29 @@ struct SetupPractice: View {
             }
             .controlSize(.large)
         }
+    }
+}
+
+private struct PracticeSpelling: View {
+    let coordinator: DictationCoordinator
+    let navigation: SettingsNavigation
+    let sample: String
+    @State private var draft = SpellingDraft()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Only the spelling and optional alias you enter are saved on this Mac.")
+                .foregroundStyle(GuideColor.detail)
+                .fixedSize(horizontal: false, vertical: true)
+            SpellingEditor(
+                preferences: coordinator.preferences, draft: $draft, sample: sample,
+                cancel: { navigation.editingSpelling = false },
+                saved: {
+                    coordinator.updatePracticeSpelling()
+                    navigation.editingSpelling = false
+                })
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 

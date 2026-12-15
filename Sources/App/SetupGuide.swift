@@ -89,7 +89,9 @@ struct SetupGuide: View {
                 } label: {
                     Label("Back", systemImage: "chevron.left")
                 }
-                .keyboardShortcut(.leftArrow, modifiers: .command)
+                .keyboardShortcut(
+                    navigation.editingSpelling ? nil : KeyboardShortcut(.leftArrow, modifiers: .command)
+                )
                 .controlSize(.large)
                 .accessibilityIdentifier("setup.back")
             }
@@ -112,7 +114,7 @@ struct SetupGuide: View {
             primaryButton
                 .controlSize(.large)
                 .buttonStyle(GuideActionStyle())
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(navigation.editingSpelling ? nil : .defaultAction)
                 .disabled(step.next == nil && !canFinish)
                 .accessibilityIdentifier("setup.next")
         }

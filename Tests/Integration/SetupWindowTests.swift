@@ -4,14 +4,17 @@ import SwiftUI
 import Testing
 
 @MainActor
-private struct GuideFixture {
+struct GuideFixture {
     let domain: String
     let defaults: UserDefaults
     let root: URL
     let coordinator: DictationCoordinator
     let settings: SettingsWindow
 
-    init(checkInsertion: @escaping () -> Bool = { TextInsertionService.authorized }) throws {
+    init(
+        checkInsertion: @escaping () -> Bool = { TextInsertionService.authorized },
+        output: DictationOutput = DictationOutput()
+    ) throws {
         _ = NSApplication.shared
         domain = "setup-window-tests-\(UUID().uuidString)"
         let userDefaults = UserDefaults(suiteName: domain)
@@ -19,7 +22,7 @@ private struct GuideFixture {
         root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         coordinator = DictationCoordinator(
             preferences: PreferencesController(store: PreferenceStore(defaults), checkInsertion: checkInsertion),
-            library: ModelLibrary(location: ModelLocation(base: root)))
+            library: ModelLibrary(location: ModelLocation(base: root)), output: output)
         settings = SettingsWindow(coordinator: coordinator)
     }
 
@@ -59,7 +62,7 @@ private struct GuideFixture {
 }
 
 @MainActor
-private func control(_ id: String, in element: AnyObject) -> AnyObject? {
+func control(_ id: String, in element: AnyObject) -> AnyObject? {
     if element.accessibilityIdentifier?() == id { return element }
     for child in element.accessibilityChildren?() ?? [] {
         if let match = control(id, in: child as AnyObject) { return match }

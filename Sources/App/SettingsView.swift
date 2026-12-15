@@ -6,6 +6,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case setup = "Setup Guide"
     case overview = "Overview"
     case dictation = "Dictation"
+    case vocabulary = "Vocabulary"
     case models = "AI Models"
     case storage = "Storage"
     case privacy = "Privacy"
@@ -16,6 +17,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .setup: "sparkles"
         case .overview: "waveform"
         case .dictation: "keyboard"
+        case .vocabulary: "text.book.closed"
         case .models: "cpu"
         case .storage: "externaldrive"
         case .privacy: "hand.raised"
@@ -129,6 +131,10 @@ struct SettingsView: View {
             OverviewView(coordinator: coordinator, navigation: navigation).disabled(locked)
         case .dictation:
             DictationSettings(preferences: preferences).disabled(locked)
+        case .vocabulary:
+            VocabularySettings(preferences: preferences)
+                .id(navigation.windowSession)
+                .disabled(locked || preferences.needsReset)
         case .models:
             EngineSettings(preferences: preferences, library: library, navigation: navigation).disabled(locked)
         case .storage:
