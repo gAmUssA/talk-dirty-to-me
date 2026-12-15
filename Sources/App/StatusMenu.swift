@@ -50,10 +50,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .processing:
             label("Transcribing…")
         }
-        if coordinator.canCopy {
-            add("Copy Text", #selector(copyText), symbol: "doc.on.doc")
-            add("Discard Text", #selector(discardText), symbol: "xmark")
-        }
+        addCopyCommands(settings.copyLast)
         if coordinator.busy {
             add("Cancel Dictation", #selector(cancelRecording), symbol: "xmark")
         } else {
@@ -74,6 +71,28 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add("Settings…", #selector(settingsWindow), key: ",", symbol: "gearshape")
         menu.addItem(.separator())
         add("Quit Talk Dirty to Me", #selector(quit), key: "q")
+    }
+
+    private func addCopyCommands(_ shortcut: CopyLastShortcut?) {
+        guard !coordinator.busy else { return }
+        if coordinator.canCopy {
+            let copy = add("Copy Text", #selector(copyText), symbol: "doc.on.doc")
+            copy.toolTip = shortcutHint(shortcut)
+            add("Discard Text", #selector(discardText), symbol: "xmark")
+        } else if shortcut != nil {
+            let copy = add(
+                "Copy Last Dictation", #selector(copyLatest), symbol: "doc.on.doc",
+                enabled: coordinator.last.available)
+            copy.toolTip = shortcutHint(shortcut)
+        }
+        if coordinator.last.available {
+            add("Clear Last Dictation", #selector(clearLatest), symbol: "eraser")
+        }
+    }
+
+    private func shortcutHint(_ shortcut: CopyLastShortcut?) -> String? {
+        guard let shortcut, shortcut != .menuOnly else { return nil }
+        return "Copy with \(shortcut.title)"
     }
 
     private func label(_ title: String) {
@@ -100,6 +119,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func cancelRecording() { coordinator.discard() }
     @objc private func discardText() { coordinator.discardText() }
     @objc private func copyText() { coordinator.copy() }
+    @objc private func copyLatest() { coordinator.copyLatest() }
+    @objc private func clearLatest() { coordinator.last.clear() }
     @objc private func settingsWindow() { openSettings?(.dictation) }
     @objc private func setup() { openSettings?(.setup) }
     @objc private func models() { openSettings?(.models) }

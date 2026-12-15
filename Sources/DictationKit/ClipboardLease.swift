@@ -22,6 +22,8 @@ final class ClipboardLease {
 
     init(board: NSPasteboard = .general) { self.board = board }
 
+    var inFlight: Bool { generation != nil }
+
     var ownsContents: Bool {
         guard let generation else { return false }
         return generation == board.changeCount

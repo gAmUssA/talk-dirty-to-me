@@ -34,7 +34,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 
 [0035 Vocabulary hints](adr/0035-glossary-scope.md) describes the limits of a possible manual vocabulary. The [measurements](HEX-MEASUREMENTS.md) led to this proposal. Only the separate trial sends a fixed list of hints.
 
-[0046 Local history](adr/0046-local-history.md) considers recovering a recent result. [0047 iCloud sync](adr/0047-icloud-sync.md) separately considers sharing a word list or selected text between Macs. Neither changes the current in-memory delivery path. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
+[0053 Copy Last](adr/0053-copy-last.md) allows one phrase to stay in memory for ten minutes with explicit consent. [0046 Local history](adr/0046-local-history.md) considers searchable storage. [0047 iCloud sync](adr/0047-icloud-sync.md) separately considers sharing a word list or selected text between Macs. Neither changes the current in-memory delivery path. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
 
 ## Earlier decisions
 

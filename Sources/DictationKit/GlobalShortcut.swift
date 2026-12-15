@@ -62,11 +62,15 @@ public final class GlobalShortcut {
     private static let signature: OSType = 0x5444_544D
     private var handler: EventHandlerRef?
     private var dictation: EventHotKeyRef?
+    private var recovery: EventHotKeyRef?
+    private var copyBinding: CopyLastShortcut?
+    private var copyKeys = PressState()
     private var escapes: [UInt32: EventHotKeyRef] = [:]
     private var bound: Shortcut?
     private var keys = PressState()
     public var holdToTalk = false
     public var onAction: ((KeyAction) -> Void)?
+    public var onCopyLast: (() -> Void)?
 
     public init() {}
 
@@ -102,7 +106,9 @@ public final class GlobalShortcut {
     }
 
     private func handle(key: UInt32, press: Bool) {
-        if press, escapes[key] != nil {
+        if key == 4, recovery != nil {
+            if copyKeys.action(press: press, holdToTalk: false) == .toggle { onCopyLast?() }
+        } else if press, escapes[key] != nil {
             onAction?(.cancel)
         } else if key == 1, let action = keys.action(press: press, holdToTalk: holdToTalk) {
             onAction?(action)
@@ -126,16 +132,34 @@ public final class GlobalShortcut {
         guard shortcut != bound else { return }
         let binding = shortcut.binding
         let next = try register(binding.key, modifiers: binding.modifiers, identifier: 1, title: shortcut.title)
-        if let dictation {
-            let status = UnregisterEventHotKey(dictation)
-            if status != noErr {
-                let cleanup = UnregisterEventHotKey(next)
-                throw Failure.release(cleanup == noErr ? status : cleanup)
-            }
-        }
+        if let dictation { try release(dictation, replacingWith: next) }
         keys = PressState()
         dictation = next
         bound = shortcut
+    }
+
+    public func bindCopyLast(_ shortcut: CopyLastShortcut?) throws {
+        let choice = shortcut == .menuOnly ? nil : shortcut
+        guard choice != copyBinding else { return }
+        var next: EventHotKeyRef?
+        if let choice, let modifiers = choice.modifiers {
+            try install()
+            next = try register(kVK_ANSI_C, modifiers: modifiers, identifier: 4, title: choice.title)
+        }
+        if let recovery { try release(recovery, replacingWith: next) }
+        recovery = next
+        copyBinding = choice
+        copyKeys = PressState()
+    }
+
+    private func release(_ previous: EventHotKeyRef, replacingWith next: EventHotKeyRef?) throws {
+        let status = UnregisterEventHotKey(previous)
+        guard status != noErr else { return }
+        if let next {
+            let cleanup = UnregisterEventHotKey(next)
+            if cleanup != noErr { throw Failure.release(cleanup) }
+        }
+        throw Failure.release(status)
     }
 
     public func listenForEscape(_ active: Bool) throws {
@@ -165,6 +189,7 @@ public final class GlobalShortcut {
 
     public func close() throws {
         try listenForEscape(false)
+        try bindCopyLast(nil)
         if let dictation {
             let result = UnregisterEventHotKey(dictation)
             guard result == noErr else { throw Failure.release(result) }
@@ -176,6 +201,17 @@ public final class GlobalShortcut {
             guard result == noErr else { throw Failure.release(result) }
             self.handler = nil
             Self.owner = nil
+        }
+    }
+}
+
+extension CopyLastShortcut {
+    var modifiers: Int? {
+        switch self {
+        case .menuOnly: nil
+        case .controlOptionC: controlKey | optionKey
+        case .optionShiftC: optionKey | shiftKey
+        case .controlOptionCommandC: controlKey | optionKey | cmdKey
         }
     }
 }

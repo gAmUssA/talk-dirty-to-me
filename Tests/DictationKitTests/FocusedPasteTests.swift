@@ -122,6 +122,34 @@ private final class PasteSession {
     #expect(session.events == 0)
 }
 
+@Test(.timeLimit(.minutes(1))) @MainActor func pasteConfirmationFollowsRestorationAndCaretMovement() async throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("before", forType: .string))
+    let before = session.focus(location: 0)
+    let after = session.focus(location: 5)
+    session.onRead = { $0 == 4 ? after : before }
+    let (stream, response) = AsyncStream.makeStream(of: Bool.self)
+    let service = session.service
+    let result = service.deliver(
+        "Swift", to: service.capture(), allowPaste: true,
+        confirmedPaste: {
+            #expect(!service.pasteInFlight)
+            #expect(session.board.string(forType: .string) == "before")
+            response.yield(true)
+            response.finish()
+        },
+        report: { issue in
+            Issue.record("Unexpected paste issue \(issue)")
+            response.finish()
+        })
+    try #require(result == .pastePosted)
+    #expect(service.pasteInFlight)
+    var iterator = stream.makeAsyncIterator()
+    #expect(await iterator.next() == true)
+    #expect(session.events == 2)
+}
+
 @Test(.timeLimit(.minutes(1))) @MainActor func lostFocusAfterPostingKeepsCopyWithoutAnotherPaste() async throws {
     let session = PasteSession()
     defer { session.board.releaseGlobally() }

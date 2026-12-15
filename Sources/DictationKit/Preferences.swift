@@ -56,6 +56,19 @@ public enum Shortcut: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+public enum CopyLastShortcut: String, CaseIterable, Codable, Sendable, Identifiable {
+    case menuOnly, controlOptionC, optionShiftC, controlOptionCommandC
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .menuOnly: "Menu only"
+        case .controlOptionC: "⌃⌥ C"
+        case .optionShiftC: "⌥⇧ C"
+        case .controlOptionCommandC: "⌃⌥⌘ C"
+        }
+    }
+}
+
 public struct Preferences: Codable, Equatable, Sendable {
     public var speech: SpeechEngine = .qwen17
     private var languageOverride: SpeechLanguage?
@@ -78,9 +91,15 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var microphone: String?
     public var sounds = false
     public var autoPaste = true
+    public var copyLast: CopyLastShortcut?
     public var onboardingComplete = false
 
     public init() {}
+
+    fileprivate var schema: Int {
+        if copyLast != nil { return 5 }
+        return speech == .gigaam ? 4 : 3
+    }
 }
 
 private struct PreferenceRecord: Codable {
@@ -107,8 +126,10 @@ public struct PreferenceStore {
         guard let value = defaults.object(forKey: Self.key) else { return Preferences() }
         guard let data = value as? Data else { throw ReadError.incompatible }
         let record = try JSONDecoder().decode(PreferenceRecord.self, from: data)
-        guard record.version == 1, [nil, 2, 3, 4].contains(record.schemaVersion),
-            record.preferences.speech != .gigaam || record.schemaVersion == 4
+        let revision = record.schemaVersion
+        guard record.version == 1, [nil, 2, 3, 4, 5].contains(revision),
+            (record.preferences.copyLast != nil) == (revision == 5),
+            record.preferences.speech != .gigaam || revision == 4 || revision == 5
         else {
             throw ReadError.incompatible
         }
@@ -117,9 +138,8 @@ public struct PreferenceStore {
     }
 
     public func save(_ preferences: Preferences) throws {
-        let schema = preferences.speech == .gigaam ? 4 : 3
         let data = try JSONEncoder().encode(
-            PreferenceRecord(version: 1, schemaVersion: schema, preferences: preferences))
+            PreferenceRecord(version: 1, schemaVersion: preferences.schema, preferences: preferences))
         defaults.set(data, forKey: Self.key)
     }
 }

@@ -33,7 +33,7 @@ import Testing
 @MainActor @Test func pendingCopySurvivesAClipboardFailureAndClearsAfterSuccess() throws {
     enum BoundaryError: Error { case rejected }
     var output = DictationOutput()
-    output.pending = "Проверь Swift"
+    _ = output.feedback(for: Transcript("Проверь Swift"), outcome: .accessRequired)
     #expect(throws: BoundaryError.rejected) {
         try output.copyPending { _ in throw BoundaryError.rejected }
     }
@@ -60,7 +60,7 @@ import Testing
         do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
     }
     var output = DictationOutput()
-    output.pending = "First draft"
+    _ = output.feedback(for: Transcript("First draft"), outcome: .accessRequired)
     let coordinator = DictationCoordinator(preferences: preferences, library: library, output: output)
     let status = StatusMenu(coordinator: coordinator)
     defer { status.close() }
@@ -83,14 +83,14 @@ import Testing
 
 @MainActor @Test func blockedAttemptPreservesThePreviousPendingResult() {
     var output = DictationOutput()
-    output.pending = "Please keep this."
+    _ = output.feedback(for: Transcript("Please keep this."), outcome: .accessRequired)
     #expect(!output.start(UUID(), practice: false) { .secure })
     #expect(output.pending == "Please keep this.")
 }
 
 @MainActor @Test func interruptedRecordingRestoresThePreviousResultOnlyForItsOwnRequest() {
     var output = DictationOutput()
-    output.pending = "Проверь Swift"
+    _ = output.feedback(for: Transcript("Проверь Swift"), outcome: .accessRequired)
     for display in [Feedback.Display.hidden, .message("Microphone disconnected.")] {
         let id = UUID()
         #expect(output.start(id, practice: false) { .manual })
@@ -105,7 +105,7 @@ import Testing
 @MainActor @Test func finishedRecordingReplacesPendingTextOnlyWithANewUsableResult() {
     for outcome in [InsertionResult.blocked, .manual("Copy."), .accessRequired, .inserted, .pastePosted] {
         var output = DictationOutput()
-        output.pending = "Previous"
+        _ = output.feedback(for: Transcript("Previous"), outcome: .accessRequired)
         let id = UUID()
         #expect(output.start(id, practice: false) { .manual })
         let result = Transcript("New")

@@ -70,7 +70,9 @@ The overlay preserves keyboard focus.
 |---|---|
 | Toggle (default) | Press `⌥ Space` to start and finish |
 | Push-to-talk | Hold a configurable shortcut while speaking |
-| Cancel | Press Escape to discard |
+| Cancel | Press Escape to discard the active request |
+| Recover pending text | Choose **Copy Text** from the waveform menu. Failed and cancelled attempts preserve it. |
+| Recover a recent result | Enable **Copy Last Dictation** in Privacy and choose the menu or a shortcut. The most recent confirmed or copied phrase expires after ten minutes or when the app quits. |
 
 ### Transcription styles
 
@@ -190,11 +192,11 @@ Never redirect audio or text to a cloud service.
 
 ### What to test next
 
-These are proposals. The current app has no transcript history or iCloud sync. Dictation runs on the Mac, and **Copy** keeps a pending result available until it is copied, discarded, replaced or cleared on quit.
+The app has no persistent transcript history or iCloud sync. [Copy Last](adr/0053-copy-last.md) is optional and memory-only. Dictation runs on the Mac, and **Copy** keeps a pending result available until it is copied, discarded, replaced or cleared on quit.
 
 | Priority | User problem | Smallest useful experiment | Bean |
 | --- | --- | --- | --- |
-| 1 | “I closed my draft. Can I get that paragraph back?” | Try **Copy Last** in memory first. Then test short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
+| 1 | “I closed my draft. Can I get that paragraph back?” | Evaluate short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
 | 2 | “It keeps spelling our product name differently.” | Let someone enter a few names and try a phrase with and without those hints in Practice. Explain which models can use them. [Vocabulary proposal](adr/0035-glossary-scope.md) | `g2om` |
 | 3 | “My code editor and my chat app need different settings.” | Switch a named model, language hint and style together from the waveform menu. Start manually. Test per-app defaults later. | `k1k6` |
 | 4 | “Can my second Mac use the same terms?” | Evaluate optional iCloud sync for a chosen word list first. Consider selected history entries only under a separate switch after local deletion and expiry work reliably. [Sync proposal](adr/0047-icloud-sync.md) | `x9nk` |

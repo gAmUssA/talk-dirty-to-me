@@ -112,9 +112,9 @@ public final class TextInsertionService {
     private let foreground: () -> FocusResult<AXUIElement>
     private let post: (CGEvent, pid_t) -> Void
 
-    public convenience init() {
+    public convenience init(pasteboard: NSPasteboard = .general) {
         let editor = ForegroundEditor()
-        self.init(board: .general, foreground: editor.capture)
+        self.init(board: pasteboard, foreground: editor.capture)
     }
 
     init(
@@ -127,6 +127,7 @@ public final class TextInsertionService {
     }
 
     public static var authorized: Bool { AXIsProcessTrusted() }
+    public var pasteInFlight: Bool { clipboard.inFlight }
 
     public func editorStatus(allowPaste: Bool) -> EditorCheck {
         switch foreground() {
@@ -190,6 +191,7 @@ public final class TextInsertionService {
 
     public func deliver(
         _ text: String, to destination: Destination, allowPaste: Bool,
+        confirmedPaste: (@MainActor () -> Void)? = nil,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) -> InsertionResult {
         if case .secure = destination { return .blocked }
@@ -206,7 +208,7 @@ public final class TextInsertionService {
         }
         if let result = replaceSelection(text, in: target) { return result }
         guard allowPaste else { return .manual("This field requires paste. Clipboard fallback is off.") }
-        return paste(text, into: target, report: report)
+        return paste(text, into: target, confirmed: confirmedPaste, report: report)
     }
 
     private func replaceSelection(_ text: String, in target: Target) -> InsertionResult? {
@@ -226,6 +228,7 @@ public final class TextInsertionService {
 
     private func paste(
         _ text: String, into target: Target,
+        confirmed: (@MainActor () -> Void)?,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) -> InsertionResult {
         guard let source = CGEventSource(stateID: .privateState),
@@ -250,16 +253,22 @@ public final class TextInsertionService {
             let count = text.utf16.count
             clipboard.finishAfterPaste { [weak self] error in
                 if let error { report(.clipboard(error)) }
-                guard let self else { return }
-                switch confirmation(target, utf16Count: count) {
-                case .inserted, .secure: break
-                case .unchanged where target.state.terminalPane || target.state.rangeOmitted: report(.checkPaste)
-                case .unchanged, .uncertain: report(.unconfirmed)
-                }
+                self?.review(target, count: count, confirmed: confirmed, report: report)
             }
             return .pastePosted
         } catch {
             return .manual(error.localizedDescription)
+        }
+    }
+
+    private func review(
+        _ target: Target, count: Int, confirmed: (@MainActor () -> Void)?, report: @MainActor (PasteIssue) -> Void
+    ) {
+        switch confirmation(target, utf16Count: count) {
+        case .inserted: confirmed?()
+        case .secure: break
+        case .unchanged where target.state.terminalPane || target.state.rangeOmitted: report(.checkPaste)
+        case .unchanged, .uncertain: report(.unconfirmed)
         }
     }
 

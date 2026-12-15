@@ -94,6 +94,7 @@ struct PrivacySettings: View {
                         TypingAccessHelp(preferences: preferences)
                     }
                 }
+                copyLast
                 Section {
                     Text(
                         "Use Check Editor in the waveform menu to test a text field without recording."
@@ -113,12 +114,36 @@ struct PrivacySettings: View {
                 }
                 Section("On this Mac") {
                     Label("Up to 60 seconds per recording", systemImage: "timer")
-                    Label("No saved audio or transcript history", systemImage: "lock")
+                    Label("No audio or transcripts saved to disk", systemImage: "lock")
                     Label("Models run locally. Downloads require internet.", systemImage: "desktopcomputer")
                 }
             }
             .formStyle(.grouped)
             .onAppear { preferences.refreshInsertion() }
+        }
+    }
+
+    private var copyLast: some View {
+        Section {
+            Toggle(
+                "Copy Last Dictation",
+                isOn: Binding(
+                    get: { preferences.value.copyLast != nil },
+                    set: { preferences.set(\.copyLast, $0 ? .menuOnly : nil) })
+            )
+            .accessibilityIdentifier("privacy.copyLast")
+            Text(
+                "Keep one confirmed or copied phrase in memory for 10 minutes. "
+                    + "Clear it from the waveform menu, turn this off or quit to forget it sooner.")
+            if preferences.value.copyLast != nil {
+                Picker("Copy shortcut", selection: preferences.binding(\.copyLast)) {
+                    ForEach(CopyLastShortcut.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                .accessibilityIdentifier("privacy.copyShortcut")
+                Text("The shortcut copies pending text first. It never types or pastes.")
+            }
+        } header: {
+            Text("Recovery")
         }
     }
 
