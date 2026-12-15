@@ -37,6 +37,10 @@ We also constructed 69 sequences over 25 seconds and up to one minute from four 
 
 When there is no suitable pause, the decoder handles the full input. The long-recording change preserved the mixed scores on the original 337 readings. It also recovered all eight repetitions of “Friday” on a synthetic one-minute control where the single session produced only one. Only the English hint retained all eight occurrences of “pull request” there.
 
+## Personal vocabulary
+
+[The spelling comparison](VOCABULARY.md#what-changed-in-the-benchmark) holds the recognized words fixed and measures a user-entered list after recognition. GigaAM Multilingual improved from 99 to 208 exact spellings out of 432 on three synthetic English voices in Russian context. Read the per-voice results and controls separately from human speech.
+
 ## Earlier human read speech comparisons
 
 The first 100 clips include 20 English (272 words), 20 Russian (185 words) and 60 mixed (1,234 words). The mixed clips have a median duration of 9.57 seconds. Each row shows word error rate (WER) for the three groups separately. The last column counts marked English terms retained in the mixed clips. Apple Speech English is a single-locale control. Its Russian error rate can exceed 100% when extra words are inserted.

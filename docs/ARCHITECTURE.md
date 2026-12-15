@@ -32,7 +32,7 @@ The launcher asks the preferences controller for a route before it shows the sin
 
 ## Proposals
 
-[0054 Personal vocabulary](adr/0054-personal-vocabulary.md) adopts the local spelling pass from [0035](adr/0035-glossary-scope.md). Only the separate [decoder experiments](HEX-MEASUREMENTS.md#vocabulary-and-false-insertions) send a list of hints to a model.
+[0054 Personal vocabulary](adr/0054-personal-vocabulary.md) adopts the [local spelling pass](VOCABULARY.md) from [0035](adr/0035-glossary-scope.md). Only the separate [decoder experiments](HEX-MEASUREMENTS.md#vocabulary-and-false-insertions) send a list of hints to a model.
 
 [0053 Copy Last](adr/0053-copy-last.md) allows one phrase to stay in memory for ten minutes with explicit consent. [0046 Local history](adr/0046-local-history.md) considers searchable storage. [0047 iCloud sync](adr/0047-icloud-sync.md) separately considers sharing a word list or selected text between Macs. Neither changes the current in-memory delivery path. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
 

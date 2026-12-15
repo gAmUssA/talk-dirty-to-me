@@ -92,7 +92,7 @@ Choose the speech model, language and style in **AI Models**, then save a name u
 
 In **Settings → Vocabulary**, enter a preferred spelling such as **Kubernetes**. Add **кубернетес** to **Also match** if that is how the recognizer writes it. **Try an example** lets you preview a change before you save anything. In **Setup Guide → Practice**, choose **Teach a spelling** to try it on the same sentence.
 
-The optional list works across speech engines. It matches whole names after Natural formatting or successful Clean processing. Verbatim and the original-text fallback keep their exact output. The app never reads documents to learn new words. Pause the list or remove entries in Settings. See [ADR 0054](adr/0054-personal-vocabulary.md).
+The optional list works across speech engines. It matches whole names after Natural formatting or successful Clean processing. Verbatim and the original-text fallback keep their exact output. The app never reads documents to learn new words. Pause the list or remove entries in Settings. See [names, aliases and measured results](VOCABULARY.md) and [ADR 0054](adr/0054-personal-vocabulary.md).
 
 ### Settings
 
