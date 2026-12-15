@@ -50,6 +50,7 @@ private final class PasteSession {
     let target = session.service.capture()
     session.host = .terminal
     #expect(target.plan(allowPaste: true) == .paste("Spotlight"))
+    #expect(!target.isTerminalPane)
     #expect(target.plan(allowPaste: false) == .copyOnly)
     #expect(session.reads == 1)
     #expect(session.events == 0)
@@ -57,9 +58,11 @@ private final class PasteSession {
         TextInsertionService.Destination.manual, .unavailable(.changed), .unavailable(.accessibility)
     ] {
         #expect(destination.plan(allowPaste: true) == .copyOnly)
+        #expect(!destination.isTerminalPane)
         #expect(destination.plan(allowPaste: false) == .copyOnly)
     }
     #expect(TextInsertionService.Destination.secure.plan(allowPaste: true) == .blocked)
+    #expect(!TextInsertionService.Destination.secure.isTerminalPane)
 }
 
 @Test @MainActor func missingApplicationNameKeepsTheCapturedActionWithoutReadingFocusAgain() throws {
@@ -73,6 +76,8 @@ private final class PasteSession {
     session.onRead = { $0 == 1 ? pane : editor }
     let terminal = session.service.capture()
     let document = session.service.capture()
+    #expect(terminal.isTerminalPane)
+    #expect(!document.isTerminalPane)
     #expect(terminal.plan(allowPaste: true) == .paste(nil))
     #expect(terminal.plan(allowPaste: false) == .copyOnly)
     #expect(document.plan(allowPaste: false) == .insert(nil))
@@ -188,6 +193,69 @@ private final class PasteSession {
     #expect(issue == .unconfirmed)
     #expect(session.events == 2)
     #expect(session.board.string(forType: .string) == "previous")
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func terminalRedrawAfterPasteIsNotAnEditorFailure() async throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("previous", forType: .string))
+    let original = session.focus(location: 40)
+    let cases: [(PasteSession.Focus, PasteIssue)] = [
+        (session.focus(location: 3), .checkPaste),
+        (session.focus(location: 80), .checkPaste),
+        (session.focus(), .checkPaste),
+        (session.focus(element: session.window, location: 3), .unconfirmed),
+        (session.focus(location: 3, pid: pid_t.max), .unconfirmed),
+        (.unavailable(.focus), .unconfirmed)
+    ]
+    for (after, expected) in cases {
+        session.reads = 0
+        session.events = 0
+        session.onRead = { $0 == 4 ? after : original }
+        let (issues, continuation) = AsyncStream.makeStream(of: PasteIssue.self)
+        let service = session.service
+        let result = service.deliver(
+            "Проверь Swift", to: service.capture(), allowPaste: true,
+            confirmedPaste: {
+                Issue.record("A terminal redraw cannot confirm insertion")
+                continuation.finish()
+            },
+            report: { issue in
+                continuation.yield(issue)
+                continuation.finish()
+            })
+        try #require(result == .pastePosted)
+        var iterator = issues.makeAsyncIterator()
+        let issue = await iterator.next()
+        #expect(issue == expected)
+        #expect(session.events == 2)
+        #expect(!service.pasteInFlight)
+        #expect(session.board.string(forType: .string) == "previous")
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func secureFocusAfterPasteForgoesRecovery() async throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("before", forType: .string))
+    let (reads, completion) = AsyncStream.makeStream(of: Int.self)
+    session.onRead = { count in
+        guard count == 4 else { return nil }
+        completion.yield(count)
+        completion.finish()
+        return .secure
+    }
+    let service = session.service
+    let result = service.deliver(
+        "Single line", to: service.capture(), allowPaste: true,
+        confirmedPaste: { Issue.record("Secure focus cannot confirm a paste") },
+        report: { issue in Issue.record("Unexpected recovery for secure focus: \(issue)") })
+    try #require(result == .pastePosted)
+    var iterator = reads.makeAsyncIterator()
+    #expect(await iterator.next() == 4)
+    #expect(!service.pasteInFlight)
+    #expect(session.events == 2)
+    #expect(session.board.string(forType: .string) == "before")
 }
 
 @Test(.timeLimit(.minutes(1))) @MainActor func anUnobservablePasteAsksForOneCheckAfterRestoration() async throws {

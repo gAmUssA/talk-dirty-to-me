@@ -155,6 +155,7 @@ private final class LocalEditor {
     #expect(fixture.board.setString("before", forType: .string))
     #expect(service.editorStatus(allowPaste: true).message.contains("Terminal pane found"))
     let original = service.capture()
+    #expect(original.isTerminalPane)
     #expect(original.plan(allowPaste: false) == .copyOnly)
     let owner = try #require(fixture.ownerName)
     #expect(original.plan(allowPaste: true) == .paste(owner))
@@ -212,7 +213,9 @@ private final class LocalEditor {
     #expect(right.string == "Output")
     let search = NSSearchField(frame: fixture.bounds)
     fixture.focus(search)
-    #expect(fixture.insert(service.capture()) == .inserted)
+    let field = service.capture()
+    #expect(!field.isTerminalPane)
+    #expect(fixture.insert(field) == .inserted)
     #expect(search.currentEditor()?.string == "Проверь Swift")
     #expect(fixture.board.changeCount == before)
 }

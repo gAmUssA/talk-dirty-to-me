@@ -246,6 +246,7 @@ extension DictationCoordinator {
             return
         }
         let consent = session.preferences.copyLast == nil ? nil : last.consent
+        let terminalPane = destination.isTerminalPane
         let outcome = insertion.deliver(
             result.text, to: destination, allowPaste: session.preferences.autoPaste,
             confirmedPaste: { [weak self] in
@@ -253,7 +254,7 @@ extension DictationCoordinator {
                 last.remember(result.text, consent: consent)
             },
             report: { [weak self] issue in
-                self?.report(issue, for: result, request: request, consent: consent)
+                self?.report(issue, for: result, request: request, terminalPane: terminalPane, consent: consent)
             })
         if outcome == .inserted { last.remember(result.text, consent: consent) }
         let display = output.feedback(for: result, outcome: outcome, consent: consent)
@@ -261,14 +262,13 @@ extension DictationCoordinator {
         if canCopy { preferences.refreshInsertion() }
     }
 
-    private func report(_ issue: PasteIssue, for result: Transcript, request: UUID, consent: UUID?) {
-        switch issue {
-        case .clipboard(let message):
-            preferences.issue = message
-            if session.lastFinished == request, !canCopy { feedback.present(.message(message)) }
-        case .unconfirmed, .checkPaste:
-            guard session.lastFinished == request else { return }
-            feedback.present(output.reviewPaste(result, brief: issue == .checkPaste, consent: consent))
+    private func report(
+        _ issue: PasteIssue, for result: Transcript, request: UUID, terminalPane: Bool, consent: UUID?
+    ) {
+        if case .clipboard(let message) = issue { preferences.issue = message }
+        guard session.lastFinished == request else { return }
+        if let display = output.reviewPaste(result, issue: issue, terminalPane: terminalPane, consent: consent) {
+            feedback.present(display)
         }
     }
 
