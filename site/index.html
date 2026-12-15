@@ -44,7 +44,7 @@
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
         <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg" aria-describedby="caution">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg" aria-describedby="caution">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download preview
           </a>
@@ -89,20 +89,20 @@
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
         <h2 id="install-title">Get the preview.</h2>
-        <p>Version 0.1.0-preview.6 is signed with Apple Development for testing. It has no notarization ticket. If macOS blocks launch, you can <a href="https://github.com/gAmUssA/talk-dirty-to-me#build-from-source">build from source</a> or wait for the notarized release.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.6">Release notes and checksum</a>
+        <p>Version 0.1.0-preview.7 is signed with Apple Development for testing. It has no notarization ticket. If macOS blocks launch, you can <a href="https://github.com/gAmUssA/talk-dirty-to-me#build-from-source">build from source</a> or wait for the notarized release.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7">Release notes and checksum</a>
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications.</p>
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications.</p>
         <details class="local-test">
           <summary>If macOS blocks the downloaded DMG</summary>
           <p id="test-warning"><b>For local testing only.</b> Removing quarantine skips a <a href="https://support.apple.com/en-us/102445">macOS safety check</a>. It does not notarize the app or grant typing access.</p>
           <p>Only continue if you trust this release and downloaded the DMG directly from this project. Eject the disk image, then paste the whole block into Terminal. It checks the SHA-256 and clears quarantine only on the matching file in Downloads.</p>
           <div data-command="Test">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg"
-  sha256=8f1e877cd581cd8f9bb0ef56e94152b7c571e1924baf0157bcb42c128a6252ee
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg"
+  sha256=1a028447c152358e98cf4f2880dacb21f73e7ad6e587872c9b05aaed3903d27e
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &amp;&amp;
     xattr -d com.apple.quarantine "$dmg"
 )</code></pre>
