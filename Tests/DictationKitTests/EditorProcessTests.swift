@@ -25,7 +25,7 @@ import Testing
 
 @Test func terminalSupportOnlyAppliesToNamedForegroundHosts() {
     let editor = EditorProcess(pid: 13, bundleID: nil)
-    for bundle in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty"] {
+    for bundle in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex"] {
         let terminal = EditorProcess(pid: 12, bundleID: bundle)
         #expect(terminal.host == .terminal)
         #expect(
@@ -37,7 +37,10 @@ import Testing
         #expect(
             EditorProcess.destination(front: terminal, focused: terminal, application: editor, ownPID: 9) == nil)
     }
-    for id in [nil, "com.apple.Terminal.debug", "com.apple.SpotlightUI", "com.googlecode.iterm", "ghostty"] {
+    for id in [
+        nil, "com.apple.Terminal.debug", "com.apple.SpotlightUI", "com.googlecode.iterm", "ghostty",
+        "rex", "com.superlogical.rex.server", "com.superlogical.rex.preview", "com.superlogical.Rex"
+    ] {
         #expect(EditorProcess(pid: 12, bundleID: id).host == .editor)
     }
 }

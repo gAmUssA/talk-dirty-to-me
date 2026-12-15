@@ -175,6 +175,29 @@ private struct AccessibilityTree {
     }
 }
 
+@Test func terminalFocusReportsMustAgreeOnThePaneInsideASplitWindow() throws {
+    var tree = AccessibilityTree()
+    tree.host = .terminal
+    tree.add("split", kAXSplitGroupRole, parent: "window")
+    tree.add("field", kAXTextAreaRole, parent: "split")
+    tree.add("second", kAXTextAreaRole, parent: "split")
+    tree.selections["field"] = EditorSelection(
+        range: nil, enabled: true, editable: false, writesSelection: false, writesValue: false, rangeOmitted: true)
+    tree.selections["second"] = tree.selections["field"]
+    tree.links["system"] = "field"
+    let original = try #require(tree.editor())
+    #expect(original.element == "field")
+    tree.links["app"] = "second"
+    #expect(tree.failure() == .changed)
+    tree.links["system"] = "second"
+    let other = try #require(tree.editor())
+    #expect(!other.sameControl(as: original))
+    tree.links["app"] = "window"
+    #expect(tree.editor()?.element == "second")
+    tree.links.removeValue(forKey: "app")
+    #expect(tree.editor()?.element == "second")
+}
+
 @Test func spotlightUsesTheSystemSearchFieldAndNeverFallsThroughToAnotherEditor() throws {
     var tree = AccessibilityTree()
     tree.host = .spotlight
