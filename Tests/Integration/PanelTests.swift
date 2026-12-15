@@ -1,6 +1,5 @@
 import AppKit
 import DictationKit
-import SwiftUI
 import Testing
 
 @MainActor @Test func recordingPanelDoesNotTakeFocus() throws {
@@ -12,8 +11,10 @@ import Testing
     let preferences = PreferencesController(checkInsertion: { false })
     let coordinator = DictationCoordinator(preferences: preferences, library: library)
     let application = NSApplication.shared
+    application.finishLaunching()
     let originalKeyWindow = application.keyWindow
     let panel = RecordingPanel(coordinator: coordinator) { Issue.record("Unexpected request to open Privacy") }
+    defer { panel.show(.hidden) }
     #expect(!panel.canBecomeKey)
     #expect(!panel.canBecomeMain)
     #expect(panel.styleMask.contains(.nonactivatingPanel))
@@ -62,30 +63,46 @@ import Testing
 
 @MainActor private func checkDestinations(_ panel: RecordingPanel, _ coordinator: DictationCoordinator) throws {
     let originalKeyWindow = NSApplication.shared.keyWindow
-    let targets: [(RecordingTarget, String)] = [
-        (.delivery(.paste("Rex")), "Rex · Paste"),
-        (.delivery(.insert("Visual Studio Code")), "Visual Studio Code · Insert"),
-        (.delivery(.copyOnly), "Copy only"),
-        (.practice, "Practice")
-    ]
-    for (target, label) in targets {
-        let time = target == .delivery(.copyOnly) ? 53 : 17
+    let host = try #require(panel.contentView)
+    let app = AXUIElementCreateApplication(getpid())
+    var windows: CFTypeRef?
+    try #require(AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success)
+
+    func check(_ target: RecordingTarget, label: String, at elapsed: Int, clock: String) throws {
         coordinator.feedback.beginRecording(target)
         for index in 0..<Feedback.barCount {
-            coordinator.feedback.update(level: Float(index % 6) / 8, elapsed: time)
+            coordinator.feedback.update(level: Float(index % 6) / 8, elapsed: elapsed)
         }
         panel.show(.recording)
-        let capsule = RecordingCapsule(coordinator: coordinator, openPrivacy: {})
-        let host = NSHostingView(rootView: capsule.opaqueContent.padding(14))
-        host.sizingOptions = []
-        host.frame = NSRect(origin: .zero, size: panel.frame.size)
         try capture(host, name: label)
+        let destination = try #require(control("recording.destination", in: host))
+        let value: String? = destination.accessibilityValue?()
+        #expect(value == label)
+        #expect(recordingValues(host).contains(clock))
         #expect(coordinator.feedback.target?.label == label)
         #expect(NSApplication.shared.keyWindow == originalKeyWindow)
         #expect(!panel.isKeyWindow)
         coordinator.feedback.present(.processing)
         #expect(coordinator.feedback.target == nil)
     }
+
+    try check(.delivery(.paste("Rex")), label: "Rex · Paste", at: 17, clock: "Recording 17 seconds")
+    try check(
+        .delivery(.insert("Visual Studio Code")), label: "Visual Studio Code · Insert",
+        at: 49, clock: "Recording 49 seconds")
+    try check(.delivery(.copyOnly), label: "Copy only", at: 53, clock: "7 seconds left")
+    try check(.practice, label: "Practice", at: 50, clock: "10 seconds left")
+}
+
+@MainActor private func recordingValues(_ element: AnyObject) -> [String] {
+    var values = [String]()
+    if element.accessibilityRole?() == .staticText, let value: String = element.accessibilityValue?() {
+        values.append(value)
+    }
+    for child in element.accessibilityChildren?() ?? [] {
+        values += recordingValues(child as AnyObject)
+    }
+    return values
 }
 
 @MainActor @Test func typingAccessTracksTheRunningCopyWithoutReplayingText() async throws {
