@@ -53,6 +53,45 @@ func capture(_ view: NSView, name: String) throws {
     try coordinator.close()
 }
 
+@MainActor @Test func sidebarKeepsFocusWithTheSelectedPage() async throws {
+    let app = NSApplication.shared
+    app.finishLaunching()
+    let fixture = try GuideFixture(checkInsertion: { false })
+    defer { fixture.close() }
+    let settings = fixture.settings
+    let view = try await showTestWindow(fixture)
+    let navigation = settings.navigation
+
+    func checkSelection(_ page: SettingsPage) throws {
+        #expect(navigation.page == page)
+        for item in SettingsPage.allCases where item != .setup {
+            let button = try #require(control("sidebar.\(item.id)", in: view))
+            #expect(button.isAccessibilitySelected?() == (item == page))
+            if app.isFullKeyboardAccessEnabled || item != page {
+                #expect(button.isAccessibilityFocused?() == (item == page), "\(item.id) with \(page.id) selected")
+            }
+        }
+    }
+
+    try checkSelection(.overview)
+    try await pressTestButton("sidebar.Storage", in: view)
+    try checkSelection(.storage)
+    try capture(view, name: "Sidebar-Storage")
+    if app.isFullKeyboardAccessEnabled {
+        settings.window.selectPreviousKeyView(nil)
+        let models = try #require(control("sidebar.AI Models", in: view))
+        #expect(models.isAccessibilityFocused?() == true)
+        #expect(navigation.page == .storage)
+        try await pressTestButton("sidebar.Storage", in: view)
+        try checkSelection(.storage)
+    }
+    navigation.page = .privacy
+    await Task.yield()
+    view.layoutSubtreeIfNeeded()
+    view.displayIfNeeded()
+    try checkSelection(.privacy)
+}
+
 @MainActor @Test func statusMenuReflectsEffectiveSettings() throws {
     _ = NSApplication.shared
     let domain = "dictation-menu-tests-\(UUID().uuidString)"
