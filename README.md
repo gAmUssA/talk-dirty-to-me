@@ -2,13 +2,13 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install the preview
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.5) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.6) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.5/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.6/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
@@ -23,8 +23,8 @@ To upgrade the Homebrew preview, quit the app and run `brew update && brew upgra
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.5-arm64.dmg"
-  sha256=37b34743394afc7b6eb06d3310779b6a9568af9988c84b37af30f8884dd75ea7
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.6-arm64.dmg"
+  sha256=8f1e877cd581cd8f9bb0ef56e94152b7c571e1924baf0157bcb42c128a6252ee
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
     xattr -d com.apple.quarantine "$dmg"
 )
@@ -164,9 +164,11 @@ Known secure input blocks dictation. A read-only field, an unavailable or multip
 - **Clear Last Dictation** removes the recent phrase. Turning recovery off or quitting clears it too. Pending text has its own **Discard Text** action. Clearing either leaves the Mac clipboard alone. Practice stays out of both.
 
 <details>
-<summary><b>Can I go back to Preview 4?</b></summary>
+<summary><b>Can I go back to an older preview?</b></summary>
 
-Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 5 to keep your data. To make the settings readable by the older build, first write down entries you want to keep. In Preview 5, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
+Preview 5 reads the same settings as Preview 6. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 6 to keep your data.
+
+To make the settings readable by Previews 1–4, first write down entries you want to keep. In Preview 6, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
 
 </details>
 

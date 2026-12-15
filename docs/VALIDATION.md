@@ -2,6 +2,22 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 6
+
+[Preview 6](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.6) is version 0.1.0, build 6 for Apple silicon. The only app change is how the Settings sidebar handles focus. Preview 5 and Preview 6 use the same settings format.
+
+1. Open Settings and click **Storage**. Storage should have a rounded highlight and Overview should have no outline.
+2. With Keyboard Navigation on, press **Shift-Tab**. The focus ring should move to **AI Models** while Storage stays open. Press **Space** to open AI Models. The extra ring should disappear.
+3. Return to Storage, move focus to another row and click Storage again. Check that only Storage is highlighted. Open a page from the waveform menu and the setup guide, too.
+
+The new regression test failed six focus checks on the old code. It passed in six fresh runs after the fix. The Settings window also passed the checks above with isolated preferences. We checked both light and dark appearance and simulated Keyboard Navigation being off. This run did not include a full VoiceOver session.
+
+| Check | Result |
+| --- | --- |
+| [Pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49550169980) and [merged app](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49556046000) | Both passed 108 core tests, 56 native tests and 67 packaging checks. |
+| [Homebrew pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49562647544) and [merged install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49562921604) | Both installed the app. The archived DMG and checksum matched the two public assets byte for byte. |
+| Public download | SHA-256 `8f1e877cd581cd8f9bb0ef56e94152b7c571e1924baf0157bcb42c128a6252ee`. All 33 files in the mounted app matched the local build. The app and DMG passed Apple Development signature verification. Gatekeeper rejected both on macOS 27.0.1. This preview has no notarization ticket. |
+
 ## Preview 5
 
 [Preview 5](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.5) is version 0.1.0, build 5 for Apple silicon. The Apple Development signatures on the app and disk image verified. The signing requirement matched the installed Preview 3 on the test Mac. **Gatekeeper rejected both the app and the disk image on macOS 27.0.1.** The preview has no notarization ticket. A successful install does not establish that the app will open.
