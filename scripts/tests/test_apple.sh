@@ -15,6 +15,13 @@ main() {
     build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
     accept "${driver[@]}" verify_download dist TalkDirtyToMe-local-arm64.dmg
     accept "${driver[@]}" check_app "$app" "$version" "$build" ''
+    if [[ ${DISTRIBUTION:-preview} == stable ]]; then
+        reject 'Unexpected app identity' env DISTRIBUTION=preview "${driver[@]}" check_app "$app" "$version" "$build" ''
+    else
+        reject 'Unexpected app identity' env DISTRIBUTION=stable "${driver[@]}" check_app "$app" "$version" "$build" ''
+        reject 'Unexpected app identity' "${driver[@]}" check_app "$app" "$version" "$build" "$team"
+    fi
+    reject 'Choose preview or stable' env DISTRIBUTION=bogus "${driver[@]}" check_app "$app" "$version" "$build" ''
     reject 'version differs' "${driver[@]}" check_app "$app" 9999.9999.9999 "$build" ''
     reject 'Unexpected app build' "${driver[@]}" check_app "$app" "$version" 99887766 ''
     reject 'positive numeric' "${driver[@]}" require_build 0

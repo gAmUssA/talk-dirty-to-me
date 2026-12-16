@@ -6,7 +6,27 @@ source scripts/release-lib.sh
 
 app_name='Talk Dirty to Me'
 app_bundle="$app_name.app"
-bundle_id='com.gamov.TalkDirtyToMe'
+stable_id='io.gamov.TalkDirtyToMe'
+sparkle_helpers=(XPCServices/Installer.xpc XPCServices/Downloader.xpc Updater.app Autoupdate)
+
+check_updater_layout() {
+    local app=$1 framework="$1/Contents/Frameworks/Sparkle.framework" item version id
+    id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
+    if [[ $id == com.gamov.TalkDirtyToMe ]]; then
+        [[ ! -e $framework && ! -L $framework ]] || fail 'Remove Sparkle from preview builds.'
+        return
+    fi
+    [[ $id == "$stable_id" ]] || fail 'Unexpected app identity. Rebuild with the stable project.'
+    [[ -d $framework && ! -L $framework && ! -L $framework/Versions && ! -L $framework/Versions/B ]] \
+        || fail 'Rebuild the stable app with its embedded Sparkle framework.'
+    version=$(plutil -extract CFBundleShortVersionString raw "$framework/Versions/B/Resources/Info.plist")
+    [[ $version == 2.11.0 ]] || fail 'Review the Sparkle helper layout before upgrading.'
+    for item in "${sparkle_helpers[@]}"; do
+        [[ -e $framework/Versions/B/$item && ! -L $framework/Versions/B/$item ]] \
+            || fail "Missing Sparkle helper $item. Rebuild the stable app."
+    done
+    cmp Resources/Sparkle-LICENSE.txt "$app/Contents/Resources/Sparkle-LICENSE.txt"
+}
 
 verify_development() {
     local app=$1 team=$2 item
@@ -27,13 +47,19 @@ verify_identity() {
 }
 
 check_app() {
-    local app=$1 version=$2 build=$3 team=$4 info actual details
+    local app=$1 version=$2 build=$3 team=$4 info actual details expected
     info="$app/Contents/Info.plist"
     require_version "$version"
     require_build "$build"
-    make --no-print-directory check-package APP="$app" >&2
+    case "${DISTRIBUTION:-preview}" in
+        preview) expected=com.gamov.TalkDirtyToMe ;;
+        stable) expected=$stable_id ;;
+        *) fail 'Choose preview or stable for DISTRIBUTION.' ;;
+    esac
+    if [[ -n $team ]]; then expected=$stable_id; fi
     actual=$(plutil -extract CFBundleIdentifier raw "$info")
-    [[ $actual == "$bundle_id" ]] || fail 'Unexpected app identity.'
+    [[ $actual == "$expected" ]] || fail 'Unexpected app identity. Rebuild for the requested distribution.'
+    make --no-print-directory check-package APP="$app" >&2
     actual=$(plutil -extract CFBundleShortVersionString raw "$info")
     [[ $actual == "$version" ]] || fail 'App version differs from the release version.'
     actual=$(plutil -extract CFBundleVersion raw "$info")

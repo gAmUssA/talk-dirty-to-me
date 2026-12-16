@@ -18,6 +18,10 @@ packages:
   Transformers:
     url: https://github.com/huggingface/swift-transformers.git
     exactVersion: 1.4.0
+  # Review the SPM binary and release tools together each month.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.0
 settings:
   base:
     SWIFT_VERSION: "6.0"

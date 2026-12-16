@@ -10,6 +10,10 @@ The application stores configuration and model files. It keeps microphone sample
 
 `PreferenceStore` owns the `dictation.preferences` value in the app’s UserDefaults domain. Only the settings controller changes user settings. Loading a legacy record re-encodes its values. The revision 2 preference record and the original format both upgrade to revision 3 using automatic language detection. An absent record uses defaults. An invalid record disables changes until the user explicitly resets preferences.
 
+For [stable releases](../../docs/adr/0059-stable-distribution.md), the domain is `io.gamov.TalkDirtyToMe`. An absent record permits one read of `dictation.preferences` from the preview domain `com.gamov.TalkDirtyToMe` per load. Save a validated copy in the stable domain. An existing stable value always takes priority. An unreadable record enters normal recovery and remains intact. Reset writes defaults in the active domain only.
+
+[Sparkle](../../docs/adr/0060-signed-updates.md) owns its check interval, check dates, skipped versions and opt-in preference in the stable app’s defaults. The app does not parse, copy or migrate these third-party records. The signed Info.plist defines the channel and key. The model location, encrypted history archive and Keychain service retain their existing names.
+
 The `preferences` object has these required keys except where marked optional.
 
 | Key | Type or values | Default |

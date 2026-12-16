@@ -4,6 +4,7 @@ SHELL := /bin/bash
 .PHONY: lint-release check-release development check-development-team
 
 PROJECT := TalkDirtyToMe.xcodeproj
+export DISTRIBUTION ?= preview
 LOCK := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 PRODUCTS := .build/Xcode/Build/Products/Release
 NAME := Talk Dirty to Me
@@ -32,6 +33,7 @@ endif
 
 define verify_signature
 	codesign --verify --deep --strict "$(1)"
+	@source scripts/dmg.sh; check_updater_layout "$(1)"
 	xcrun lipo -verify_arch arm64 "$(1)/Contents/MacOS/$(NAME)"
 	test -s "$(1)/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
 	@set -euo pipefail; \
@@ -62,7 +64,11 @@ runtime:
 	$(CMAKE) --build $(RUNTIME) --target transcribe --parallel 8
 
 generate: runtime
-	xcodegen generate
+	@case "$${DISTRIBUTION}" in \
+		preview) xcodegen generate --spec project.yml ;; \
+		stable) xcodegen generate --spec project-stable.yml ;; \
+		*) echo 'Choose preview or stable for DISTRIBUTION.' >&2; exit 1 ;; \
+	esac
 	mkdir -p "$(dir $(LOCK))"
 	cp Dependencies.resolved "$(LOCK)"
 
@@ -70,7 +76,7 @@ run: build
 	open "$(BUILT)"
 
 stop:
-	@xcrun swift -e 'import AppKit; let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $$0).standardizedFileURL.path }; for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.gamov.TalkDirtyToMe") where paths.contains(app.bundleURL?.standardizedFileURL.path ?? "") { guard app.terminate() else { exit(1) } }' "$(BUILT)" "$(APP)"
+	@xcrun swift -e 'import AppKit; let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $$0).standardizedFileURL.path }; for id in ["com.gamov.TalkDirtyToMe", "io.gamov.TalkDirtyToMe"] { for app in NSRunningApplication.runningApplications(withBundleIdentifier: id) where paths.contains(app.bundleURL?.standardizedFileURL.path ?? "") { guard app.terminate() else { exit(1) } } }' "$(BUILT)" "$(APP)"
 
 reset: stop generate
 	$(check_build)
