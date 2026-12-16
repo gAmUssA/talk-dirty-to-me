@@ -51,7 +51,7 @@ private final class LocalEditor {
                 inspect: { changed in
                     let result = EditorFocus.live(pid: pid, host: host).resolve(
                         pid: pid, application: root, system: root)
-                    return changed() ? .unverifiedSecureInput : result
+                    return changed() ? .unverifiedSecureInput(.signalChanged) : result
                 })
         }
     }
@@ -88,6 +88,9 @@ private final class LocalEditor {
     #expect(text.string == "Before [replace] after")
     let selected = service.capture()
     let owner = try #require(fixture.ownerName)
+    let checked = service.inspectEditor(allowPaste: false)
+    #expect(checked.application == owner)
+    #expect(checked.diagnostic == .ready(.textArea, .insert, rangeOmitted: false, secureInput: false))
     #expect(selected.plan(allowPaste: false) == .insert(owner))
     #expect(
         service.editorStatus(allowPaste: false, includingApplication: true)
@@ -138,6 +141,9 @@ private final class LocalEditor {
     let password = NSSecureTextField(frame: fixture.bounds)
     fixture.focus(password)
     #expect(service.editorStatus(allowPaste: true) == .secure)
+    let blocked = service.inspectEditor(allowPaste: true)
+    #expect(blocked.application == nil)
+    #expect(blocked.diagnostic == .protectedField)
     #expect(service.capture().recordingBlock == .secure)
     #expect(fixture.insert(target) == .blocked)
     #expect(password.stringValue.isEmpty)
@@ -211,6 +217,9 @@ private final class LocalEditor {
     #expect(ForegroundEditor.resolve(front: owner, values: [app], ownPID: -1) == nil)
     #expect(ForegroundEditor.resolve(front: owner, values: [NSNumber(value: 1), app], ownPID: -1) == nil)
     let status = fixture.service.editorStatus(allowPaste: false)
+    let check = fixture.service.inspectEditor(allowPaste: false)
+    #expect(check.application == "Spotlight")
+    #expect(check.diagnostic == .ready(.search, .insert, rangeOmitted: false, secureInput: secureInput))
     #expect(status == .ready("Spotlight search found. Dictation can type here."))
     #expect(fixture.service.editorStatus(allowPaste: false, includingApplication: true) == status)
     #expect(fixture.insert(fixture.service.capture()) == .inserted)
@@ -243,6 +252,8 @@ private final class LocalEditor {
     let service = fixture.service
     #expect(fixture.board.setString("before", forType: .string))
     #expect(service.editorStatus(allowPaste: true).message.contains("Terminal pane found"))
+    let check = service.inspectEditor(allowPaste: true)
+    #expect(check.diagnostic == .ready(.terminal, .paste, rangeOmitted: false, secureInput: secureInput))
     let original = service.capture()
     #expect(original.isTerminalPane)
     #expect(original.plan(allowPaste: false) == .copyOnly)
@@ -331,6 +342,7 @@ private final class LocalEditor {
     readOnly.string = "Keep this"
     fixture.focus(readOnly)
     let protected = service.capture()
+    #expect(service.inspectEditor(allowPaste: true).diagnostic == .unavailable(.readOnly))
     #expect(
         fixture.insert(protected)
             == .manual("This field doesn’t allow editing. Choose Copy after dictating."))

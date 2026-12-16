@@ -111,10 +111,11 @@ public final class TextInsertionService {
             case .secure, .unverifiedSecureInput: return .blocked
             case .manual, .unavailable: return .copyOnly
             case .editable(let target):
-                let direct = target.editor.canReplaceSelection && !target.state.terminalPane
-                guard direct || allowPaste else { return .copyOnly }
-                let name = target.applicationName
-                return direct ? .insert(name) : .paste(name)
+                switch target.editor.method(allowPaste: allowPaste) {
+                case .insert: return .insert(target.applicationName)
+                case .paste: return .paste(target.applicationName)
+                case .copy: return .copyOnly
+                }
             }
         }
     }
@@ -139,6 +140,13 @@ public final class TextInsertionService {
 
     public static var authorized: Bool { AXIsProcessTrusted() }
     public var pasteInFlight: Bool { clipboard.inFlight }
+
+    public func inspectEditor(allowPaste: Bool) -> (diagnostic: EditorDiagnostic, application: String?) {
+        let focus = foreground()
+        let diagnostic = focus.diagnostic(allowPaste: allowPaste)
+        guard case .found(let editor) = focus else { return (diagnostic, nil) }
+        return (diagnostic, Target(editor: editor).applicationName)
+    }
 
     public func editorStatus(allowPaste: Bool, includingApplication: Bool = false) -> EditorCheck {
         switch foreground() {

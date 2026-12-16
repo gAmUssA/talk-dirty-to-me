@@ -28,7 +28,7 @@ public enum EditorCheck: Equatable, Sendable {
         case .ready(let message): message
         case .secure: "Dictation is blocked in secure fields."
         case .unverifiedSecureInput:
-            "macOS Secure Input prevented a field check. Finish password entry and check Accessibility access."
+            "macOS Secure Input blocked recording. Finish password entry, then use Check Editor in the waveform menu."
         case .unavailable(let issue): issue.message
         }
     }
@@ -39,6 +39,7 @@ struct FocusedEditor<Element: Equatable> {
     let window: Element?
     let state: FieldState
     let canReplaceSelection: Bool
+    var webText = false
     var secureInputActive = false
 
     func sameControl(as other: Self) -> Bool {
@@ -64,7 +65,7 @@ struct FocusedEditor<Element: Equatable> {
 enum FocusResult<Element: Equatable> {
     case found(FocusedEditor<Element>)
     case secure
-    case unverifiedSecureInput
+    case unverifiedSecureInput(EditorDiagnostic.Restriction)
     case unavailable(EditorIssue)
 }
 
@@ -177,7 +178,8 @@ struct EditorFocus<Element: Equatable> {
                 && !(webText && host == .safari)
             return .found(
                 FocusedEditor(
-                    element: node.element, window: window, state: state, canReplaceSelection: direct
+                    element: node.element, window: window, state: state, canReplaceSelection: direct,
+                    webText: webText
                 ))
         }
         return .unavailable(.focus)

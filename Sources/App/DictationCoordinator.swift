@@ -30,13 +30,17 @@ final class DictationCoordinator {
         self.insertion = insertion
         self.history = history
         last = LastDictation(enabled: preferences.value.copyLast != nil)
-        preferences.didGrantInsertion = { [weak feedback] in feedback?.accessGranted() }
+        preferences.didGrantInsertion = { [weak self] in
+            guard let self else { return }
+            feedback.accessGranted(pending: canCopy)
+        }
         if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
     }
 
     var phase: DictationPhase { session.phase }
     var busy: Bool { phase != .idle }
     var canCopy: Bool { output.pending != nil && !busy }
+    var canCheckEditor: Bool { !busy && !insertion.pasteInFlight }
     var readyForUpdate: Bool {
         !busy && !canCopy && !insertion.pasteInFlight && !library.modifying && !history.updating
     }
@@ -295,14 +299,15 @@ extension DictationCoordinator {
     }
 
     func checkEditor() {
-        guard !busy else { return }
-        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste, includingApplication: true)
-        if status == .unavailable(.accessibility) {
-            feedback.present(.accessRequired(copy: canCopy))
-        } else {
-            feedback.present(.message(status.message))
-        }
+        guard canCheckEditor else { return }
+        let check = insertion.inspectEditor(allowPaste: preferences.value.autoPaste)
+        feedback.present(.editor(EditorReview(check.diagnostic, application: check.application)))
         preferences.refreshInsertion()
+    }
+
+    func copyEditorReport(_ id: UUID) {
+        guard canCheckEditor else { return }
+        feedback.copyReport(id, using: insertion.copy)
     }
 
     func copy() {

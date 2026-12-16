@@ -98,7 +98,8 @@ struct PrivacySettings: View {
                 copyLast
                 Section {
                     Text(
-                        "Use Check Editor in the waveform menu to test a text field without recording."
+                        "Choose Check Editor in the waveform menu to test a field without recording. "
+                            + "Review Report shows exactly what you can copy for support."
                     )
                     Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
                     Text(

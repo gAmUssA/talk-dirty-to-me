@@ -37,6 +37,7 @@ final class Feedback {
         case message(String)
         case copy(String, brief: Bool = false)
         case accessRequired(copy: Bool, notice: String? = nil)
+        case editor(EditorReview)
 
         var expires: Bool {
             switch self {
@@ -80,8 +81,42 @@ final class Feedback {
         if !warningVisible, let remaining, remaining > 0 { timeWarning?(remaining) }
     }
 
-    func accessGranted() {
-        guard case .accessRequired(let copy, let notice) = display else { return }
+    var editorReview: EditorReview? {
+        guard case .editor(let review) = display else { return nil }
+        return review
+    }
+
+    func toggleReport(_ id: UUID) {
+        guard var review = editorReview, review.id == id else { return }
+        review.expanded.toggle()
+        review.copyState = .ready
+        present(.editor(review))
+    }
+
+    func copyReport(_ id: UUID, using copy: (String) throws -> Void) {
+        guard var review = editorReview, review.id == id, review.expanded else { return }
+        do {
+            try copy(review.report)
+            review.copyState = .copied
+        } catch {
+            review.copyState = .failed
+        }
+        present(.editor(review))
+    }
+
+    func dismissEditor(_ id: UUID) {
+        guard editorReview?.id == id else { return }
+        present(.hidden)
+    }
+
+    func accessGranted(pending: Bool = false) {
+        let copy: Bool
+        let notice: String?
+        switch display {
+        case .accessRequired(let hasText, let message): (copy, notice) = (hasText, message)
+        case .editor(let review) where review.needsAccess: (copy, notice) = (pending, nil)
+        default: return
+        }
         if copy {
             let detail = "Typing access is on. Copy this result. Start a new dictation at your cursor."
             present(.copy([detail, notice].compactMap { $0 }.joined(separator: " ")))
