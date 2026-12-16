@@ -10,13 +10,21 @@ extension FocusResult {
         let active = enabled()
         let result = inspect { enabled() != active }
         if case .secure = result { return .secure }
-        guard enabled() == active else { return .unverifiedSecureInput }
+        guard enabled() == active else { return .unverifiedSecureInput(.signalChanged) }
         guard active else { return result }
-        guard case .found(var editor) = result, editor.window != nil, !editor.state.customEditor,
-            FieldState.textRole(editor.state.role), editor.state.acceptsSelection, !editor.state.secure
-        else { return .unverifiedSecureInput }
-        editor.secureInputActive = true
-        return .found(editor)
+        switch result {
+        case .secure, .unverifiedSecureInput: return result
+        case .unavailable(let issue): return .unverifiedSecureInput(.unavailable(issue))
+        case .found(var editor):
+            guard !editor.state.secure else { return .secure }
+            guard editor.window != nil else { return .unverifiedSecureInput(.window) }
+            guard !editor.state.customEditor, FieldState.textRole(editor.state.role) else {
+                return .unverifiedSecureInput(.nonstandard)
+            }
+            guard editor.state.acceptsSelection else { return .unverifiedSecureInput(.unavailable(.selection)) }
+            editor.secureInputActive = true
+            return .found(editor)
+        }
     }
 }
 
@@ -65,7 +73,7 @@ final class ForegroundEditor {
         let result = EditorFocus.live(pid: pid, host: focus.owner.host).resolve(
             pid: pid, application: app, system: system, systemFocus: focus.element)
         if case .secure = result { return .secure }
-        guard !inputChanged() else { return .unverifiedSecureInput }
+        guard !inputChanged() else { return .unverifiedSecureInput(.signalChanged) }
         guard !process.isTerminated, let current = systemFocus(), current.owner == focus.owner,
             current.element == focus.element
         else { return .unavailable(.changed) }

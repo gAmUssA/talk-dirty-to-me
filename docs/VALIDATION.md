@@ -221,6 +221,28 @@ Use only test content on the clipboard. A manual copy replaces it.
 
 Click in a scratch document, then choose **Check Editor** from the waveform menu. Check that the editor keeps focus, no recording starts and neither the text nor the clipboard changes. The message should identify direct insertion, temporary paste, secure input, missing permission or an unavailable field.
 
+### Review an editor report
+
+Use a source build after 0.1.0 and a harmless clipboard item. The [report](adr/0065-editor-diagnostics.md) describes the last check. A later recording always checks the destination again.
+
+1. Choose **Review Report**. Confirm that the display names a verified app locally, while the preview contains only version information and fixed categories. It must omit the app name, window title, URL, file path, cursor offsets, selected words, clipboard contents and dictated text. The clipboard should still hold the original item.
+2. Click in a different scratch field, then choose **Check Again**. The old preview should close and the new result should describe that field. Reopen the preview. Choose **Copy Report** and paste into a scratch document. The text must match the preview exactly. Repeat using the waveform menu with the keyboard.
+3. Repeat with a pending phrase. Copying the report and dismissing the panel should leave **Copy Text**, **Copy Last Dictation** and **History** unchanged. During a paste, the clipboard must finish restoring before another copy.
+4. Check the empty password input in [Editor.html](../Tests/Manual/Editor.html). Expect a block with version information and no app or editor details. Confirm that **Check Again** recognizes an ordinary field after leaving the password input.
+
+### Check the four reported apps
+
+Use a consenting test account and synthetic text such as “Проверь Swift”. Record the app version, the predicted method and whether the phrase appeared exactly once. A simulated focus tree alone cannot establish live delivery.
+
+| Target | Disposable destination | Expected result |
+| --- | --- | --- |
+| Rex | A local pane running `/bin/cat` | One line by temporary paste, with no Return. A pane switch before delivery prevents the paste. |
+| Safari | The two text areas and the rich editor in [Editor.html](../Tests/Manual/Editor.html) | Temporary paste when enabled. Turning it off predicts Copy only. A read-only field receives no text. |
+| Telegram | An empty Saved Messages draft | A verified composer receives the phrase once. Never send it. Remove the draft afterward. |
+| Apple Notes | A blank local test note | The predicted method delivers to the original cursor. A selection change before delivery prevents the write. |
+
+The local process check recognized Rex 1.0.1, Safari 27.0.1, Telegram 13.3.0 and Notes 4.13 and rejected conflicting foreground identities. For the separate WebKit exercise, wait for the test window and its first text area to appear in Accessibility before starting. In three consecutive runs, the sample appeared once in each editable control and the private clipboard returned to its original value. These checks used no microphone.
+
 **Secure Input regression.** Use an empty note, an unsent Telegram draft, the local [Safari fixture](../Tests/Manual/Editor.html) and a disposable Rex pane running `/bin/cat`. Try **Check Editor** in each ordinary field. A verified text field in a window should report its delivery method even if a background application has Secure Input enabled. Use the fixture’s empty password field to check the explicit block. If the app cannot verify a destination under Secure Input, expect a separate explanation and no recording. Never type a password for this test. See [ADR 0062](adr/0062-secure-input-and-focused-controls.md).
 
 An isolated WebKit window loaded the fixture on macOS. With both values of the system signal supplied to the production resolver, the two text areas and the rich editor were ready. The read-only input offered manual delivery with the signal off and refused recording with it on. The empty password field reported a secure subrole in both cases. Returning to the second text area restored readiness. This check used a private pasteboard and did not touch Safari’s tabs.

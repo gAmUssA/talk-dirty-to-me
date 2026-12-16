@@ -39,6 +39,8 @@ final class RecordingPanel: NSPanel {
             return
         case .copy, .message, .accessRequired:
             size = NSSize(width: 510, height: 118)
+        case .editor(let review):
+            size = NSSize(width: 516, height: review.expanded ? 364 : 190)
         case .recording:
             size = NSSize(width: 408, height: 105)
         default:
@@ -81,6 +83,7 @@ extension Feedback.Display {
         case .processing: "Transcribing."
         case .message(let text): text
         case .copy(let text, _): text + " Choose Copy or Discard in the menu bar."
+        case .editor(let review): review.announcement
         case .accessRequired(let copy, let notice):
             Self.accessMessage(notice: notice)
                 + (copy ? " Choose Access, Copy or Discard." : " Choose Access for setup.")
@@ -96,9 +99,15 @@ struct RecordingCapsule: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        material
-            .shadow(color: .black.opacity(0.17), radius: 8, y: 3)
-            .padding(14)
+        Group {
+            if let review = feedback.editorReview {
+                EditorCheckView(review: review, coordinator: coordinator, openPrivacy: openPrivacy)
+            } else {
+                material
+            }
+        }
+        .shadow(color: .black.opacity(0.17), radius: 8, y: 3)
+        .padding(14)
     }
 
     @ViewBuilder private var material: some View {
@@ -118,7 +127,7 @@ struct RecordingCapsule: View {
     private var content: some View {
         HStack(spacing: 14) {
             switch feedback.display {
-            case .hidden: EmptyView()
+            case .hidden, .editor: EmptyView()
             case .recording: recording
             case .preparing: working("Starting microphone…")
             case .processing: working("Transcribing…")

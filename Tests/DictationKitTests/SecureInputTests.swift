@@ -12,7 +12,7 @@ private func observe(_ result: Focus, active: Bool = true, during: Bool? = nil, 
         { value },
         inspect: { changed in
             value = during ?? active
-            if changed() { return .unverifiedSecureInput }
+            if changed() { return .unverifiedSecureInput(.signalChanged) }
             value = end ?? active
             return result
         })

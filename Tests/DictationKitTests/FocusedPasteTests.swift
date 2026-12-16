@@ -43,6 +43,24 @@ private final class PasteSession {
     }
 }
 
+@Test @MainActor func explicitReportCopyCannotInterruptAnInFlightPaste() throws {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    let service = session.service
+    try #require(session.board.setString("Before", forType: .string))
+    try #require(session.send("Single line") == .pastePosted)
+    let generation = session.board.changeCount
+    #expect(throws: ClipboardLease.Failure.busy) { try service.copy("Editor report") }
+    #expect(service.pasteInFlight)
+    #expect(session.board.changeCount == generation)
+    #expect(session.board.string(forType: .string) == "Single line")
+    try service.restore()
+    #expect(session.board.string(forType: .string) == "Before")
+    try service.copy("Editor report")
+    #expect(session.board.string(forType: .string) == "Editor report")
+    #expect(session.events == 2)
+}
+
 @Test @MainActor func previewUsesOnlyTheCapturedDestinationAndNeverActivatesAnEditor() {
     let session = PasteSession()
     defer { session.board.releaseGlobally() }
@@ -118,7 +136,7 @@ private final class PasteSession {
         (session.focus(location: 1), changed),
         (.unavailable(.accessibility), .accessRequired),
         (.secure, .blocked),
-        (.unverifiedSecureInput, .blocked)
+        (.unverifiedSecureInput(.signalChanged), .blocked)
     ]
     for read in [2, 3] {
         for (focus, expected) in cases {
@@ -160,10 +178,11 @@ private final class PasteSession {
     defer { session.board.releaseGlobally() }
     let service = session.service
     let version = session.board.changeCount
-    session.onRead = { _ in .unverifiedSecureInput }
+    session.onRead = { _ in .unverifiedSecureInput(.signalChanged) }
     let check = service.editorStatus(allowPaste: true, includingApplication: true)
     #expect(check == .unverifiedSecureInput)
     #expect(check.message.contains("macOS Secure Input"))
+    #expect(check.message.contains("Check Editor"))
     #expect(!check.message.contains("secure fields"))
     let blocked = service.capture()
     #expect(blocked.recordingBlock == check)
@@ -307,7 +326,7 @@ private final class PasteSession {
         completion.finish()
         switch reason {
         case "password": return .secure
-        case "uncertain": return .unverifiedSecureInput
+        case "uncertain": return .unverifiedSecureInput(.signalChanged)
         default: return .checkingSecureInput({ true }, inspect: { _ in pane })
         }
     }

@@ -98,7 +98,7 @@ final class ClipboardLease {
     }
 
     func copy(_ text: String) throws {
-        try restore()
+        guard !inFlight else { throw Failure.busy }
         board.prepareForNewContents(with: .currentHostOnly)
         guard board.setString(text, forType: .string) else { throw Failure.write }
     }

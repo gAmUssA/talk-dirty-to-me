@@ -61,8 +61,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if coordinator.busy {
             add("Cancel Dictation", #selector(cancelRecording), symbol: "xmark")
         } else {
-            let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor")
-            check.toolTip = "Check the cursor and permissions without recording or typing."
+            addEditorCommands()
         }
         label((settings.holdToTalk ? "Hold " : "Press ") + settings.shortcut.title)
         menu.addItem(.separator())
@@ -80,6 +79,36 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         addUpdateCommands?(menu)
         menu.addItem(.separator())
         add("Quit Talk Dirty to Me", #selector(quit), key: "q")
+    }
+
+    private func addEditorCommands() {
+        let enabled = coordinator.canCheckEditor
+        let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor", enabled: enabled)
+        check.toolTip = "Check the cursor and permissions without recording or typing."
+        guard let review = coordinator.feedback.editorReview else { return }
+        let title = review.expanded ? "Hide Report" : "Review Report"
+        add(title, #selector(toggleReport), symbol: "doc.text", enabled: enabled).representedObject = review.id
+        if review.expanded {
+            let copy = add("Copy Editor Report", #selector(copyReport), symbol: "doc.on.doc", enabled: enabled)
+            copy.representedObject = review.id
+            copy.toolTip = review.copyNotice
+        }
+        add("Dismiss Editor Check", #selector(dismissEditor), symbol: "xmark").representedObject = review.id
+    }
+
+    @objc private func toggleReport(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID, coordinator.canCheckEditor else { return }
+        coordinator.feedback.toggleReport(id)
+    }
+
+    @objc private func copyReport(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        coordinator.copyEditorReport(id)
+    }
+
+    @objc private func dismissEditor(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        coordinator.feedback.dismissEditor(id)
     }
 
     private func addProfiles(_ settings: Preferences, locked: Bool) {
