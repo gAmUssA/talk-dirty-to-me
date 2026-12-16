@@ -262,6 +262,29 @@ test("the spelling and recovery guidance remains readable without scripts", asyn
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
+test("the install guide separates pending text, Copy Last and optional local History", async t => {
+  const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
+  const guide = await page.locator("#install .first-try").innerText();
+  assert.match(guide, /Check Editor/);
+  assert.match(guide, /app name/);
+  const recovery = await page.locator("#install .recovery").innerText();
+  assert.match(recovery, /Copy Text/);
+  assert.match(recovery, /Copy Last Dictation.*ten minutes/);
+  assert.match(recovery, /History.*off by default/);
+  assert.match(recovery, /100 encrypted phrases on this Mac/);
+  assert.match(recovery, /1 hour, 1 day or 7 days/);
+  assert.match(recovery, /⌘ F/);
+  assert.match(recovery, /turning History off deletes saved phrases/i);
+  for (const width of [320, 375, 640, 881, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    const pairs = await page.locator("#install kbd + kbd").evaluateAll(keys =>
+      keys.map(key => key.previousElementSibling.getBoundingClientRect().top === key.getBoundingClientRect().top)
+    );
+    assert.deepEqual(pairs, [true, true], "Shortcut split across lines at " + width + "px");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
 test("all example text and controls fit across phone, tablet and desktop layouts", async t => {
   const page = await visit(t, { reducedMotion: "reduce" });
   for (const width of widths) {
