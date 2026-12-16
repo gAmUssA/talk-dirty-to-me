@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Talk Dirty to Me · English and Russian dictation for Mac</title>
-  <meta name="description" content="Dictate in English and Russian in the same sentence. Talk Dirty to Me transcribes on your Mac and puts text at your cursor. Try the Apple silicon preview.">
+  <meta name="description" content="Dictate in English and Russian in the same sentence. Talk Dirty to Me transcribes on your Mac and puts text at your cursor. Download for Apple silicon.">
   <link rel="canonical" href="https://gamov.io/talk-dirty-to-me/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Talk Dirty to Me · Bilingual dictation for Mac">
@@ -44,14 +44,14 @@
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
         <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg" aria-describedby="caution">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg" aria-describedby="requirements release">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
-            Download preview
+            Download for Mac
           </a>
           <a class="under" href="#brew">Use Homebrew</a>
         </div>
-        <p class="spec">Apple silicon · macOS 15 or later · 23.7 MB</p>
-        <p id="caution">This preview isn’t notarized. macOS may block launch.</p>
+        <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 26.5 MB</p>
+        <p class="spec" id="release">0.1.0 · Notarized by Apple</p>
       </div>
 
       <figure class="demo" aria-label="Interactive example of bilingual dictation">
@@ -88,42 +88,45 @@
 
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
-        <h2 id="install-title">Get the preview.</h2>
-        <p>Version 0.1.0-preview.8 is signed with Apple Development for testing. It has no notarization ticket. If macOS blocks launch, you can <a href="https://github.com/gAmUssA/talk-dirty-to-me#build-from-source">build from source</a> or wait for the notarized release.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.8">Release notes and checksum</a>
+        <h2 id="install-title">Install on your Mac.</h2>
+        <p>Version 0.1.0 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0">Release notes and checksum</a>
+        <details id="from-preview">
+          <summary>Switching from the preview?</summary>
+          <p>Quit Talk Dirty to Me. If you used Homebrew, run <code>brew update</code>, then <code>brew uninstall --cask talk-dirty-to-me-preview</code>. If you installed from a DMG, replace the app in Applications.</p>
+          <p>The app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch.</p>
+        </details>
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications.</p>
-        <details class="local-test">
-          <summary>If macOS blocks the downloaded DMG</summary>
-          <p id="test-warning"><b>For local testing only.</b> Removing quarantine skips a <a href="https://support.apple.com/en-us/102445">macOS safety check</a>. It does not notarize the app or grant typing access.</p>
-          <p>Only continue if you trust this release and downloaded the DMG directly from this project. Eject the disk image, then paste the whole block into Terminal. It checks the SHA-256 and clears quarantine only on the matching file in Downloads.</p>
-          <div data-command="Test">
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
+        <details class="verify">
+          <summary>Verify the download</summary>
+          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
+          <div data-command="Checksum">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg"
-  sha256=7b5f897af252217943f42d2cc135983ef4fe9f4f62fdd4f61aec80ef5f69168c
-  printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &amp;&amp;
-    xattr -d com.apple.quarantine "$dmg"
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-arm64.dmg"
+  sha256=264dc66091783ffd856ff8cf801fcecd6bc2d030293852b5d5d817bad924c238
+  printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )</code></pre>
-            <button type="button" class="copy" aria-describedby="test-warning" hidden>Copy test command</button>
+            <button type="button" class="copy" aria-describedby="verify-help" hidden>Copy checksum command</button>
             <span class="copy-status" role="status"></span>
           </div>
-          <p>If the checksum fails, stop and discard the download. If it matches, reopen the DMG and drag the app into Applications. “No such xattr” means the file has no quarantine flag.</p>
+          <p>Look for <b>OK</b> after the filename. If the checksum fails, discard the file and download it again.</p>
         </details>
         <h3 id="brew">Or use Homebrew</h3>
         <div data-command="Homebrew">
           <div class="command">
-            <code>brew install <span>--cask</span> gamussa/talk-dirty-to-me/talk-dirty-to-me-preview</code>
+            <code>brew install <span>--cask</span> <span>gamussa/</span><wbr><span>talk-dirty-to-me/</span><wbr><span>talk-dirty-to-me</span></code>
             <button type="button" class="copy" hidden>Copy</button>
           </div>
           <span class="copy-status" role="status"></span>
         </div>
         <details class="upgrade" data-command="Upgrade">
-          <summary>Update an existing Homebrew preview</summary>
+          <summary>Update a Homebrew installation</summary>
           <p>Quit Talk Dirty to Me, then run this command.</p>
           <div class="command">
-            <code>brew update &amp;&amp; brew upgrade <span>--cask</span> talk-dirty-to-me-preview</code>
+            <code>brew update &amp;&amp; brew upgrade <span>--cask</span> <span>talk-dirty-to-me</span></code>
             <button type="button" class="copy" aria-label="Copy upgrade command" hidden>Copy</button>
           </div>
           <span class="copy-status" role="status"></span>
@@ -134,7 +137,8 @@
         <p>Choose <b>Set up English + Russian with GigaAM</b> on the welcome screen. Download the model (828 MB), allow the microphone and try Practice.</p>
         <p>Put your cursor in a document and choose <b>Check Editor</b> from the waveform menu. Look for the app name and whether it supports direct insertion or paste. Choose <b>Access…</b> if macOS needs permission.</p>
         <p>Open <b>Spotlight</b>, then press <span class="shortcut"><kbd>⌥</kbd> <kbd>Space</kbd></span> to dictate a search.</p>
-        <p>In <b>Terminal, iTerm2, Ghostty or Rex</b>, enable <b>Allow temporary paste</b> in Privacy. Stay in the same pane and review the line before pressing Return.</p>
+        <p>For web forms in <b>Safari</b> and panes in <b>Terminal, iTerm2, Ghostty or Rex</b>, enable <b>Allow temporary paste</b> in Privacy. Review terminal input before pressing Return.</p>
+        <p>Password fields block recording. Never dictate passwords into a terminal.</p>
       </div>
       <div class="instructions recovery">
         <h3>Get a phrase back</h3>

@@ -2,6 +2,21 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.1.0
+
+[Build 44](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0) runs on Apple silicon with macOS 15 or later. The stable app uses `io.gamov.TalkDirtyToMe`. Check typing and microphone access when switching from a preview.
+
+| Check | Result |
+| --- | --- |
+| [Pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49762032393) and [main](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49771971371) | Both passed 140 core tests, 73 preview and 75 stable integration tests, and 182 release checks. |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49772091168/job/153333179960) | The same tests passed at `40fdd2e`. The release workflow stopped during certificate import. [ADR 0064](adr/0064-local-signing-for-build-44.md) records local signing of that tested ZIP with SHA-256 `7711d5eba22dbb766db29424c123361b6604cdb070fc4e515c7c90141915ae95`. |
+| Apple verification | Both Apple submissions returned Accepted and zero issues. Both stapled tickets passed validation. Gatekeeper accepted the disk image and an independent copy of the app. The CodeDirectory hashes of all 14 executable slices matched both Apple ticket records. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg) | 26,503,254 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg.sha256) `264dc66091783ffd856ff8cf801fcecd6bc2d030293852b5d5d817bad924c238`. The draft, public download and locally signed image matched byte for byte. All 94 files and symlinks matched after copying the public app out of the DMG. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/11) | Installed 0.1.0 (44) in isolated prefixes on the release Mac before and after merge. The public install started with an empty cache, added the tap automatically and verified the DMG checksum. All 94 app files and symlinks matched and Gatekeeper accepted the install. Hosted checks on the [pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49806671245) and [main](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49806955899) covered the preview cask only. |
+| Editors | [Secure Input](adr/0062-secure-input-and-focused-controls.md) tests covered Rex, Safari, Telegram and Notes through simulated focus trees. The [WebKit exercise](#field-and-clipboard-checks) used real controls, a private pasteboard and an intercepted paste event. Live speech into each app still needs a separate trial. |
+
+Use a newer DMG or Homebrew to upgrade. This build links Sparkle 2.11.0 with no active feed.
+
 ## Preview 8
 
 [Preview 8](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.8) is version 0.1.0, build 8 for Apple silicon. It adds optional [encrypted History](adr/0058-encrypted-dictation-history.md) and checks nested editor focus before inserting.

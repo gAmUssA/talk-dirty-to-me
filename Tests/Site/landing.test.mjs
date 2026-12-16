@@ -10,8 +10,9 @@ const examples = [
   "Review the pull request and send me a link.",
   "Проверь изменения и пришли мне ссылку.",
 ];
-const command = "brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview";
-const upgrade = "brew update && brew upgrade --cask talk-dirty-to-me-preview";
+const command = "brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me";
+const upgrade = "brew update && brew upgrade --cask talk-dirty-to-me";
+const removePreview = "brew uninstall --cask talk-dirty-to-me-preview";
 const styles = [
   ["Verbatim", "ну проверь проверь pull request 42 перед релизом"],
   ["Natural", "Ну, проверь, проверь pull request 42 перед релизом."],
@@ -46,7 +47,7 @@ async function visit(t, options = {}) {
   return page;
 }
 
-test("the two download links identify the same development preview", async t => {
+test("the two download links identify the same notarized stable build without JavaScript", async t => {
   const page = await visit(t, { javaScriptEnabled: false });
   assert.equal(await page.locator("h1").count(), 1);
   assert.equal(await page.locator("#phrase").textContent(), examples[0]);
@@ -56,12 +57,18 @@ test("the two download links identify the same development preview", async t => 
   const urls = await page.locator('a[href$=".dmg"]').evaluateAll(links => links.map(link => link.href));
   assert.equal(urls.length, 2);
   assert.equal(urls[0], urls[1]);
-  assert.match(urls[0], /^https:\/\/github\.com\/gAmUssA\/talk-dirty-to-me\/releases\/download\/v(\d+\.\d+\.\d+-preview\.\d+)\/TalkDirtyToMe-\1-arm64\.dmg$/);
+  assert.match(urls[0], /^https:\/\/github\.com\/gAmUssA\/talk-dirty-to-me\/releases\/download\/v(\d+\.\d+\.\d+)\/TalkDirtyToMe-\1-arm64\.dmg$/);
   const version = urls[0].split("/").at(-2);
   const notes = "https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/" + version;
   assert.equal(await page.getByRole("link", { name: "Release notes and checksum" }).getAttribute("href"), notes);
   assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
-  assert.match(await page.locator("#caution").textContent(), /may block/);
+  const primary = page.getByRole("link", { name: "Download for Mac" });
+  assert.equal(await primary.getAttribute("href"), urls[0]);
+  assert.equal(await primary.getAttribute("aria-describedby"), "requirements release");
+  assert.match(await page.locator("#requirements").textContent(), /Apple silicon · macOS 15 or later · \d+\.\d MB/);
+  assert.equal(await page.locator("#release").textContent(), version.slice(1) + " · Notarized by Apple");
+  assert.doesNotMatch(await page.locator('meta[name="description"]').getAttribute("content"), /preview/i);
+  assert.doesNotMatch(await page.locator("body").textContent(), /xattr|quarantine|Apple Development|download preview|isn’t notarized/i);
   assert.equal(await page.locator('a[href="https://github.com/anomalyco/hex#readme"]').count(), 1);
   assert.equal(await page.locator(".styles .switch").isVisible(), false);
   assert.deepEqual(await page.locator(".output:visible").allTextContents(), styles.map(([, text]) => text));
@@ -113,30 +120,57 @@ test("link previews use a public JPEG that matches the static metadata", async t
   assert.ok(bytes.length < 1_000_000);
 });
 
-test("the optional quarantine command checks just the linked DMG and matches the README", async t => {
+test("preview migration explains the cask conflict without changing either install command", async t => {
   const page = await visit(t, { javaScriptEnabled: false });
-  const details = page.locator(".local-test");
+  const migration = page.locator("#from-preview");
+  await migration.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  const text = await migration.innerText();
+  assert.match(text, /Quit Talk Dirty to Me/);
+  assert.match(text, /Applications/);
+  assert.match(text, /Microphone and Accessibility/);
+  assert.match(text, /imports.*preferences.*once/);
+  assert.match(text, /model folder/);
+  assert.deepEqual(await migration.locator("code").allTextContents(), ["brew update", removePreview]);
+  assert.equal(await migration.locator("button").count(), 0);
+  assert.equal(await page.locator('[data-command="Homebrew"] code').textContent(), command);
+  assert.equal(await page.locator('[data-command="Upgrade"] code').textContent(), upgrade);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
+test("the optional checksum verifies only the stable DMG and agrees with the README", async t => {
+  const page = await visit(t, { javaScriptEnabled: false });
+  const details = page.locator(".verify");
   const code = details.locator("pre code");
   assert.equal(await code.isVisible(), false);
   await details.locator("summary").focus();
   await page.keyboard.press("Enter");
   assert.equal(await code.isVisible(), true);
-  assert.match(await details.textContent(), /skips a macOS safety check/);
+  assert.match(await details.textContent(), /SHA-256/);
+  assert.match(await details.textContent(), /OK/);
   const download = await page.locator('a[href$=".dmg"]').first().getAttribute("href");
   const name = download.split("/").at(-1);
   const snippet = await code.textContent();
   const lines = snippet.split("\n").map(line => line.trim());
-  assert.equal(lines.length, 6);
+  assert.equal(lines.length, 5);
   assert.match(lines[2], /^sha256=[a-f0-9]{64}$/);
   assert.deepEqual(lines, [
     "(",
     'dmg="$HOME/Downloads/' + name + '"',
     lines[2],
-    `printf '%s  %s\\n' "$sha256" "$dmg" | shasum -a 256 -c - &&`,
-    'xattr -d com.apple.quarantine "$dmg"',
+    `printf '%s  %s\\n' "$sha256" "$dmg" | shasum -a 256 -c -`,
     ")",
   ]);
   const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  assert.doesNotMatch(readme, /xattr|quarantine|releases\/(?:download|tag)\/v[\d.]+-preview/i);
+  assert.ok(readme.includes("\n" + command + "\n"));
+  const migration = readme.split("\n").find(line => line.includes(removePreview));
+  assert.deepEqual(Array.from(migration.matchAll(/`([^`]+)`/g), match => match[1]), ["brew update", removePreview]);
+  assert.ok(readme.includes("](" + download + ".sha256)"));
+  assert.equal(await details.locator("a").getAttribute("href"), download + ".sha256");
   assert.ok(readme.includes("\n" + snippet + "\n"));
   assert.ok(readme.includes("](" + download + ")"));
   assert.ok(readme.includes("`" + upgrade + "`"));
@@ -145,7 +179,9 @@ test("the optional quarantine command checks just the linked DMG and matches the
     assert.ok(download.startsWith(release));
     const image = await page.request.get(download, { timeout: 60000 });
     assert.equal(image.status(), 200);
-    const hash = createHash("sha256").update(await image.body()).digest("hex");
+    const bytes = await image.body();
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    assert.ok((await page.locator("#requirements").textContent()).endsWith((bytes.length / 1e6).toFixed(1) + " MB"));
     assert.equal(lines[2], "sha256=" + hash);
     const checksum = await page.request.get(download + ".sha256");
     assert.equal(checksum.status(), 200);
@@ -267,6 +303,8 @@ test("the install guide separates pending text, Copy Last and optional local His
   const guide = await page.locator("#install .first-try").innerText();
   assert.match(guide, /Check Editor/);
   assert.match(guide, /app name/);
+  assert.match(guide, /Safari.*Allow temporary paste/);
+  assert.match(guide, /[Pp]assword fields block recording/);
   const recovery = await page.locator("#install .recovery").innerText();
   assert.match(recovery, /Copy Text/);
   assert.match(recovery, /Copy Last Dictation.*ten minutes/);
@@ -296,7 +334,7 @@ test("all example text and controls fit across phone, tablet and desktop layouts
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
         return {
           width: document.documentElement.scrollWidth,
-          menu: rect(".brand").right <= rect("nav").left,
+          menu: rect(".brand").right + 12 <= rect("nav").left,
           replay: rect(".sheet").bottom <= rect(".replay").top,
           focus: document.querySelector("input:checked") === document.activeElement,
           motion: document.getAnimations().length,
@@ -307,9 +345,9 @@ test("all example text and controls fit across phone, tablet and desktop layouts
   }
 });
 
-test("the optional test command copies the full check only on request", async t => {
+test("the optional verification command copies the full check only on request", async t => {
   const page = await visit(t, { viewport: { width: 320, height: 820 } });
-  const details = page.locator(".local-test");
+  const details = page.locator(".verify");
   const brew = page.locator('[data-command="Homebrew"]');
   await page.evaluate(() => {
     window.copies = [];
@@ -318,13 +356,13 @@ test("the optional test command copies the full check only on request", async t 
     });
   });
   await details.locator("summary").click();
-  const button = details.getByRole("button", { name: "Copy test command" });
+  const button = details.getByRole("button", { name: "Copy checksum command" });
   const text = await details.locator("pre code").textContent();
   assert.deepEqual(await page.evaluate(() => window.copies), []);
   await button.focus();
   await page.keyboard.press("Enter");
   assert.deepEqual(await page.evaluate(() => window.copies), [text]);
-  assert.equal(await details.getByRole("status").textContent(), "Test command copied.");
+  assert.equal(await details.getByRole("status").textContent(), "Checksum command copied.");
   assert.equal(await brew.getByRole("status").textContent(), "");
   await brew.getByRole("button").click();
   assert.deepEqual(await page.evaluate(() => window.copies), [text, command]);
@@ -356,7 +394,8 @@ test("the upgrade command is separate from installation and copies only on reque
     await page.setViewportSize({ width, height: 960 });
     assert.deepEqual(await page.locator(".command code span").evaluateAll(parts =>
       parts.map(part => [part.textContent, part.getClientRects().length])
-    ), [["--cask", 1], ["--cask", 1]]);
+    ), [["--cask", 1], ["gamussa/", 1], ["talk-dirty-to-me/", 1], ["talk-dirty-to-me", 1],
+        ["--cask", 1], ["talk-dirty-to-me", 1]]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
   await page.setViewportSize({ width: 320, height: 960 });

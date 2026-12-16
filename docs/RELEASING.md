@@ -15,7 +15,7 @@ make verify check-package check-release DISTRIBUTION=stable
 
 The first command unpacks the same checksum-pinned tools as CI into a new temporary directory. The two builds share a local output path. The last one writes `dist/TalkDirtyToMe-local-arm64.dmg`, its checksum and the tested ZIP. Both use ad hoc signing. Use `make stop` to quit a local build and `make reset` to clean Xcode products without touching the model directory.
 
-The tests use isolated Git repositories, Homebrew's parser, a real read-only image, recorded API shapes and disposable test signatures. A simulated accepted submission exercises parsing only. The local notarization target and the protected signing job can both prove Apple's acceptance. Only the protected workflow publishes a stable release and verifies the public cask.
+The tests use isolated Git repositories, Homebrew's parser, a real read-only image, recorded API shapes and disposable test signatures. A simulated accepted submission exercises parsing only. The local notarization target and the protected signing job can both prove Apple's acceptance. Use the protected workflow to publish stable releases and verify the public cask. [Build 44](adr/0064-local-signing-for-build-44.md) had a one-time exception.
 
 ## Check the installer in Finder
 
@@ -109,14 +109,14 @@ gh secret set HOMEBREW_TAP_TOKEN --env homebrew -R "$repo"
 ## Publish a stable version
 
 1. Add a Markdown fragment in `changelog.d/` with a `bump` field and a section with bullets. Merge through a green pull request. Keep the last release's fragments in Git.
-2. Choose a higher stable numeric version such as `0.1.0`. Run the workflow on main. The version becomes the marketing version. The GitHub run number becomes the build number. No advance tag is necessary.
+2. Choose a higher stable numeric version, for example `0.1.1` after `0.1.0`. Run the workflow on main. The version becomes the marketing version. The GitHub run number becomes the build number. No advance tag is necessary.
 3. Confirm tests, archive SHA-256 and the target commit before approving signing. The job signs nested code first, submits the zipped app to Apple and staples the app. It then signs, submits and staples the DMG. Both Apple submissions must return `Accepted`. The signing job deletes its temporary keychain and key files on exit.
 4. The publisher compares every uploaded draft asset with the verified files before publishing. It checks the tag and downloads the DMG, checksum and optional signed feed anonymously. It checks the latest feed against the same bytes. The cask pull request only updates `Casks/talk-dirty-to-me.rb`. A separate runner installs the public cask into a temporary Applications folder and checks the bundle, entitlements, update configuration, team and notarization ticket.
-5. Confirm the release and install job on that run. For a hands-on test, use a clean Mac, download both files in [Releases](https://github.com/gAmUssA/talk-dirty-to-me/releases), run `shasum -a 256 -c TalkDirtyToMe-0.1.0-arm64.dmg.sha256` with the actual version, install and open the app, and follow the [live checks](VALIDATION.md). Test Homebrew separately.
+5. Confirm the release and install job on that run. For a hands-on test, use a clean Mac, download both files in [Releases](https://github.com/gAmUssA/talk-dirty-to-me/releases), run `shasum -a 256 -c TalkDirtyToMe-0.1.1-arm64.dmg.sha256` with the actual version, install and open the app, and follow the [live checks](VALIDATION.md). Test Homebrew separately.
 
 ## Recovery
 
-- No identity, permission or key. Correct the matching environment. The local build cannot be promoted to stable.
+- No identity, permission or key. Correct the matching environment. Keep local rehearsals separate from publication. [ADR 0064](adr/0064-local-signing-for-build-44.md) records the one-time use of the tested release archive for 0.1.0 (44). Do not rerun that failed job after publication.
 - Apple rejected a submission or the wait timed out. Check `xcrun notarytool history` and `xcrun notarytool log` with a local credential profile. [Apple's troubleshooting guide](https://developer.apple.com/documentation/security/resolving-common-notarization-issues) explains signing and ticket checks.
 - The branch advanced during review. Run from the new main commit. The old job stops before publication.
 - A verified upload stalled. **Re-run failed jobs** on the same run to reuse the signed image for up to seven days. A complete matching draft can resume. Inspect incomplete drafts before removing one. A conflicting published asset requires a new version.
@@ -129,6 +129,10 @@ A preview with a suffix such as `-preview.1` is a separate GitHub prerelease. It
 
 The stable pipeline ignores prerelease tags and checks the Apple Developer ID certificate chain. It never promotes a preview. See [ADR 0041](adr/0041-macos-distribution.md) and [ADR 0042](adr/0042-release-and-cask.md).
 
-For the [local preview instructions](../README.md#install-the-preview), keep the disk image name and SHA-256 in the release notes, product page and README identical. Check both against the published preview and the separate Homebrew cask. [ADR 0048](adr/0048-preview-quarantine.md) limits the optional quarantine command to that one disk image. Never apply it during acceptance testing. Remove the command when switching to a stable download.
+## Update the public download
+
+After the clean cask install passes, match the version, image name and SHA-256 in the [installation guide](../README.md#install-on-your-mac) and product page to the public release. Check the size on the page against the public DMG. Verify the checksum against an independent download and the stable cask. A separate signing rehearsal produces a different signature and digest.
+
+Keep the [preview-only workaround](adr/0048-preview-quarantine.md) out of stable instructions. Verify both notarization tickets and leave Gatekeeper enabled.
 
 Run the [browser tests](../README.md#development) from `Tests/Site` before release. After deployment, `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` also downloads the public DMG and checksum, verifies the advertised digest and checks that the image for shared links decodes at the dimensions in the page metadata. The tests never execute commands from the page.

@@ -1,11 +1,11 @@
 ---
 # talk-dirty-to-me-7kjt
 title: Verify GitHub signing and Homebrew release readiness
-status: in-progress
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-16T06:28:20Z
-updated_at: 2026-12-16T06:34:09Z
+updated_at: 2026-12-16T13:29:01Z
 ---
 
 Confirm the approved signing setup for the first hosted stable build using ADRs 0041, 0042 and 0059. Keep credential values and notarization logs out of the repository.
@@ -14,7 +14,7 @@ Confirm the approved signing setup for the first hosted stable build using ADRs 
 - [x] Verify the proposed release version, source and cask contracts against main.
 - [x] Confirm that the companion tap has a dedicated credential in the Homebrew environment.
 - [ ] Verify the protected signing run and both Apple submissions.
-- [ ] Verify the public release, matching cask digest and clean install after approval.
+- [x] Verify the public release, matching cask digest and clean install after approval.
 
 All five expected Apple secret names are present in the signing environment. The repository team ID matches the notarized test build. Both deployment environments allow only main. Signing requires owner review. These checks prove configuration presence only.
 
@@ -25,3 +25,21 @@ Offline checks passed for notarization (37), publishing (32) and release metadat
 The owner added HOMEBREW_TAP_TOKEN in the protected Homebrew environment. Its value and permissions remain private. The release workflow will confirm access before publishing the DMG.
 
 Rehearsed the stable notes with scripts/release-notes.sh 0.1.0. The 23 fragments now explain the switch from the Homebrew preview and the default History setting. Removed outdated preview instructions and clarified that the signed update feed is optional.
+
+PR #20 merged into 76bba7f. The independent main push (run 49742217570) passed 129 core tests, 73 preview and 75 stable integration tests and 182 distribution checks. Workflow dispatch 49742266903 requested 0.1.0 build 40 from that commit. Signing and public installation require separate proof.
+
+Build 40 passed all matching tests before signing. Checked its 21,237,641-byte GitHub artifact against the published artifact digest, unpacked it and ran check_app with the stable configuration. The tested archive contains 0.1.0 (40) for Apple silicon, minimum macOS 15.0, io.gamov.TalkDirtyToMe, Sparkle without a feed, the Metal library and the expected entitlements. The signing environment requires gAmUssA to review https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49742266903. The signing input expires at 2026-12-17T07:56:18Z. This is a build check only.
+
+The owner reported a cross-application Secure Input false positive on Preview 8 before authorizing build 40. The pending dispatch was canceled before signing. No Apple signing or publication ran for that candidate. A fresh protected run on the corrected main commit is required after talk-dirty-to-me-wy0k. The stable download promotion remains on hold.
+
+Local candidate 13 from 9785224 passed 140 core tests, 73 preview and 75 stable integration tests, 182 distribution checks and all strict linters. The older local signing request for build 12 stopped before any Apple submission to include the Safari delivery fix. The earlier notarized rehearsal remains separate from hosted release evidence.
+
+PR #21 merged at 40fdd2e after Mac runs 49759275224 and 49762032393 passed. The latest head passed all 140 core, 73 preview, 75 stable and 182 distribution checks. Workflow dispatch 49772091168 requests build 44 of 0.1.0 at the merged commit. The prior build 40 never passed the signing gate.
+
+The main push 49771971371 and dispatch 49772091168 both passed every build check with 140 core, 73 preview, 75 stable and 182 release tests on 40fdd2e. Downloaded GitHub artifact 16987632247 (21,243,992 bytes), validated its file list and matched SHA-256 2dfb117527af8b7cd5560b1bb54544e71704869ded062e959c8e9664e3ed7d24. The tested inner ZIP hashes to 7711d5eba22dbb766db29424c123361b6604cdb070fc4e515c7c90141915ae95. check_app passed on the unpacked io.gamov.TalkDirtyToMe 0.1.0 (44) app for macOS 15 or later on Apple silicon. The executable contains both editor updates and links Sparkle 2.11.0 with no feed or public key. Signing requires the owner's review. Neither archive hash is a public DMG hash.
+
+Build 44 attempt 1 received the owner's approval. The signing job stopped at import of the Developer ID PKCS#12 with a passphrase error. No Apple request, public release or cask update ran. The artifact is available for a failed-job rerun. Resolve the matching export and password through a private, local validation before retrying. Keep credentials out of source and diagnostic logs.
+
+The owner explicitly deferred hosted signing after the first attempt and requested local signing for 0.1.0. Leave the protected credentials and workflow unchanged. On a future release, verify the PKCS#12 and its export password together, then use a fresh build number. Do not rerun build 44 after publishing the locally signed release.
+
+Public installation was verified separately in talk-dirty-to-me-8th4. The protected signing check stays open for a future version. The owner approved local signing of build 44. The protected secret values, deployment rules and workflows were left unchanged.
