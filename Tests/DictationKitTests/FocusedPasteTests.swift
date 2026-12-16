@@ -117,7 +117,8 @@ private final class PasteSession {
         (session.focus(container: session.pane), changed),
         (session.focus(location: 1), changed),
         (.unavailable(.accessibility), .accessRequired),
-        (.secure, .blocked)
+        (.secure, .blocked),
+        (.unverifiedSecureInput, .blocked)
     ]
     for read in [2, 3] {
         for (focus, expected) in cases {
@@ -128,6 +129,65 @@ private final class PasteSession {
             #expect(session.events == 0)
         }
     }
+}
+
+@Test @MainActor func secureInputTransitionsStopPasteBeforeAndAfterPreparingTheClipboard() {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    #expect(session.board.setString("original", forType: .string))
+    let plain = session.focus()
+    let guarded = PasteSession.Focus.checkingSecureInput({ true }, inspect: { _ in plain })
+    guard case .found(let field) = guarded else {
+        Issue.record("A verified terminal that omits the range should remain eligible")
+        return
+    }
+    #expect(field.secureInputActive)
+    for (initial, change) in [(plain, guarded), (guarded, plain)] {
+        for step in [2, 3] {
+            session.reads = 0
+            session.onRead = { $0 < step ? initial : change }
+            #expect(session.send("Do not paste") == .blocked)
+            #expect(session.reads == step)
+            #expect(session.events == 0)
+            #expect(!session.service.pasteInFlight)
+            #expect(session.board.string(forType: .string) == "original")
+        }
+    }
+}
+
+@Test @MainActor func unresolvedSecureInputCannotBecomeManualCopyOrPretendToBeAPasswordField() {
+    let session = PasteSession()
+    defer { session.board.releaseGlobally() }
+    let service = session.service
+    let version = session.board.changeCount
+    session.onRead = { _ in .unverifiedSecureInput }
+    let check = service.editorStatus(allowPaste: true, includingApplication: true)
+    #expect(check == .unverifiedSecureInput)
+    #expect(check.message.contains("macOS Secure Input"))
+    #expect(!check.message.contains("secure fields"))
+    let blocked = service.capture()
+    #expect(blocked.recordingBlock == check)
+    #expect(blocked.checkingApplication(unchanged: false).recordingBlock == check)
+    #expect(TextInsertionService.Destination.secure.checkingApplication(unchanged: false).recordingBlock == .secure)
+    #expect(blocked.plan(allowPaste: true) == .blocked)
+    #expect(session.send("discard") == .blocked)
+    #expect(TextInsertionService.manualResult(when: blocked) == .blocked)
+    #expect(TextInsertionService.manualResult(for: blocked, when: .manual) == .blocked)
+    let pane = session.focus()
+    session.onRead = { _ in .checkingSecureInput({ true }, inspect: { _ in pane }) }
+    let target = service.capture()
+    #expect(target.recordingBlock == nil)
+    #expect(target.checkingApplication(unchanged: true).isTerminalPane)
+    #expect(target.checkingApplication(unchanged: false).recordingBlock == .unverifiedSecureInput)
+    #expect(TextInsertionService.manualResult(when: target) == .blocked)
+    session.onRead = nil
+    let changed = service.capture().checkingApplication(unchanged: false)
+    guard case .unavailable(.changed) = changed else {
+        Issue.record("Ordinary focus changes should still allow manual copy")
+        return
+    }
+    #expect(session.events == 0)
+    #expect(session.board.changeCount == version)
 }
 
 @Test @MainActor func anotherClipboardOwnerStopsCommandVAndKeepsItsCopy() throws {
@@ -234,16 +294,22 @@ private final class PasteSession {
     }
 }
 
-@Test(.timeLimit(.minutes(1))) @MainActor func secureFocusAfterPasteForgoesRecovery() async throws {
+@Test(.timeLimit(.minutes(1)), arguments: ["password", "uncertain", "changed"])
+@MainActor func secureFocusAfterPasteForgoesRecovery(_ reason: String) async throws {
     let session = PasteSession()
     defer { session.board.releaseGlobally() }
     #expect(session.board.setString("before", forType: .string))
     let (reads, completion) = AsyncStream.makeStream(of: Int.self)
+    let pane = session.focus()
     session.onRead = { count in
         guard count == 4 else { return nil }
         completion.yield(count)
         completion.finish()
-        return .secure
+        switch reason {
+        case "password": return .secure
+        case "uncertain": return .unverifiedSecureInput
+        default: return .checkingSecureInput({ true }, inspect: { _ in pane })
+        }
     }
     let service = session.service
     let result = service.deliver(

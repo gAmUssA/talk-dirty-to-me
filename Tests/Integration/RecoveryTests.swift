@@ -86,6 +86,8 @@ import Testing
     _ = output.feedback(for: Transcript("Please keep this."), outcome: .accessRequired)
     #expect(!output.start(UUID(), practice: false) { .secure })
     #expect(output.pending == "Please keep this.")
+    #expect(!output.start(UUID(), practice: false) { .unverifiedSecureInput })
+    #expect(output.pending == "Please keep this.")
 }
 
 @MainActor @Test func menuWarnsAboutAnUncertainPasteWithoutExposingTheText() throws {

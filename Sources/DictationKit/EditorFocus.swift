@@ -20,12 +20,15 @@ public enum EditorIssue: Equatable, Sendable {
 public enum EditorCheck: Equatable, Sendable {
     case ready(String)
     case secure
+    case unverifiedSecureInput
     case unavailable(EditorIssue)
 
     public var message: String {
         switch self {
         case .ready(let message): message
-        case .secure: "Secure input is active. Dictation is blocked."
+        case .secure: "Dictation is blocked in secure fields."
+        case .unverifiedSecureInput:
+            "macOS Secure Input prevented a field check. Finish password entry and check Accessibility access."
         case .unavailable(let issue): issue.message
         }
     }
@@ -36,6 +39,7 @@ struct FocusedEditor<Element: Equatable> {
     let window: Element?
     let state: FieldState
     let canReplaceSelection: Bool
+    var secureInputActive = false
 
     func sameControl(as other: Self) -> Bool {
         element == other.element && window == other.window
@@ -60,6 +64,7 @@ struct FocusedEditor<Element: Equatable> {
 enum FocusResult<Element: Equatable> {
     case found(FocusedEditor<Element>)
     case secure
+    case unverifiedSecureInput
     case unavailable(EditorIssue)
 }
 
@@ -69,7 +74,7 @@ struct EditorFocus<Element: Equatable> {
     let belongsToApp: (Element) -> Bool
     let link: (Element, String) -> Element?
     let read: (Element) -> ControlSnapshot<Element>?
-    let selection: (Element) -> EditorSelection?
+    let selection: (Element, _ webText: Bool) -> EditorSelection?
     var host: EditorProcess.Host = .editor
 
     func resolve(
@@ -148,7 +153,8 @@ struct EditorFocus<Element: Equatable> {
                 if role == kAXGroupRole { continue }
                 break
             }
-            guard let input = selection(node.element) else { return .unavailable(.inaccessible) }
+            let webText = standard && path.contains { $0.control.role == "AXWebArea" }
+            guard let input = selection(node.element, webText) else { return .unavailable(.inaccessible) }
             if !standard, input.editable != true, role != kAXGroupRole || input.writesSelection != true {
                 if role == kAXGroupRole { continue }
                 break
@@ -158,7 +164,9 @@ struct EditorFocus<Element: Equatable> {
                 protected: node.control.protected, customEditor: !standard, host: host,
                 rangeOmitted: input.rangeOmitted)
             if state.terminalPane && index != 0 { return .unavailable(.focus) }
-            if let issue = eligibility(state, input: input, window: window) { return .unavailable(issue) }
+            if let issue = eligibility(state, input: input, window: window, webText: webText) {
+                return .unavailable(issue)
+            }
             return .found(
                 FocusedEditor(
                     element: node.element, window: window, state: state,
@@ -168,8 +176,12 @@ struct EditorFocus<Element: Equatable> {
         return .unavailable(.focus)
     }
 
-    private func eligibility(_ state: FieldState, input: EditorSelection, window: Element?) -> EditorIssue? {
+    private func eligibility(
+        _ state: FieldState, input: EditorSelection, window: Element?, webText: Bool
+    ) -> EditorIssue? {
         guard input.enabled != false else { return .readOnly }
+        // WebKit can advertise writable selected text even in a read-only input.
+        if webText && input.editable == nil && input.writesValue == false { return .readOnly }
         if state.terminalPane || host == .spotlight {
             guard window != nil, !state.customEditor else { return .inaccessible }
         }

@@ -4,7 +4,7 @@ import Testing
 
 @testable import DictationKit
 
-private struct AccessibilityTree {
+struct AccessibilityTree {
     typealias Control = ControlSnapshot<String>
     var controls = [
         "field": Control(role: kAXTextAreaRole, subrole: nil, protected: false, parent: "window"),
@@ -27,7 +27,7 @@ private struct AccessibilityTree {
                 return key == kAXFocusedUIElementAttribute ? links[origin] : nil
             },
             read: { controls[$0] },
-            selection: { selections[$0] }, host: host)
+            selection: { element, _ in selections[element] }, host: host)
         return reader.resolve(pid: 77, application: "app", system: "system", systemFocus: links["system"])
     }
 

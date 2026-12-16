@@ -97,6 +97,7 @@ public final class TextInsertionService {
     public enum Destination {
         case editable(Target)
         case secure
+        case unverifiedSecureInput
         case manual
         case unavailable(EditorIssue)
 
@@ -107,7 +108,7 @@ public final class TextInsertionService {
 
         @MainActor public func plan(allowPaste: Bool) -> DeliveryPlan {
             switch self {
-            case .secure: return .blocked
+            case .secure, .unverifiedSecureInput: return .blocked
             case .manual, .unavailable: return .copyOnly
             case .editable(let target):
                 let direct = target.editor.canReplaceSelection && !target.state.terminalPane
@@ -148,6 +149,7 @@ public final class TextInsertionService {
             else { return .ready(message) }
             return .ready("\(name) · \(message)")
         case .secure: return .secure
+        case .unverifiedSecureInput: return .unverifiedSecureInput
         case .unavailable(let issue): return .unavailable(issue)
         }
     }
@@ -155,6 +157,7 @@ public final class TextInsertionService {
     public func capture() -> Destination {
         switch foreground() {
         case .secure: .secure
+        case .unverifiedSecureInput: .unverifiedSecureInput
         case .unavailable(let issue): .unavailable(issue)
         case .found(let editor): .editable(Target(editor: editor))
         }
@@ -166,8 +169,10 @@ public final class TextInsertionService {
     }
 
     private func check(_ target: Target) -> Validation {
-        switch capture() {
-        case .secure: return .stop(.blocked)
+        let destination = capture()
+        guard destination.secureInputActive == target.editor.secureInputActive else { return .stop(.blocked) }
+        switch destination {
+        case .secure, .unverifiedSecureInput: return .stop(.blocked)
         case .editable(let current)
         where target.state.allows(
             current.state, sameElement: target.editor.sameControl(as: current.editor)
@@ -179,7 +184,9 @@ public final class TextInsertionService {
     }
 
     static func manualResult(for original: Destination = .manual, when current: Destination) -> InsertionResult {
-        if case .secure = current { return .blocked }
+        guard original.recordingBlock == nil, current.recordingBlock == nil,
+            original.secureInputActive == current.secureInputActive
+        else { return .blocked }
         if case .unavailable(.accessibility) = current { return .accessRequired }
         if case .unavailable(.accessibility) = original {
             return .manual("Typing access changed. Copy this result and start again at your cursor.")
@@ -191,8 +198,10 @@ public final class TextInsertionService {
     private enum Confirmation { case inserted, secure, checkPaste, unchanged, uncertain }
 
     private func confirmation(_ target: Target, utf16Count: Int) -> Confirmation {
-        switch capture() {
-        case .secure: return .secure
+        let destination = capture()
+        guard destination.secureInputActive == target.editor.secureInputActive else { return .secure }
+        switch destination {
+        case .secure, .unverifiedSecureInput: return .secure
         case .editable(let current):
             let same = target.editor.sameControl(as: current.editor)
             if target.state.confirmsInsertion(in: current.state, sameElement: same, utf16Count: utf16Count) {
@@ -261,7 +270,7 @@ public final class TextInsertionService {
         _ text: String, to destination: Destination, allowPaste: Bool,
         confirmedPaste: (@MainActor () -> Void)?, report: @escaping @MainActor (PasteIssue) -> Void
     ) -> Submission {
-        if case .secure = destination { return .resolved(.blocked) }
+        if destination.recordingBlock != nil { return .resolved(.blocked) }
         guard case .editable(let original) = destination else {
             return .resolved(Self.manualResult(for: destination, when: capture()))
         }
@@ -342,4 +351,24 @@ public final class TextInsertionService {
 
     public func copy(_ text: String) throws { try clipboard.copy(text) }
     public func restore() throws { try clipboard.restore() }
+}
+
+extension TextInsertionService.Destination {
+    public func checkingApplication(unchanged: Bool) -> Self {
+        guard !unchanged, recordingBlock == nil else { return self }
+        return secureInputActive ? .unverifiedSecureInput : .unavailable(.changed)
+    }
+
+    public var recordingBlock: EditorCheck? {
+        switch self {
+        case .secure: .secure
+        case .unverifiedSecureInput: .unverifiedSecureInput
+        case .manual, .unavailable, .editable: nil
+        }
+    }
+
+    fileprivate var secureInputActive: Bool {
+        guard case .editable(let target) = self else { return false }
+        return target.editor.secureInputActive
+    }
 }
