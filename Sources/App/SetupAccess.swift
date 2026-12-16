@@ -76,7 +76,7 @@ struct SetupAccess: View {
             }
             .guideInset()
             HStack {
-                Label("No saved audio or transcript history", systemImage: "lock")
+                Label("Audio stays in memory. Text history is optional.", systemImage: "lock")
                     .foregroundStyle(GuideColor.detail)
                 Spacer()
                 Button("Refresh Devices") { preferences.refresh() }

@@ -6,6 +6,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case setup = "Setup Guide"
     case overview = "Overview"
     case dictation = "Dictation"
+    case history = "History"
     case profiles = "Profiles"
     case vocabulary = "Vocabulary"
     case models = "AI Models"
@@ -18,6 +19,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .setup: "sparkles"
         case .overview: "waveform"
         case .dictation: "keyboard"
+        case .history: "clock.arrow.circlepath"
         case .profiles: "slider.horizontal.3"
         case .vocabulary: "text.book.closed"
         case .models: "cpu"
@@ -145,6 +147,8 @@ struct SettingsView: View {
             OverviewView(coordinator: coordinator, navigation: navigation).disabled(locked)
         case .dictation:
             DictationSettings(preferences: preferences).disabled(locked)
+        case .history:
+            HistorySettings(coordinator: coordinator).id(navigation.windowSession)
         case .profiles:
             ProfileSettings(coordinator: coordinator, navigation: navigation)
                 .id(navigation.windowSession)
@@ -158,7 +162,8 @@ struct SettingsView: View {
         case .storage:
             StorageSettings(coordinator: coordinator).disabled(coordinator.busy)
         case .privacy:
-            PrivacySettings(preferences: preferences).disabled(locked)
+            PrivacySettings(preferences: preferences, showHistory: { navigation.page = .history })
+                .disabled(locked)
         }
     }
 
@@ -206,7 +211,7 @@ struct SettingsHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
-            Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(text).foregroundStyle(.primary.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 25)

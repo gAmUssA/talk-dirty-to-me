@@ -1,6 +1,6 @@
 # Local data contracts
 
-The application stores configuration and model files. It keeps microphone samples, text, target fields and clipboard backups in process memory. A manual copy exports the result to this Mac’s clipboard. Temporary paste uses a checked lease described in [ADR 0011](../../docs/adr/0011-clipboard-lease.md).
+The application stores configuration and model files. It keeps microphone samples, target fields and clipboard backups in process memory. Text stays in memory unless the user enables [History](#dictation-history) or exports a result. A manual copy exports the result to this Mac’s clipboard. Temporary paste uses a checked lease described in [ADR 0011](../../docs/adr/0011-clipboard-lease.md).
 
 ## Schema compatibility
 
@@ -28,7 +28,7 @@ The `preferences` object has these required keys except where marked optional.
 
 The [GigaAM decoder](../../docs/adr/0037-static-gigaam-runtime.md) uses the [language choice](../../docs/adr/0021-language-choice.md) as an optional hint. Automatic means Multilingual without a hint. GigaAM preserves the stored `splitAtPauses` choice for other engines. Its [long-recording policy](../../docs/adr/0038-gigaam-long-recordings.md) is independent of this setting. A GigaAM selection requires at least revision 4.
 
-[Copy Last](../../docs/adr/0053-copy-last.md) requires at least revision 5. Earlier records load with it disabled. Disable it and remove saved spellings to return to revision 3 or 4. Switch away from GigaAM as well for revision 3. The recent phrase, expiry and consent token exist only in memory. The token changes when the user clears the phrase or changes consent. Pending Copy is independent. Neither phrase is serialized.
+[Copy Last](../../docs/adr/0053-copy-last.md) requires at least revision 5. Earlier records load with it disabled. Disable it and remove saved spellings to return to revision 3 or 4. Switch away from GigaAM as well for revision 3. The recent phrase, expiry and consent token exist only in memory. The token changes when the user clears the phrase or changes consent. Pending Copy is independent. Neither slot is serialized. A separate History opt-in allows the same final text to be saved independently.
 
 [Vocabulary](../../docs/adr/0054-personal-vocabulary.md) requires at least revision 6. Older records have no list. The required `enabled` Boolean controls application. The `entries` array holds 1–64 explicit names. Each object has a required `spelling` and an optional `heardAs` string. Both fields use at most 6 words, 64 characters and 256 UTF-8 bytes. They require a letter and allow alphanumeric words with internal dots and hyphens and a trailing `++` or `#`. Saving normalizes Unicode and separates words with a single ASCII space. Reject invalid or repeated names and aliases on both input and decode, ignoring case and preserving accents. The lookup table is derived in memory. Its keys, unsaved drafts, test phrases and Practice samples are never serialized.
 
@@ -41,6 +41,14 @@ Before a downgrade remove features unsupported by the older version, starting wi
 Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` to true. It records tour completion independently of permission, drive or model readiness. Closing the window leaves the flag unchanged. Step navigation, the initial drive check, shortcut rehearsal and practice output are transient. See [ADR 0031](../../docs/adr/0031-first-run-guide.md), [ADR 0032](../../docs/adr/0032-practice-destination.md) and [ADR 0033](../../docs/adr/0033-first-volume-check.md).
 
 Keep the record until reset or removal. Microphone and Accessibility consent, system model status and login item state always come from macOS.
+
+### Dictation history
+
+`HistoryStore` owns `~/Library/Application Support/Talk Dirty to Me/History/archive` and its format. The path is independent of model settings. Only an explicit opt-in creates it. Absence means off for new installs and upgrades. A single app holds the writer lock. The private folder uses mode 0700, requests backup exclusion and contains the lock and an atomically replaced 0600 file. A separate non-synchronizing Keychain item supplies a 256-bit key. The archive holds the combined AES-GCM nonce, ciphertext and authentication tag of a binary property list. No plaintext index exists.
+
+The root requires integer `schema_version` 1, `retention` (hour, day or week), Boolean `paused` and `entries`, newest first. Each entry requires integer `schema_version` 1, unique request UUID `id`, property-list dates `createdAt` and `expiresAt`, and `text` (nonblank, at most 16 KiB in UTF-8). Reject invalid dates, conflicting IDs and more than 100 entries. There is no previous format to migrate. An unreadable archive or unknown revision blocks reads and writes until retry with a compatible key and app, or explicit deletion. Only HistoryStore may migrate future revisions. Older previews ignore this file and cannot expire its contents.
+
+The coordinator grants each non-Practice recording one opportunity to save while enabled and unpaused. Confirmation or successful manual copy submits the final text and request ID. Pause, clear and disable revoke outstanding consent. Check expiry before display and copy, on reload and while running. Entries expire at the earlier of the saved deadline and the current retention limit from recording start. A backwards clock never exposes a future entry. Delete removes the selected record. Clear All removes all entries while preserving retention and pause. Turn Off deletes the archive and removes its key. None of these actions changes Copy Last, pending Copy or the clipboard. See [ADR 0058](../../docs/adr/0058-encrypted-dictation-history.md).
 
 ### Model location
 

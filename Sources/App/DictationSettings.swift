@@ -76,6 +76,7 @@ struct StylePicker: View {
 
 struct PrivacySettings: View {
     let preferences: PreferencesController
+    var showHistory: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -114,7 +115,7 @@ struct PrivacySettings: View {
                 }
                 Section("On this Mac") {
                     Label("Up to 60 seconds per recording", systemImage: "timer")
-                    Label("No audio or transcripts saved to disk", systemImage: "lock")
+                    Label("Audio stays in memory. Text history is optional.", systemImage: "lock")
                     Label("Models run locally. Downloads require internet.", systemImage: "desktopcomputer")
                 }
             }
@@ -141,6 +142,12 @@ struct PrivacySettings: View {
                 }
                 .accessibilityIdentifier("privacy.copyShortcut")
                 Text("The shortcut copies pending text first. It never types or pastes.")
+            }
+            if let showHistory {
+                LabeledContent("Searchable text on this Mac") {
+                    Button("Manage History…", action: showHistory)
+                        .accessibilityIdentifier("privacy.history")
+                }
             }
         } header: {
             Text("Recovery")

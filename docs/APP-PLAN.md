@@ -205,11 +205,11 @@ Never redirect audio or text to a cloud service.
 
 ### What to test next
 
-The app has no persistent transcript history or iCloud sync. [Copy Last](adr/0053-copy-last.md) is optional and memory-only. Dictation runs on the Mac, and **Copy** keeps a pending result available until it is copied, discarded, replaced or cleared on quit.
+**Copy** keeps a pending result until it is copied, discarded, replaced or cleared on quit. [Copy Last](adr/0053-copy-last.md) keeps one phrase in memory for ten minutes. [History](adr/0058-encrypted-dictation-history.md) can keep up to 100 encrypted phrases on this Mac for one hour, one day or seven days. Both recovery options require separate consent. Dictation stays local. The app has no iCloud sync.
 
 | Priority | User problem | Smallest useful experiment | Bean |
 | --- | --- | --- | --- |
-| 1 | “I closed my draft. Can I get that paragraph back?” | Evaluate short-lived, searchable local text history with explicit consent. Include pause, delete and clear all. [History proposal](adr/0046-local-history.md) | `qxcj` |
+| 1 | “I closed my draft. Can I get that paragraph back?” | Check [History](adr/0058-encrypted-dictation-history.md) with bilingual search, copy, pause, expiry and deletion across launches. | `qxcj` |
 | 2 | “It keeps spelling our product name differently.” | Check the [spelling pass](adr/0054-personal-vocabulary.md) with consenting bilingual speakers. Keep [decoder prompts](adr/0035-glossary-scope.md) experimental until they can avoid unspoken insertions. | `g2om` |
 | 3 | “My code editor and my chat app need different settings.” | Evaluate [manual profiles](adr/0055-manual-dictation-profiles.md) in real workflows before considering per-app defaults. | `k1k6` |
 | 4 | “Can my second Mac use the same terms?” | Evaluate optional iCloud sync for a chosen word list first. Consider selected history entries only under a separate switch after local deletion and expiry work reliably. [Sync proposal](adr/0047-icloud-sync.md) | `x9nk` |
@@ -248,5 +248,5 @@ See [latency, memory and feedback measurements](BENCHMARKS.md#five-second-latenc
 - Natural transcription style.
 - Independent voice and text engine selection.
 - Apple Intelligence available as an optional local provider.
-- No persistent audio or transcript history.
+- No persistent audio. Saving final text in History requires explicit consent.
 - Internet required only for initial model acquisition.

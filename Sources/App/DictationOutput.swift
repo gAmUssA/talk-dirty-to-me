@@ -9,9 +9,11 @@ struct DictationOutput {
     }
 
     private var active: (id: UUID, destination: Destination)?
+    private(set) var historyReceipt: HistoryReceipt?
     struct PendingText {
         let text: String
         let consent: UUID?
+        let historyReceipt: HistoryReceipt?
         var pasteReminder: String?
     }
 
@@ -37,7 +39,8 @@ struct DictationOutput {
     }
 
     mutating func start(
-        _ request: UUID, practice: Bool, capture: () -> TextInsertionService.Destination
+        _ request: UUID, practice: Bool, history: DictationHistory? = nil,
+        capture: () -> TextInsertionService.Destination
     ) -> Bool {
         guard active == nil else { return false }
         if practice {
@@ -46,6 +49,7 @@ struct DictationOutput {
         } else {
             let target = capture()
             if case .secure = target { return false }
+            historyReceipt = history?.receipt(for: request)
             previousPending = waiting
             waiting = nil
             active = (request, .editor(target))
@@ -71,13 +75,14 @@ struct DictationOutput {
     ) -> Feedback.Display {
         switch outcome {
         case .inserted, .pastePosted:
+            if outcome == .inserted { historyReceipt?.confirm(result.text) }
             previousPending = nil
             return result.notice.map(Feedback.Display.message) ?? .hidden
         case .accessRequired:
-            waiting = PendingText(text: result.text, consent: consent)
+            waiting = PendingText(text: result.text, consent: consent, historyReceipt: historyReceipt)
             return .accessRequired(copy: true, notice: result.notice)
         case .manual(let reason):
-            waiting = PendingText(text: result.text, consent: consent)
+            waiting = PendingText(text: result.text, consent: consent, historyReceipt: historyReceipt)
             return .copy([reason, result.notice].compactMap { $0 }.joined(separator: " "))
         case .blocked:
             return .message("Secure field detected. Dictation discarded.")
@@ -85,12 +90,13 @@ struct DictationOutput {
     }
 
     mutating func reviewPaste(
-        _ result: Transcript, issue: PasteIssue, terminalPane: Bool, consent: UUID? = nil
+        _ result: Transcript, issue: PasteIssue, terminalPane: Bool, consent: UUID? = nil,
+        receipt: HistoryReceipt? = nil
     ) -> Feedback.Display? {
         if case .clipboard(let message) = issue { return waiting == nil ? .message(message) : nil }
         let place = terminalPane ? "pane" : "field"
         waiting = PendingText(
-            text: result.text, consent: consent,
+            text: result.text, consent: consent, historyReceipt: receipt,
             pasteReminder: "Paste sent. Check the original \(place) first.")
         // Leave the panel closed or preserve an existing notice when only terminal caret evidence is missing.
         if terminalPane && issue == .checkPaste { return nil }
@@ -111,6 +117,7 @@ struct DictationOutput {
         if practicing, case .message(let error) = display { issue = error }
         if waiting == nil { waiting = previousPending }
         previousPending = nil
+        historyReceipt = nil
         active = nil
     }
 
@@ -118,6 +125,7 @@ struct DictationOutput {
     mutating func copyPending(using write: (String) throws -> Void) throws -> PendingText? {
         guard active == nil, let waiting else { return nil }
         try write(waiting.text)
+        waiting.historyReceipt?.confirm(waiting.text)
         self.waiting = nil
         return waiting
     }

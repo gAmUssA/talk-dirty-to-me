@@ -1,6 +1,6 @@
 # Dictation architecture
 
-The [application plan](APP-PLAN.md) describes the product. The decisions below describe the implementation. [Local data contracts](../Sources/DictationKit/STATE.md) cover saved settings, model files and evaluation formats.
+The [application plan](APP-PLAN.md) describes the product. The decisions below describe the implementation. [Local data contracts](../Sources/DictationKit/STATE.md) cover saved settings, optional history, model files and evaluation formats.
 
 ## A dictation session
 
@@ -9,6 +9,7 @@ The [application plan](APP-PLAN.md) describes the product. The decisions below d
 3. The selected recognizer returns text. Apple Speech uses the selected locale. MLX models can decode phrases around pauses. GigaAM keeps the same optional language hint throughout a recording. Beyond 25 seconds, it can start a fresh session at a pause. One actor serializes speech recognition and local Qwen cleanup.
 4. Verbatim returns the recognizer output. Natural applies local formatting. Clean can ask an eligible editor to approve specific deletions. A failure with no compatible editor preserves the original words. After successful Natural or Clean formatting, the optional [personal vocabulary](adr/0054-personal-vocabulary.md) applies exact spellings and explicit aliases.
 5. The coordinator checks the request and destination again. Practice returns to the guide before the editor path. Direct replacement and optional paste both require the same app, window when exposed, control and original selection. A focused Spotlight field or a supported terminal pane can use paste with a consistently omitted range. Both require a window and a single line. Terminal panes always use paste. The detector checks expected cursor movement when the target reports a caret. An inconclusive caret in the same terminal pane keeps **Copy Text** available without reopening the panel. See [ADR 0056](adr/0056-terminal-paste-feedback.md). Only paste uses a temporary clipboard lease. Ambiguous writes never trigger a second automatic attempt. A new request invalidates stale callbacks. An interrupted request preserves the previous pending result. The panel uses the captured app and delivery method during recording. See [ADR 0052](adr/0052-delivery-preview-and-pending-text.md).
+6. The coordinator can attach a one-use History receipt at recording start. A confirmed delivery or a successful manual copy of pending text redeems it. Pause, clear and disable revoke outstanding receipts. The [history store](../Sources/DictationKit/STATE.md#dictation-history) serializes changes to one encrypted archive. History searches memory and copies only on request. A storage failure leaves editor delivery and manual copy available.
 
 ## First launch
 
@@ -29,12 +30,13 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Recognition and evaluation | [0008 Benchmarks](adr/0008-evaluation.md) · [0021 Languages](adr/0021-language-choice.md) · [0027 Sentence context](adr/0027-speech-context.md) · [0029 Signal checks](adr/0029-signal-check.md) · [0038 Long GigaAM recordings](adr/0038-gigaam-long-recordings.md) |
 | Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
 | Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0045 Typing access](adr/0045-typing-access.md) · [0049 Spotlight focus](adr/0049-spotlight-focus.md) · [0051 Terminal paste and split panes](adr/0051-rex-and-split-panes.md) · [0056 Terminal paste feedback](adr/0056-terminal-paste-feedback.md) · [0057 Editor confirmation](adr/0057-editor-confirmation.md) |
+| Recovery | [0053 Copy Last](adr/0053-copy-last.md) · [0058 Encrypted local history](adr/0058-encrypted-dictation-history.md) |
 
 ## Proposals
 
 [0054 Personal vocabulary](adr/0054-personal-vocabulary.md) adopts the [local spelling pass](VOCABULARY.md) from [0035](adr/0035-glossary-scope.md). Only the separate [decoder experiments](HEX-MEASUREMENTS.md#vocabulary-and-false-insertions) send a list of hints to a model.
 
-[0053 Copy Last](adr/0053-copy-last.md) allows one phrase to stay in memory for ten minutes with explicit consent. [0046 Local history](adr/0046-local-history.md) considers searchable storage. [0047 iCloud sync](adr/0047-icloud-sync.md) separately considers sharing a word list or selected text between Macs. Neither changes the current in-memory delivery path. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
+[0047 iCloud sync](adr/0047-icloud-sync.md) considers sharing a curated word list or selected text between Macs. History stays on this Mac. The [application plan](APP-PLAN.md#what-to-test-next) tracks priorities.
 
 ## Earlier decisions
 

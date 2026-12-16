@@ -13,7 +13,7 @@ struct GuideFixture {
 
     init(
         checkInsertion: @escaping () -> Bool = { TextInsertionService.authorized },
-        output: DictationOutput = DictationOutput()
+        output: DictationOutput = DictationOutput(), historyFixture: HistoryFixture? = nil
     ) throws {
         _ = NSApplication.shared
         domain = "setup-window-tests-\(UUID().uuidString)"
@@ -22,7 +22,9 @@ struct GuideFixture {
         root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         coordinator = DictationCoordinator(
             preferences: PreferencesController(store: PreferenceStore(defaults), checkInsertion: checkInsertion),
-            library: ModelLibrary(location: ModelLocation(base: root)), output: output)
+            library: ModelLibrary(location: ModelLocation(base: root)), output: output,
+            insertion: TextInsertionService(pasteboard: historyFixture?.board ?? .general),
+            history: historyFixture?.history ?? DictationHistory())
         settings = SettingsWindow(coordinator: coordinator)
     }
 
