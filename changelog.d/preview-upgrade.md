@@ -2,6 +2,6 @@
 bump: patch
 ---
 
-### Changed
+### Upgrading
 
-- Copy the Homebrew upgrade command separately from the first installation command on the product page. The README and download instructions cover Spotlight searches and single-line terminal paste in Preview 3. See ADRs 0049 and 0050.
+- For future Homebrew releases, quit the app and run `brew update && brew upgrade --cask talk-dirty-to-me`. For a manual install, replace the app in Applications with the copy from the new disk image.
