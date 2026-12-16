@@ -178,6 +178,7 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
 .section-head p { margin: 21px 0 18px; max-width: 380px; }
 .section-head .under { display: inline-block; }
 .instructions { min-width: 0; }
+.instructions .shortcut { white-space: nowrap; }
 .instructions p { margin-top: 6px; }
 .instructions h3:not(:first-child) { margin-top: 28px; }
 .local-test { margin-top: 12px; }

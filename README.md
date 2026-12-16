@@ -2,13 +2,13 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download the preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download Preview 8](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install the preview
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.8) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.7/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
@@ -23,8 +23,8 @@ To upgrade the Homebrew preview, quit the app and run `brew update && brew upgra
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.7-arm64.dmg"
-  sha256=1a028447c152358e98cf4f2880dacb21f73e7ad6e587872c9b05aaed3903d27e
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg"
+  sha256=7b5f897af252217943f42d2cc135983ef4fe9f4f62fdd4f61aec80ef5f69168c
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
     xattr -d com.apple.quarantine "$dmg"
 )

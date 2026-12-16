@@ -4,6 +4,19 @@ Use [the build instructions](../README.md) and run `make verify`. The benchmarks
 
 ## Preview 8
 
+[Preview 8](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.8) is version 0.1.0, build 8 for Apple silicon. It adds optional [encrypted History](adr/0058-encrypted-dictation-history.md) and checks nested editor focus before inserting.
+
+| Check | Result |
+| --- | --- |
+| [Mac pull request](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49686441201) and [merge](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49690574121) | Both passed 126 core tests, 73 native tests and 67 release checks. |
+| [Public image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg) | SHA-256 `7b5f897af252217943f42d2cc135983ef4fe9f4f62fdd4f61aec80ef5f69168c`. The disk image, app, Swift compatibility library and four resource bundles passed Apple Development signature checks. All 33 app files matched the signed build. Gatekeeper rejected both the unnotarized app and image on macOS 27.0.1. |
+| [Homebrew pull request](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49695183508) and [merged install](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/actions/runs/49695332614) | Both installed the cask on clean Mac runners. The cached disk image and checksum from the merged run matched the public files byte for byte. The cask does not test Gatekeeper launch approval. |
+| Settings | At the minimum 725 by 550 point window size, a bilingual search found a word near the end of a long phrase. Copy put the entire phrase on a private pasteboard. Command-F focused search. Escape cancelled deletion. Shortening retention removed an older phrase only after confirmation. |
+| [Private Keychain](https://developer.apple.com/documentation/security/seckeychaincreate%28_%3A_%3A_%3A_%3A_%3A_%3A%29) | A local probe used the production store with a disposable file-based Keychain. A second process decrypted a synthetic phrase, matched an unaccented query, expired the phrase and removed the key. The default and search list were unchanged. The login Keychain and its consent prompts remain a separate check. |
+| Capacity and restart | After 101 distinct 16 KiB test phrases, a new store restored the newest 100. Reducing retention to one hour deleted the oldest 99. The final entry expired at its exact deadline. |
+
+### Check editor targeting
+
 The [editor checks](adr/0057-editor-confirmation.md) use in-process AppKit controls and a private pasteboard. They exercise nested focus, conflicting windows and fields, secure ancestors, a delayed selection after a single write and a terminal redraw. A mounted recording panel and waveform menu check the spoken timer and the paste reminder.
 
 1. In a blank VS Code or JetBrains document, use **Check Editor**. Check the app name and dictation method. Dictate a bilingual sentence. Expect one insertion. Switch to a different editor before finishing the next recording. Expect no write in either field and **Copy Text**.
