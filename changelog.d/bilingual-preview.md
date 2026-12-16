@@ -2,8 +2,9 @@
 bump: patch
 ---
 
-### Changed
+### Your first dictation
 
-- Try Verbatim, Natural and Clean on the same bilingual sentence on the product page. The README explains model hints, local cleanup and checking typing access.
-- Share a bilingual image with links to the product page. An optional command verifies the downloaded preview before clearing its quarantine flag. See ADR 0048.
-- Document the proposed local history and iCloud options in ADRs 0046 and 0047. The preview keeps no transcript history.
+- **Switching from the Homebrew preview?** Quit the app and run `brew uninstall --cask talk-dirty-to-me-preview` first. Both editions use the same app name.
+- To install with Homebrew, run `brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me`.
+- Choose **Set up English + Russian with GigaAM** and download the model. In a blank document, press **⌥ Space**, say “Проверь pull request завтра” and press **⌥ Space** again.
+- Try [three ways to format the same sentence](https://gamov.io/talk-dirty-to-me/#hex). Transcription runs on your Mac. History is off by default.
