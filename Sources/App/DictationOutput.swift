@@ -12,6 +12,7 @@ struct DictationOutput {
     struct PendingText {
         let text: String
         let consent: UUID?
+        var pasteReminder: String?
     }
 
     private var waiting: PendingText?
@@ -20,6 +21,7 @@ struct DictationOutput {
     private(set) var canTeachSpelling = false
     private(set) var issue: String?
     var pending: String? { waiting?.text }
+    var pasteReminder: String? { waiting?.pasteReminder }
 
     var practicing: Bool {
         if case .practice = active?.destination { return true }
@@ -86,7 +88,10 @@ struct DictationOutput {
         _ result: Transcript, issue: PasteIssue, terminalPane: Bool, consent: UUID? = nil
     ) -> Feedback.Display? {
         if case .clipboard(let message) = issue { return waiting == nil ? .message(message) : nil }
-        waiting = PendingText(text: result.text, consent: consent)
+        let place = terminalPane ? "pane" : "field"
+        waiting = PendingText(
+            text: result.text, consent: consent,
+            pasteReminder: "Paste sent. Check the original \(place) first.")
         // Leave the panel closed or preserve an existing notice when only terminal caret evidence is missing.
         if terminalPane && issue == .checkPaste { return nil }
         let brief = terminalPane || issue == .checkPaste

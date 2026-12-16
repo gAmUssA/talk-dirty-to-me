@@ -75,40 +75,43 @@ struct EditorFocus<Element: Equatable> {
     func resolve(
         pid: pid_t, application: Element, system: Element, systemFocus: Element? = nil
     ) -> FocusResult<Element> {
-        let result = candidate(pid: pid, application: application, system: system, systemFocus: systemFocus)
-        guard host != .editor, case .found(let editor) = result, let window = editor.window else { return result }
-        if let active = link(application, kAXFocusedWindowAttribute), active != window {
-            return .unavailable(.changed)
+        let key = kAXFocusedUIElementAttribute
+        let reported = systemFocus ?? link(system, key)
+        let systemField = reported == application ? nil : reported
+        let appField = link(application, key).flatMap { $0 == application ? nil : $0 }
+        let primary = host == .editor ? appField ?? systemField : systemField ?? appField
+        let result: FocusResult<Element>
+        if let primary {
+            let other = primary == appField ? systemField : appField
+            result = reconcile(primary, other: other, pid: pid)
+        } else {
+            guard let window = link(application, kAXFocusedWindowAttribute), belongsToApp(window),
+                let focused = link(window, key)
+            else { return .unavailable(.focus) }
+            result = inspect(focused, pid: pid, containers: [window], alternate: nil)
         }
-        // Split panes can share the same window and caret range while focus moves between them.
-        if editor.state.terminalPane, let focused = link(application, kAXFocusedUIElementAttribute) {
-            guard focused == editor.element || focused == systemFocus || focused == window || focused == application
-            else { return .unavailable(.changed) }
-        }
-        return result
+        guard case .found(let editor) = result, let window = editor.window,
+            let active = link(application, kAXFocusedWindowAttribute)
+        else { return result }
+        return active == window ? result : .unavailable(.changed)
     }
 
-    private func candidate(
-        pid: pid_t, application: Element, system: Element, systemFocus: Element?
-    ) -> FocusResult<Element> {
-        let key = kAXFocusedUIElementAttribute
-        if host != .editor, let systemFocus, systemFocus != application {
-            return inspect(systemFocus, pid: pid, container: nil, alternate: application)
-        }
-        if let focused = link(application, key), focused != application {
-            return inspect(focused, pid: pid, container: nil, alternate: system)
-        }
-        if let focused = link(system, key), focused != application {
-            return inspect(focused, pid: pid, container: nil, alternate: application)
-        }
-        guard let window = link(application, kAXFocusedWindowAttribute), belongsToApp(window),
-            let focused = link(window, key)
-        else { return .unavailable(.focus) }
-        return inspect(focused, pid: pid, container: window, alternate: system)
+    private func reconcile(_ first: Element, other: Element?, pid: pid_t) -> FocusResult<Element> {
+        let primary = inspect(first, pid: pid, containers: [], alternate: other)
+        // Spotlight's system focus can override the application's stale search result.
+        guard host != .spotlight, let other, first != other else { return primary }
+        if case .secure = primary { return .secure }
+        let secondary = inspect(other, pid: pid, containers: [], alternate: first)
+        if case .secure = secondary { return .secure }
+        guard case .found(let editor) = primary else { return primary }
+        guard case .found(let alternate) = secondary, editor.sameControl(as: alternate),
+            editor.state == alternate.state
+        else { return .unavailable(.changed) }
+        return primary
     }
 
     private func inspect(
-        _ focused: Element, pid: pid_t, container: Element?, alternate: Element
+        _ focused: Element, pid: pid_t, containers: [Element], alternate: Element?
     ) -> FocusResult<Element> {
         guard belongsToApp(focused) else { return .unavailable(.changed) }
         guard let first = read(focused) else { return .unavailable(.inaccessible) }
@@ -121,18 +124,17 @@ struct EditorFocus<Element: Equatable> {
         case .unknown: return .unavailable(.inaccessible)
         case .clear: break
         }
-        if let container, !path.contains(where: { $0.element == container }) {
+        guard containers.allSatisfy({ parent in path.contains { $0.element == parent } }) else {
             return .unavailable(.changed)
         }
         let result = resolvePath(path, pid: pid)
-        // Only follow an explicit focus link from a wrapper. Never pick a nearby text field.
-        guard case .unavailable(.focus) = result, container == nil,
-            [kAXWindowRole, kAXGroupRole, kAXScrollAreaRole, "AXWebArea"].contains(first.role),
-            let nested = link(focused, kAXFocusedUIElementAttribute)
-                ?? link(alternate, kAXFocusedUIElementAttribute),
-            nested != focused
+        // Follow only explicit focus links inside the original containers. Never search siblings.
+        let wrappers = [kAXWindowRole, kAXGroupRole, kAXScrollAreaRole, kAXSplitGroupRole, "AXWebArea"]
+        guard case .unavailable(.focus) = result, containers.count < 4, wrappers.contains(first.role),
+            let nested = link(focused, kAXFocusedUIElementAttribute) ?? alternate,
+            nested != focused, !containers.contains(nested)
         else { return result }
-        return inspect(nested, pid: pid, container: focused, alternate: alternate)
+        return inspect(nested, pid: pid, containers: containers + [focused], alternate: alternate)
     }
 
     private func resolvePath(_ path: [Node], pid: pid_t) -> FocusResult<Element> {

@@ -46,7 +46,7 @@ final class ForegroundEditor {
         if case .secure = result { return .secure }
         guard !IsSecureEventInputEnabled() else { return .secure }
         guard !process.isTerminated, let current = systemFocus(), current.owner == focus.owner,
-            focus.owner.host == .editor || current.element == focus.element
+            current.element == focus.element
         else { return .unavailable(.changed) }
         guard !IsSecureEventInputEnabled() else { return .secure }
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }

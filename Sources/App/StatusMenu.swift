@@ -120,6 +120,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if coordinator.canCopy {
             let copy = add("Copy Text", #selector(copyText), symbol: "doc.on.doc")
             copy.toolTip = shortcutHint(shortcut)
+            copy.subtitle = coordinator.output.pasteReminder
             add("Discard Text", #selector(discardText), symbol: "xmark")
         } else if shortcut != nil {
             let copy = add(

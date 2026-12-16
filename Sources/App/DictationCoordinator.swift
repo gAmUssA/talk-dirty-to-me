@@ -229,7 +229,7 @@ extension DictationCoordinator {
                 let clip = try await recording.clip()
                 let transcript = try await engines.recognize(clip, settings: settings)
                 try Task.checkCancellation()
-                deliver(transcript, request: request)
+                await deliver(transcript, request: request)
             } catch is CancellationError {
                 complete(request, .hidden)
             } catch {
@@ -238,7 +238,7 @@ extension DictationCoordinator {
         }
     }
 
-    private func deliver(_ result: Transcript, request: UUID) {
+    private func deliver(_ result: Transcript, request: UUID) async {
         guard session.request == request, phase == .processing else { return }
         let allowsVocabulary = session.preferences.allowsVocabulary
         guard let destination = output.receive(result, for: request, allowsVocabulary: allowsVocabulary) else {
@@ -247,7 +247,7 @@ extension DictationCoordinator {
         }
         let consent = session.preferences.copyLast == nil ? nil : last.consent
         let terminalPane = destination.isTerminalPane
-        let outcome = insertion.deliver(
+        let outcome = await insertion.deliverAndVerify(
             result.text, to: destination, allowPaste: session.preferences.autoPaste,
             confirmedPaste: { [weak self] in
                 guard let self, session.lastFinished == request else { return }
@@ -256,6 +256,7 @@ extension DictationCoordinator {
             report: { [weak self] issue in
                 self?.report(issue, for: result, request: request, terminalPane: terminalPane, consent: consent)
             })
+        guard session.request == request, !Task.isCancelled else { return }
         if outcome == .inserted { last.remember(result.text, consent: consent) }
         let display = output.feedback(for: result, outcome: outcome, consent: consent)
         complete(request, display)
@@ -288,7 +289,7 @@ extension DictationCoordinator {
 
     func checkEditor() {
         guard !busy else { return }
-        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste)
+        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste, includingApplication: true)
         if status == .unavailable(.accessibility) {
             feedback.present(.accessRequired(copy: canCopy))
         } else {

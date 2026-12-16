@@ -175,10 +175,11 @@ struct RecordingCapsule: View {
             if let seconds = feedback.remaining {
                 Text("\(seconds)s left")
                     .foregroundStyle(Color(nsColor: .systemRed))
-                    .accessibilityLabel("\(seconds) seconds left")
+                    .accessibilityLabel(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
             } else {
                 Text(feedback.timer)
-                    .accessibilityLabel("Recording \(feedback.elapsed) seconds")
+                    .accessibilityLabel(
+                        feedback.elapsed == 1 ? "Recording 1 second" : "Recording \(feedback.elapsed) seconds")
             }
         }
         .font(.system(.body, design: .rounded, weight: .semibold))

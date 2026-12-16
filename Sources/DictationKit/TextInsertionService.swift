@@ -88,6 +88,10 @@ public final class TextInsertionService {
 
         fileprivate var element: AXUIElement { editor.element }
         fileprivate var state: FieldState { editor.state }
+        @MainActor fileprivate var applicationName: String? {
+            if state.host == .spotlight { return "Spotlight" }
+            return NSRunningApplication(processIdentifier: state.pid)?.localizedName
+        }
     }
 
     public enum Destination {
@@ -108,9 +112,7 @@ public final class TextInsertionService {
             case .editable(let target):
                 let direct = target.editor.canReplaceSelection && !target.state.terminalPane
                 guard direct || allowPaste else { return .copyOnly }
-                let name =
-                    target.state.host == .spotlight
-                    ? "Spotlight" : NSRunningApplication(processIdentifier: target.state.pid)?.localizedName
+                let name = target.applicationName
                 return direct ? .insert(name) : .paste(name)
             }
         }
@@ -137,11 +139,16 @@ public final class TextInsertionService {
     public static var authorized: Bool { AXIsProcessTrusted() }
     public var pasteInFlight: Bool { clipboard.inFlight }
 
-    public func editorStatus(allowPaste: Bool) -> EditorCheck {
+    public func editorStatus(allowPaste: Bool, includingApplication: Bool = false) -> EditorCheck {
         switch foreground() {
-        case .found(let editor): .ready(editor.readiness(allowPaste: allowPaste))
-        case .secure: .secure
-        case .unavailable(let issue): .unavailable(issue)
+        case .found(let editor):
+            let message = editor.readiness(allowPaste: allowPaste)
+            guard includingApplication, editor.state.host != .spotlight,
+                let name = Target(editor: editor).applicationName
+            else { return .ready(message) }
+            return .ready("\(name) · \(message)")
+        case .secure: return .secure
+        case .unavailable(let issue): return .unavailable(issue)
         }
     }
 
@@ -181,7 +188,7 @@ public final class TextInsertionService {
         return .manual("No editable field was available. Copy the text manually.")
     }
 
-    private enum Confirmation { case inserted, secure, checkPaste, uncertain }
+    private enum Confirmation { case inserted, secure, checkPaste, unchanged, uncertain }
 
     private func confirmation(_ target: Target, utf16Count: Int) -> Confirmation {
         switch capture() {
@@ -196,6 +203,7 @@ public final class TextInsertionService {
                 return .checkPaste
             }
             if target.state.rangeOmitted && same && target.state == current.state { return .checkPaste }
+            if same && target.state == current.state { return .unchanged }
             return .uncertain
         default: return .uncertain
         }
@@ -206,36 +214,84 @@ public final class TextInsertionService {
         confirmedPaste: (@MainActor () -> Void)? = nil,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) -> InsertionResult {
-        if case .secure = destination { return .blocked }
+        let attempt = submit(
+            text, to: destination, allowPaste: allowPaste, confirmedPaste: confirmedPaste, report: report)
+        switch attempt {
+        case .resolved(let outcome): return outcome
+        case .awaitingCaret: return Self.unconfirmedInsertion
+        }
+    }
+
+    public func deliverAndVerify(
+        _ text: String, to destination: Destination, allowPaste: Bool,
+        confirmedPaste: (@MainActor () -> Void)? = nil,
+        report: @escaping @MainActor (PasteIssue) -> Void
+    ) async -> InsertionResult {
+        guard !Task.isCancelled else { return .blocked }
+        let attempt = submit(
+            text, to: destination, allowPaste: allowPaste, confirmedPaste: confirmedPaste, report: report)
+        switch attempt {
+        case .resolved(let outcome): return outcome
+        case .awaitingCaret(let target):
+            // Some renderers acknowledge a write before publishing the new range. Only re-read the caret.
+            do {
+                try await Task.sleep(for: .milliseconds(100))
+            } catch is CancellationError {
+                return .blocked
+            } catch {
+                return Self.unconfirmedInsertion
+            }
+            switch confirmation(target, utf16Count: text.utf16.count) {
+            case .inserted: return .inserted
+            case .secure: return .blocked
+            default: return Self.unconfirmedInsertion
+            }
+        }
+    }
+
+    private enum Submission {
+        case resolved(InsertionResult)
+        case awaitingCaret(Target)
+    }
+
+    private static let unconfirmedInsertion = InsertionResult.manual(
+        "Insertion could not be confirmed. Check the destination before copying.")
+
+    private func submit(
+        _ text: String, to destination: Destination, allowPaste: Bool,
+        confirmedPaste: (@MainActor () -> Void)?, report: @escaping @MainActor (PasteIssue) -> Void
+    ) -> Submission {
+        if case .secure = destination { return .resolved(.blocked) }
         guard case .editable(let original) = destination else {
-            return Self.manualResult(for: destination, when: capture())
+            return .resolved(Self.manualResult(for: destination, when: capture()))
         }
         let target: Target
         switch check(original) {
         case .ready(let current): target = current
-        case .stop(let outcome): return outcome
+        case .stop(let outcome): return .resolved(outcome)
         }
         guard !target.state.rejectsInput(text) else {
-            return .manual("Terminal and Spotlight input needs one line without control characters.")
+            return .resolved(.manual("Terminal and Spotlight input needs one line without control characters."))
         }
         if let result = replaceSelection(text, in: target) { return result }
-        guard allowPaste else { return .manual("This field requires paste. Clipboard fallback is off.") }
-        return paste(text, into: target, confirmed: confirmedPaste, report: report)
+        guard allowPaste else { return .resolved(.manual("This field requires paste. Clipboard fallback is off.")) }
+        return .resolved(paste(text, into: target, confirmed: confirmedPaste, report: report))
     }
 
-    private func replaceSelection(_ text: String, in target: Target) -> InsertionResult? {
+    private func replaceSelection(_ text: String, in target: Target) -> Submission? {
         guard target.editor.canReplaceSelection, !target.state.terminalPane else { return nil }
         let key = kAXSelectedTextAttribute as CFString
         let result = AXUIElementSetAttributeValue(target.element, key, text as CFString)
         if result == .attributeUnsupported || result == .notImplemented { return nil }
         if result == .success {
             switch confirmation(target, utf16Count: text.utf16.count) {
-            case .inserted: return .inserted
-            case .secure: return .blocked
+            case .inserted: return .resolved(.inserted)
+            case .secure: return .resolved(.blocked)
+            case .unchanged: return .awaitingCaret(target)
             case .checkPaste, .uncertain: break
             }
         }
-        return .manual("Insertion could not be confirmed. Check the destination before copying.")
+        return .resolved(Self.unconfirmedInsertion)
     }
 
     private func paste(
@@ -280,7 +336,7 @@ public final class TextInsertionService {
         case .inserted: confirmed?()
         case .secure: break
         case .checkPaste: report(.checkPaste)
-        case .uncertain: report(.unconfirmed)
+        case .uncertain, .unchanged: report(.unconfirmed)
         }
     }
 

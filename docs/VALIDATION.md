@@ -2,6 +2,14 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 8
+
+The [editor checks](adr/0057-editor-confirmation.md) use in-process AppKit controls and a private pasteboard. They exercise nested focus, conflicting windows and fields, secure ancestors, a delayed selection after a single write and a terminal redraw. A mounted recording panel and waveform menu check the spoken timer and the paste reminder.
+
+1. In a blank VS Code or JetBrains document, use **Check Editor**. Check the app name and dictation method. Dictate a bilingual sentence. Expect one insertion. Switch to a different editor before finishing the next recording. Expect no write in either field and **Copy Text**.
+2. Repeat the [field and clipboard checks](#field-and-clipboard-checks) with Spotlight over another editor, a wrapped line and a pane switch in each terminal. If the paste is uncertain, look for a reminder under **Copy Text**. Inspect the original destination before copying.
+3. In a protected field, expect a blocked recording. With typing access disabled, expect a manual copy option. The automated fixtures do not grant permissions or exercise a live microphone.
+
 ## Preview 7
 
 [Preview 7](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7) is version 0.1.0, build 7 for Apple silicon. In a live test of the previous build, the phrase appeared in Rex before Talk Dirty to Me showed an editor warning. The exact cursor range that Rex reported in that session is unknown.

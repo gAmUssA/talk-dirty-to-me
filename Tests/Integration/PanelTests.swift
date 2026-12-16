@@ -87,6 +87,8 @@ import Testing
     }
 
     try check(.delivery(.paste("Rex")), label: "Rex · Paste", at: 17, clock: "Recording 17 seconds")
+    try check(.delivery(.paste("Rex")), label: "Rex · Paste", at: 1, clock: "Recording 1 second")
+    try check(.delivery(.copyOnly), label: "Copy only", at: 59, clock: "1 second left")
     try check(
         .delivery(.insert("Visual Studio Code")), label: "Visual Studio Code · Insert",
         at: 49, clock: "Recording 49 seconds")
@@ -179,6 +181,7 @@ import Testing
     #expect(brief.expires)
     #expect(brief.announcement?.contains("Copy or Discard") == true)
     #expect(output.pending == "Check Swift")
+    #expect(output.pasteReminder == "Paste sent. Check the original field first.")
     #expect(output.start(UUID(), practice: false) { .manual })
     #expect(output.pending == nil)
     let uncertain = output.reviewPaste(Transcript("Keep this"), issue: .unconfirmed, terminalPane: false)
@@ -200,9 +203,11 @@ import Testing
         let update = output.reviewPaste(result, issue: .checkPaste, terminalPane: true, consent: consent)
         #expect(update == nil)
         #expect(output.pending == "Проверь Swift")
+        #expect(output.pasteReminder == "Paste sent. Check the original pane first.")
         let copied = try output.copyPending { #expect($0 == "Проверь Swift") }
         #expect(copied?.consent == consent)
         #expect(output.pending == nil)
+        #expect(output.pasteReminder == nil)
     }
 }
 

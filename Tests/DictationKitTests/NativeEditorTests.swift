@@ -82,6 +82,9 @@ private final class LocalEditor {
     let selected = service.capture()
     let owner = try #require(fixture.ownerName)
     #expect(selected.plan(allowPaste: false) == .insert(owner))
+    #expect(
+        service.editorStatus(allowPaste: false, includingApplication: true)
+            == .ready("\(owner) · Cursor found. This editor supports direct insertion."))
     #expect(fixture.insert(selected) == .inserted)
     #expect(text.string == "Before Проверь Swift after")
     #expect(text.selectedRange() == NSRange(location: 20, length: 0))
@@ -103,6 +106,49 @@ private final class LocalEditor {
     }
 
     #expect(fixture.board.string(forType: .string) == "original")
+}
+
+@Test(arguments: ["moved", "unchanged", "secure", "lost"])
+@MainActor func aDelayedCaretUpdateConfirmsOneDirectWriteWithoutPasting(_ observation: String) async throws {
+    let fixture = LocalEditor()
+    defer { fixture.close() }
+    let view = NSTextView(frame: fixture.bounds)
+    fixture.focus(view)
+    let app = AXUIElementCreateApplication(getpid())
+    let resolver = EditorFocus.live(pid: getpid())
+    let unchanged = resolver.resolve(pid: getpid(), application: app, system: app)
+    let board = fixture.board
+    #expect(board.setString("untouched", forType: .string))
+    let version = board.changeCount
+    var reads = 0
+    var updated: FocusResult<AXUIElement>?
+    let service = TextInsertionService(
+        board: board, post: { _, _ in Issue.record("Unexpected paste") },
+        foreground: {
+            reads += 1
+            if let updated { return updated }
+            let current = resolver.resolve(pid: getpid(), application: app, system: app)
+            guard reads == 3 else { return current }
+            // Queue the actual post-write observation before another test window can become key.
+            switch observation {
+            case "moved": updated = current
+            case "unchanged": updated = unchanged
+            case "secure": updated = .secure
+            default: updated = .unavailable(.focus)
+            }
+            return unchanged
+        })
+    let result = await service.deliverAndVerify("Swift 🎙", to: service.capture(), allowPaste: true) { _ in
+        Issue.record("Unexpected clipboard issue")
+    }
+    switch observation {
+    case "moved": #expect(result == .inserted)
+    case "secure": #expect(result == .blocked)
+    default: #expect(result == .manual("Insertion could not be confirmed. Check the destination before copying."))
+    }
+    #expect(view.string == "Swift 🎙")
+    #expect(board.changeCount == version)
+    #expect(reads == 4)
 }
 
 @Test @MainActor func nativeSearchRespectsSystemOwnershipAndDoesNotWriteBehindSpotlight() throws {
@@ -128,6 +174,7 @@ private final class LocalEditor {
     #expect(ForegroundEditor.resolve(front: owner, values: [NSNumber(value: 1), app], ownPID: -1) == nil)
     let status = fixture.service.editorStatus(allowPaste: false)
     #expect(status == .ready("Spotlight search found. Dictation can type here."))
+    #expect(fixture.service.editorStatus(allowPaste: false, includingApplication: true) == status)
     #expect(fixture.insert(fixture.service.capture()) == .inserted)
     #expect(search.currentEditor()?.string == "Проверь Swift")
     let captured = fixture.service.capture()
@@ -159,6 +206,7 @@ private final class LocalEditor {
     #expect(original.plan(allowPaste: false) == .copyOnly)
     let owner = try #require(fixture.ownerName)
     #expect(original.plan(allowPaste: true) == .paste(owner))
+    #expect(service.editorStatus(allowPaste: true, includingApplication: true).message.hasPrefix(owner + " · "))
     #expect(fixture.insert(original) == .manual("This field requires paste. Clipboard fallback is off."))
     #expect(fixture.board.string(forType: .string) == "before")
     #expect(events.isEmpty)
@@ -230,6 +278,7 @@ private final class LocalEditor {
     let password = NSSecureTextField(frame: fixture.bounds)
     fixture.focus(password)
     #expect(service.editorStatus(allowPaste: true) == .secure)
+    #expect(service.editorStatus(allowPaste: true, includingApplication: true) == .secure)
     #expect(service.editorStatus(allowPaste: true).message == "Secure input is active. Dictation is blocked.")
     #expect(fixture.insert(previousField) == .blocked)
     #expect(fixture.insert(service.capture()) == .blocked)
