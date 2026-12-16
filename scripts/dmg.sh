@@ -1,6 +1,6 @@
 #!/bin/bash
 # preview APP DIR builds a local image. verify DMG VERSION BUILD TEAM checks a public one.
-# Print JSON on success. Errors go to stderr and exit nonzero. Mounts are temporary and read-only.
+# Print JSON on success. Only the disposable layout mount is writable. Errors exit nonzero.
 set -euo pipefail
 source scripts/release-lib.sh
 
@@ -50,6 +50,28 @@ check_app() {
     fi
 }
 
+finder_python() {
+    UV_CACHE_DIR="$PWD/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$PWD/.build/FinderTools" \
+        uv run --no-python-downloads --locked --no-dev --project scripts/finder python "$@"
+}
+
+finder_layout() {
+    finder_python scripts/finder/layout.py "$@"
+}
+
+installer_artwork() {
+    xcrun swift -warnings-as-errors scripts/finder/Artwork.swift "$@"
+}
+
+verify_installer() {
+    local volume=$1 flags
+    flags=$(GetFileInfo -a "$volume")
+    [[ $flags == *C* && ! -L $volume/.VolumeIcon.icns ]] || fail 'Restore the custom installer volume icon.'
+    cmp "$volume/.VolumeIcon.icns" "$volume/$app_bundle/Contents/Resources/AppIcon.icns"
+    finder_layout verify "$volume" >/dev/null
+    installer_artwork verify "$volume/.background/Install.tiff" >/dev/null
+}
+
 verify_image() (
     local image=$1 version=$2 build=$3 team=$4 mount_root mount_dir linked
     hdiutil verify -quiet "$image"
@@ -66,15 +88,34 @@ verify_image() (
     [[ -d "$mount_dir/$app_bundle" && ! -L "$mount_dir/$app_bundle" ]] || fail 'Missing app in disk image.'
     linked=$(readlink "$mount_dir/Applications")
     [[ $linked == /Applications ]] || fail 'Invalid Applications shortcut.'
+    verify_installer "$mount_dir"
     check_app "$mount_dir/$app_bundle" "$version" "$build" "$team"
 )
 
+write_layout() (
+    local image=$1 root volume
+    root=$(mktemp -d "${TMPDIR:-/tmp}/dictation-layout.XXXXXXXX")
+    volume="$root/$app_name"
+    trap 'rmdir "$root"' EXIT
+    hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$volume" "$image"
+    trap 'hdiutil detach -quiet "$volume" && rmdir "$root"' EXIT
+    SetFile -a C "$volume"
+    finder_layout write "$volume" >/dev/null
+    hdiutil detach -quiet "$volume"
+    trap 'rmdir "$root"' EXIT
+)
+
 create_image() {
-    local app=$1 image=$2 folder=$3
+    local app=$1 image=$2 folder=$3 writable="$3-layout.dmg"
     mkdir "$folder"
     ditto "$app" "$folder/$app_bundle"
     ln -s /Applications "$folder/Applications"
-    hdiutil create -quiet -volname "$app_name" -fs HFS+ -format UDZO -srcfolder "$folder" "$image"
+    cp "$app/Contents/Resources/AppIcon.icns" "$folder/.VolumeIcon.icns"
+    mkdir "$folder/.background"
+    installer_artwork render "$folder/.background/Install.tiff" >/dev/null
+    hdiutil create -quiet -volname "$app_name" -fs HFS+ -format UDRW -srcfolder "$folder" "$writable"
+    write_layout "$writable"
+    hdiutil convert -quiet "$writable" -format UDZO -o "$image"
 }
 
 save_image() {

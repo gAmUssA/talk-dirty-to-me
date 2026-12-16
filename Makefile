@@ -14,6 +14,8 @@ DRIVER = $(if $(AXBUILD),"$(AXBUILD)")
 RUNTIME := .build/GigaAMRuntime
 # Review the project-local CMake tool monthly alongside the decoder.
 CMAKE = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" uvx --no-python-downloads --from cmake==3.31.6 cmake
+FINDER = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$(CURDIR)/.build/FinderTools" \
+	uv run --no-python-downloads --locked --project scripts/finder
 XCODE = $(DRIVER) xcodebuild -project $(PROJECT) -derivedDataPath .build/Xcode \
 	-configuration Release -destination 'platform=macOS,arch=arm64' -disableAutomaticPackageResolution
 
@@ -139,6 +141,11 @@ dmg: package
 	scripts/dmg.sh preview "$(APP)" dist
 
 lint-release:
+	xcrun swift-format lint --strict --recursive scripts
+	swiftlint lint --quiet --strict scripts
+	$(FINDER) ruff format --check scripts/finder
+	$(FINDER) ruff check scripts/finder
+	$(FINDER) pyright --project scripts/finder --pythonpath "$(CURDIR)/.build/FinderTools/bin/python"
 	shfmt -d -i 4 -ci -bn scripts
 	shellcheck -x scripts/*.sh scripts/tests/*.sh
 	actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml
