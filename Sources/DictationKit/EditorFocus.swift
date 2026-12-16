@@ -84,7 +84,11 @@ struct EditorFocus<Element: Equatable> {
         let reported = systemFocus ?? link(system, key)
         let systemField = reported == application ? nil : reported
         let appField = link(application, key).flatMap { $0 == application ? nil : $0 }
-        let primary = host == .editor ? appField ?? systemField : systemField ?? appField
+        let primary: Element?
+        switch host {
+        case .editor, .safari: primary = appField ?? systemField
+        case .terminal, .spotlight: primary = systemField ?? appField
+        }
         let result: FocusResult<Element>
         if let primary {
             let other = primary == appField ? systemField : appField
@@ -167,10 +171,13 @@ struct EditorFocus<Element: Equatable> {
             if let issue = eligibility(state, input: input, window: window, webText: webText) {
                 return .unavailable(issue)
             }
+            // WebKit can acknowledge AXSelectedText replacement without inserting any text.
+            let direct =
+                input.writesSelection == true && !state.terminalPane && !state.rangeOmitted
+                && !(webText && host == .safari)
             return .found(
                 FocusedEditor(
-                    element: node.element, window: window, state: state,
-                    canReplaceSelection: input.writesSelection == true && !state.terminalPane && !state.rangeOmitted
+                    element: node.element, window: window, state: state, canReplaceSelection: direct
                 ))
         }
         return .unavailable(.focus)
@@ -182,6 +189,9 @@ struct EditorFocus<Element: Equatable> {
         guard input.enabled != false else { return .readOnly }
         // WebKit can advertise writable selected text even in a read-only input.
         if webText && input.editable == nil && input.writesValue == false { return .readOnly }
+        if webText && host == .safari {
+            guard window != nil, input.editable != nil || input.writesValue != nil else { return .inaccessible }
+        }
         if state.terminalPane || host == .spotlight {
             guard window != nil, !state.customEditor else { return .inaccessible }
         }
