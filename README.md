@@ -2,37 +2,40 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download Preview 8](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
-## Install the preview
+## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** This [development preview](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.8) carries an Apple Development signature. It has no Apple notarization ticket. Gatekeeper rejected this build in a macOS 27.0.1 assessment. Homebrew installation can succeed even when macOS blocks launch. You can [build locally](#build-from-source) or wait for a notarized release.
+**Apple silicon · macOS 15 or later.** [Version 0.1.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0) is signed with Developer ID and notarized by Apple.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0-preview.8/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg) and drag the app into Applications. If you prefer [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
+**Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
+
+The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
+
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+
+To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
 ```sh
-brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me-preview
+brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me
 ```
 
-To upgrade the Homebrew preview, quit the app and run `brew update && brew upgrade --cask talk-dirty-to-me-preview`.
+For future Homebrew releases, quit the app and run `brew update && brew upgrade --cask talk-dirty-to-me`.
 
 <details>
-<summary><b>If macOS blocks the downloaded DMG</b></summary>
+<summary><b>Verify the disk image</b></summary>
 
-**Optional for local testing only.** If macOS blocks this preview, eject the disk image first. Only continue if you trust this release and downloaded the DMG directly from this project. Paste the whole block into Terminal. It checks the exact file in Downloads against the published SHA-256 and clears quarantine on that file only if it matches.
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-preview.8-arm64.dmg"
-  sha256=7b5f897af252217943f42d2cc135983ef4fe9f4f62fdd4f61aec80ef5f69168c
-  printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c - &&
-    xattr -d com.apple.quarantine "$dmg"
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-arm64.dmg"
+  sha256=264dc66091783ffd856ff8cf801fcecd6bc2d030293852b5d5d817bad924c238
+  printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
 
-Reopen the DMG and drag the app into Applications. Removing quarantine skips a macOS safety check on this download. It does not notarize the app or grant typing access. If the checksum fails, stop and discard the download. If there is no such attribute, the file has no quarantine flag to remove.
-
-[Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445) explains these checks.
+Look for **OK** after the filename. If the checksum fails, discard that file and download it again.
 
 </details>
 
@@ -150,6 +153,8 @@ If the switch is on but **Check Again** still reports missing access, save any p
 
 For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
 
+For [webpage fields in Safari](docs/adr/0063-safari-page-insertion.md), turn on **Privacy → Allow temporary paste**. With it off, choose **Copy** after dictating and paste the text yourself. The address bar can still use direct insertion.
+
 In **Terminal, iTerm2, Ghostty and Rex**, enable **Privacy → Allow temporary paste**. The app sends a single line to the original pane with Command-V and leaves Return to you. Review the line before pressing Return. Avoid dictating passwords. A shell may hide input without reporting a protected field.
 
 A terminal can redraw the line without telling macOS where the cursor went. If you stay in the same pane, the panel stays closed. If focus moves after the paste, a brief reminder asks you to check the original pane. When the app can’t verify the paste, **Copy Text** stays in the waveform menu. Check whether the words are already there before you paste again.
@@ -158,7 +163,9 @@ A terminal can redraw the line without telling macOS where the cursor went. If y
 
 The app verifies the original editor and its selection before writing. A focused terminal pane or Spotlight field can use temporary paste when it consistently omits the range. It can follow nested focus and asks Electron apps to expose their editor controls when you initiate a check or dictation. When a field requires paste, **Privacy → Allow temporary paste** permits a local clipboard transfer. A new copy wins over restoration. Clipboard managers may observe temporary paste content. Turn the option off to prevent temporary paste.
 
-Known secure input blocks dictation. A read-only field, an unavailable or multiple selection, a changed destination or an unsafe clipboard can produce a manual **Copy** option. A manual copy replaces the clipboard. After an edit, the app checks how far the cursor moved. If it cannot confirm the change, inspect the document before copying. The app never repeats an uncertain write.
+**Password fields block recording.** If another app keeps [macOS Secure Input](docs/adr/0062-secure-input-and-focused-controls.md) on, you can still dictate into a verified text field. If the app can’t verify the field, finish any password entry, check typing access and try **Check Editor** again.
+
+A read-only field, a missing selection, several cursors, a changed destination or an unsafe clipboard can produce a manual **Copy** option. A manual copy replaces the clipboard. After an edit, the app checks how far the cursor moved. If it cannot confirm the change, inspect the document before copying. The app never repeats an uncertain write.
 
 ### Get a phrase back
 
@@ -168,7 +175,7 @@ Known secure input blocks dictation. A read-only field, an unavailable or multip
 
 #### Search a few days of dictation
 
-In **Preview 8**, open **Settings → History**, choose **1 hour**, **1 day** or **7 days**, then click **Turn On History**. The app saves up to 100 phrases after it confirms an insertion or you copy pending text. Only recordings started while saving was on qualify. Practice, discarded text, protected fields and audio stay out.
+Open **Settings → History**, choose **1 hour**, **1 day** or **7 days**, then click **Turn On History**. The app saves up to 100 phrases after it confirms an insertion or you copy pending text. Only recordings started while saving was on qualify. Practice, discarded text, protected fields and audio stay out.
 
 Choose **History…** from the waveform menu and press <kbd>⌘ F</kbd>. Search for `pull request` to find “Проверь pull request и пришли мне ссылку.” **Copy** puts the full phrase on the clipboard. You choose where to paste it.
 
@@ -177,9 +184,11 @@ Choose **History…** from the waveform menu and press <kbd>⌘ F</kbd>. Search 
 <details>
 <summary><b>Can I go back to an older preview?</b></summary>
 
-Previews 5–8 use the same settings. Before downgrading, turn off History in Preview 8 if you want to erase saved phrases. Earlier versions ignore the archive and cannot expire it. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen the newer build to keep your data.
+Stable and preview settings are separate after the first import. They share the same encrypted History archive. Before downgrading, turn off History in the current app if you want to erase saved phrases. Previews before 8 ignore the archive and cannot expire it.
 
-To make the settings readable by Previews 1–4, first write down entries you want to keep. In the newer build, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
+Previews 5–8 use the same settings. Previews 1–4 can read your preview settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen the newer build to keep your data.
+
+To make the settings readable by Previews 1–4, first write down entries you want to keep. In Preview 8, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
 
 </details>
 
@@ -211,13 +220,13 @@ Run `make run` from the project root. Stop the local app with `make stop`. Use `
 
 The default local build uses ad hoc signing and the hardened runtime. Rebuilding can trigger another privacy prompt. Public distribution requires separate signing and notarization.
 
-The [stable app](docs/adr/0059-stable-distribution.md) imports valid preview settings on its first launch. macOS may ask for microphone, Accessibility, login or Keychain access again. Stable builds with [signed updates](docs/RELEASING.md#enable-signed-updates) offer **Check for Updates…** in both menus. Automatic checks are off by default. The current preview stays on the preview channel.
+The [stable app](docs/adr/0059-stable-distribution.md) has a separate bundle identifier. macOS may ask for login or Keychain access again. Version 0.1.0 uses Homebrew or a new disk image for upgrades. The in-app update menu requires a [signed Sparkle feed](docs/RELEASING.md#enable-signed-updates).
 
 ## Development
 
 [Product plan](docs/APP-PLAN.md) · [Architecture decisions](docs/ARCHITECTURE.md) · [Release and signing guide](docs/RELEASING.md) · [Manual checks](docs/VALIDATION.md)
 
-The [product site](https://gamov.io/talk-dirty-to-me/) uses plain HTML, CSS and JavaScript. Open `site/index.html` directly to try it. With [Node 22 or later](https://nodejs.org/) and [Chrome](https://www.google.com/chrome/) installed, run `cd Tests/Site && npm ci --ignore-scripts && npm test`. The tests use the lockfile’s Playwright Core and the installed browser. Run `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` from the same directory to check the deployed site, its Open Graph image and the public DMG against its SHA-256. This downloads the preview without installing it.
+The [product site](https://gamov.io/talk-dirty-to-me/) uses plain HTML, CSS and JavaScript. Open `site/index.html` directly to try it. With [Node 22 or later](https://nodejs.org/) and [Chrome](https://www.google.com/chrome/) installed, run `cd Tests/Site && npm ci --ignore-scripts && npm test`. The tests use the lockfile’s Playwright Core and the installed browser. Run `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` from the same directory to check the deployed site, its Open Graph image and the public DMG against its SHA-256. This downloads the disk image without installing it.
 
 Run `beans prime` and check `beans list --json` before changing code. Keep the active bean’s checklist current. Record durable design decisions in numbered documents under [docs/adr](docs/adr). Supersede decisions explicitly. Edit `project.yml` and `Dependencies.resolved` to update the native build.
 

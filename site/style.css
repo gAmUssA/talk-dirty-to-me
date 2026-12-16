@@ -78,8 +78,8 @@ h1 em, .compare h2 em {
 }
 .primary:hover, .replay:hover { background-color: #443831; color: white; }
 .under { text-underline-offset: .28em; padding-block: 10px; }
-.spec, #caution { font-size: 14px; letter-spacing: -.01em; line-height: 1.5; color: var(--muted); }
-.spec { margin-top: 21px; }
+.spec { font-size: 14px; letter-spacing: -.01em; line-height: 1.5; color: var(--muted); }
+.actions + .spec { margin-top: 21px; }
 
 .demo {
   position: relative;
@@ -181,12 +181,13 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
 .instructions .shortcut { white-space: nowrap; }
 .instructions p { margin-top: 6px; }
 .instructions h3:not(:first-child) { margin-top: 28px; }
-.local-test { margin-top: 12px; }
-.instructions summary { font-size: 16px; font-weight: 560; cursor: pointer; padding-block: 6px; }
-.instructions summary:hover { color: var(--accent); }
-.local-test p { font-size: 16px; }
-.local-test p + p { margin-top: 12px; }
-.local-test pre {
+.verify { margin-top: 12px; }
+#from-preview { margin-top: 18px; }
+#install summary { font-size: 16px; font-weight: 560; cursor: pointer; padding-block: 6px; }
+#install summary:hover { color: var(--accent); }
+#from-preview p { margin: 8px 0 0; }
+#from-preview p, .verify p { font-size: 16px; }
+.verify pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: #edece6;
@@ -194,8 +195,9 @@ h3 { font-size: 21px; font-weight: 640; letter-spacing: -.036em; }
   margin: 14px 0;
   border-radius: 10px;
 }
-.local-test pre code { font-size: 13px; }
+.verify pre code { font-size: 13px; }
 .command { display: flex; gap: 12px; align-items: center; padding: 13px 14px 13px 19px; margin: 12px 0 0; background-color: #edece6; border-radius: 10px; }
+.command code { font-size: 13px; }
 .command code span { white-space: nowrap; }
 code { font: 14px/1.6 "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
 .copy { margin-left: auto; padding: 10px 14px; background-color: white; border-radius: 6px; font-size: 14px; font-weight: 550; border: 1px solid #d5d3ca; }
@@ -279,8 +281,8 @@ footer a { color: var(--ink); }
   .actions { gap: 18px; margin-top: 23px; }
   .primary { min-height: 48px; padding: 12px 15px; gap: 8px; }
   .primary, .under { font-size: 15px; }
-  .spec { margin-top: 18px; }
-  .spec, #caution { font-size: 13px; }
+  .actions + .spec { margin-top: 18px; }
+  .spec { font-size: 13px; }
   .demo { border-radius: 18px; min-height: 365px; }
   .sheet { min-width: 0; width: 87%; border-radius: 14px; margin-bottom: 51px; }
   .sheet-bar { padding: 12px; font-size: 12px; }
@@ -308,6 +310,7 @@ footer a { color: var(--ink); }
   footer span { width: 100%; }
 }
 @media (max-width: 380px) {
+  .mast { width: calc(100% - 24px); column-gap: 12px; }
   nav { gap: 10px; }
   nav a { font-size: 13px; }
   .brand { font-size: 16px; }
