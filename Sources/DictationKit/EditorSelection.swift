@@ -54,7 +54,7 @@ struct EditorSelection {
         return primary
     }
 
-    static func read(_ element: AXUIElement) -> Self? {
+    static func read(_ element: AXUIElement, webText: Bool) -> Self? {
         let names = [
             kAXEnabledAttribute, "AXEditable", kAXIsEditableAttribute, kAXSelectedTextRangeAttribute,
             kAXSelectedTextRangesAttribute
@@ -66,7 +66,8 @@ struct EditorSelection {
         let editable = flags.contains(false) ? false : flags.first
         let range = decode(values[3], values[4])
         let selection = writable(element, kAXSelectedTextAttribute)
-        let value = selection == true ? nil : writable(element, kAXValueAttribute)
+        let checkValue = selection != true || (webText && editable == nil)
+        let value = checkValue ? writable(element, kAXValueAttribute) : nil
         return Self(
             range: range, enabled: values[0] as? Bool, editable: editable,
             writesSelection: selection, writesValue: value,

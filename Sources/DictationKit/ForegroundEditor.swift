@@ -2,6 +2,24 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 
+extension FocusResult {
+    static func checkingSecureInput(
+        _ enabled: @escaping () -> Bool, inspect: (_ inputChanged: () -> Bool) -> Self
+    ) -> Self {
+        // Any process can enable Secure Event Input. Only Accessibility describes the focused control.
+        let active = enabled()
+        let result = inspect { enabled() != active }
+        if case .secure = result { return .secure }
+        guard enabled() == active else { return .unverifiedSecureInput }
+        guard active else { return result }
+        guard case .found(var editor) = result, editor.window != nil, !editor.state.customEditor,
+            FieldState.textRole(editor.state.role), editor.state.acceptsSelection, !editor.state.secure
+        else { return .unverifiedSecureInput }
+        editor.secureInputActive = true
+        return .found(editor)
+    }
+}
+
 extension EditorFocus where Element == AXUIElement {
     static func live(pid: pid_t, host: EditorProcess.Host = .editor) -> Self {
         Self(
@@ -31,7 +49,10 @@ final class ForegroundEditor {
     private let system = AXUIElementCreateSystemWide()
 
     func capture() -> FocusResult<AXUIElement> {
-        guard !IsSecureEventInputEnabled() else { return .secure }
+        .checkingSecureInput({ IsSecureEventInputEnabled() }, inspect: inspect)
+    }
+
+    private func inspect(_ inputChanged: () -> Bool) -> FocusResult<AXUIElement> {
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         // The timeout on the system element applies only to Accessibility calls from this process.
         guard AXUIElementSetMessagingTimeout(system, 0.10) == .success else { return .unavailable(.inaccessible) }
@@ -44,11 +65,10 @@ final class ForegroundEditor {
         let result = EditorFocus.live(pid: pid, host: focus.owner.host).resolve(
             pid: pid, application: app, system: system, systemFocus: focus.element)
         if case .secure = result { return .secure }
-        guard !IsSecureEventInputEnabled() else { return .secure }
+        guard !inputChanged() else { return .unverifiedSecureInput }
         guard !process.isTerminated, let current = systemFocus(), current.owner == focus.owner,
             current.element == focus.element
         else { return .unavailable(.changed) }
-        guard !IsSecureEventInputEnabled() else { return .secure }
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         if case .unavailable(.focus) = result, !ready { return .unavailable(.inaccessible) }
         return result

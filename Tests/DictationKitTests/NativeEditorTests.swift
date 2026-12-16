@@ -27,6 +27,7 @@ private final class LocalEditor {
 
     init(
         host: EditorProcess.Host = .editor,
+        secureInput: @escaping () -> Bool = { false },
         post: @escaping (CGEvent, pid_t) -> Void = { _, _ in Issue.record("Unexpected paste key") }
     ) {
         // Resolve the SwiftPM host before the fixture asks AppKit to look it up by PID.
@@ -45,7 +46,13 @@ private final class LocalEditor {
         #expect(Self.owner.processIdentifier == pid)
         let root = AXUIElementCreateApplication(pid)
         service = TextInsertionService(board: board, post: post) {
-            EditorFocus.live(pid: pid, host: host).resolve(pid: pid, application: root, system: root)
+            .checkingSecureInput(
+                secureInput,
+                inspect: { changed in
+                    let result = EditorFocus.live(pid: pid, host: host).resolve(
+                        pid: pid, application: root, system: root)
+                    return changed() ? .unverifiedSecureInput : result
+                })
         }
     }
 
@@ -108,7 +115,36 @@ private final class LocalEditor {
     #expect(fixture.board.string(forType: .string) == "original")
 }
 
-@Test(arguments: ["moved", "unchanged", "secure", "lost"])
+@Test @MainActor func ordinaryAndPasswordControlsStayDistinctWhileSecureInputIsOn() throws {
+    var active = true
+    let fixture = LocalEditor(secureInput: { active })
+    defer { fixture.close() }
+    let service = fixture.service
+    let text = NSTextView(frame: fixture.bounds)
+    fixture.focus(text)
+    #expect(fixture.board.setString("untouched", forType: .string))
+    let original = fixture.board.changeCount
+    #expect(service.editorStatus(allowPaste: true).message.contains("direct insertion"))
+    #expect(fixture.insert(service.capture()) == .inserted)
+    #expect(text.string == "Проверь Swift")
+    let before = service.capture()
+    active = false
+    #expect(fixture.insert(before) == .blocked)
+    let clear = service.capture()
+    active = true
+    #expect(fixture.insert(clear) == .blocked)
+    #expect(text.string == "Проверь Swift")
+    let target = service.capture()
+    let password = NSSecureTextField(frame: fixture.bounds)
+    fixture.focus(password)
+    #expect(service.editorStatus(allowPaste: true) == .secure)
+    #expect(service.capture().recordingBlock == .secure)
+    #expect(fixture.insert(target) == .blocked)
+    #expect(password.stringValue.isEmpty)
+    #expect(fixture.board.changeCount == original)
+}
+
+@Test(arguments: ["moved", "unchanged", "secure", "signal", "lost"])
 @MainActor func aDelayedCaretUpdateConfirmsOneDirectWriteWithoutPasting(_ observation: String) async throws {
     let fixture = LocalEditor()
     defer { fixture.close() }
@@ -134,6 +170,7 @@ private final class LocalEditor {
             case "moved": updated = current
             case "unchanged": updated = unchanged
             case "secure": updated = .secure
+            case "signal": updated = .checkingSecureInput({ true }, inspect: { _ in current })
             default: updated = .unavailable(.focus)
             }
             return unchanged
@@ -143,7 +180,7 @@ private final class LocalEditor {
     }
     switch observation {
     case "moved": #expect(result == .inserted)
-    case "secure": #expect(result == .blocked)
+    case "secure", "signal": #expect(result == .blocked)
     default: #expect(result == .manual("Insertion could not be confirmed. Check the destination before copying."))
     }
     #expect(view.string == "Swift 🎙")
@@ -151,8 +188,9 @@ private final class LocalEditor {
     #expect(reads == 4)
 }
 
-@Test @MainActor func nativeSearchRespectsSystemOwnershipAndDoesNotWriteBehindSpotlight() throws {
-    let fixture = LocalEditor(host: .spotlight)
+@Test(arguments: [false, true])
+@MainActor func nativeSearchRespectsSystemOwnershipAndDoesNotWriteBehindSpotlight(secureInput: Bool) throws {
+    let fixture = LocalEditor(host: .spotlight, secureInput: { secureInput })
     defer { fixture.close() }
     let search = NSSearchField(frame: fixture.bounds)
     fixture.focus(search)
@@ -184,15 +222,19 @@ private final class LocalEditor {
     #expect(behind.string.isEmpty)
 }
 
-@Test(arguments: ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex"])
-@MainActor func nativeTerminalPanePostsOnlyCommandVToItsOwner(bundle: String) throws {
+@Test(
+    arguments: ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex"],
+    [false, true])
+@MainActor func nativeTerminalPanePostsOnlyCommandVToItsOwner(bundle: String, secureInput: Bool) throws {
     var events: [CGEvent] = []
     var recipients: [pid_t] = []
     let host = EditorProcess(pid: getpid(), bundleID: bundle).host
-    let fixture = LocalEditor(host: host) { event, pid in
-        events.append(event)
-        recipients.append(pid)
-    }
+    let fixture = LocalEditor(
+        host: host, secureInput: { secureInput },
+        post: { event, pid in
+            events.append(event)
+            recipients.append(pid)
+        })
     defer { fixture.close() }
     let pane = NSTextView(frame: fixture.bounds)
     pane.isEditable = false
@@ -279,7 +321,7 @@ private final class LocalEditor {
     fixture.focus(password)
     #expect(service.editorStatus(allowPaste: true) == .secure)
     #expect(service.editorStatus(allowPaste: true, includingApplication: true) == .secure)
-    #expect(service.editorStatus(allowPaste: true).message == "Secure input is active. Dictation is blocked.")
+    #expect(service.editorStatus(allowPaste: true).message == "Dictation is blocked in secure fields.")
     #expect(fixture.insert(previousField) == .blocked)
     #expect(fixture.insert(service.capture()) == .blocked)
     #expect(password.stringValue.isEmpty)

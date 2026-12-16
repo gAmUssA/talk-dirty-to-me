@@ -48,7 +48,7 @@ struct DictationOutput {
             active = (request, .practice)
         } else {
             let target = capture()
-            if case .secure = target { return false }
+            guard target.recordingBlock == nil else { return false }
             historyReceipt = history?.receipt(for: request)
             previousPending = waiting
             waiting = nil
@@ -85,7 +85,7 @@ struct DictationOutput {
             waiting = PendingText(text: result.text, consent: consent, historyReceipt: historyReceipt)
             return .copy([reason, result.notice].compactMap { $0 }.joined(separator: " "))
         case .blocked:
-            return .message("Secure field detected. Dictation discarded.")
+            return .message("Dictation discarded because the destination could no longer be verified.")
         }
     }
 

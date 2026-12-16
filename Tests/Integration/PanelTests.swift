@@ -165,7 +165,7 @@ import Testing
     }
     var output = DictationOutput()
     let blocked = output.feedback(for: result, outcome: .blocked)
-    #expect(blocked == .message("Secure field detected. Dictation discarded."))
+    #expect(blocked == .message("Dictation discarded because the destination could no longer be verified."))
     #expect(output.pending == nil)
     let manual = output.feedback(for: result, outcome: .manual("Changed."))
     #expect(manual == .copy("Changed. Notice."))

@@ -152,14 +152,17 @@ extension DictationCoordinator {
         let originalPID = practice ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
         feedback.present(.preparing)
         listenForEscape(true)
+        var blocked: EditorCheck?
         let accepted = output.start(request, practice: practice, history: history) { [insertion] in
-            let target = insertion.capture()
-            if case .secure = target { return .secure }
-            return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
-                ? target : .unavailable(.changed)
+            let captured = insertion.capture()
+            let target = captured.checkingApplication(
+                unchanged: originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            blocked = target.recordingBlock
+            return target
         }
         guard accepted, let target = output.recordingTarget(allowPaste: settings.autoPaste) else {
-            complete(request, .message("Dictation is blocked in secure fields."))
+            let message = blocked?.message ?? "Couldn’t start dictation. Finish the previous recording and retry."
+            complete(request, .message(message))
             return
         }
         startRecording(settings, request: request, target: target)
