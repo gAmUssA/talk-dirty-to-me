@@ -5,6 +5,7 @@ set -euo pipefail
 
 run_suites() {
     local suite result count total=0
+    unset SPARKLE_PUBLIC_ED_KEY SPARKLE_PRIVATE_KEY
     [[ $# == 0 ]] || {
         echo 'Expected no arguments.' >&2; exit 1
     }

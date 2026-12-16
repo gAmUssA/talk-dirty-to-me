@@ -37,6 +37,9 @@ final class DictationCoordinator {
     var phase: DictationPhase { session.phase }
     var busy: Bool { phase != .idle }
     var canCopy: Bool { output.pending != nil && !busy }
+    var readyForUpdate: Bool {
+        !busy && !canCopy && !insertion.pasteInFlight && !library.modifying && !history.updating
+    }
 }
 
 extension DictationCoordinator {

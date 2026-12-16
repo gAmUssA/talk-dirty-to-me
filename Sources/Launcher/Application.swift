@@ -25,6 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(coordinator: coordinator)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if STABLE_DISTRIBUTION
+            do {
+                let updates = try Updates.start { [weak self] in
+                    guard let self else { return false }
+                    return !quitting && coordinator.readyForUpdate
+                }
+                menu.addUpdateCommands = updates?.addCommands
+            } catch {
+                FileHandle.standardError.write(Data("Updates disabled. Check the signed app configuration.\n".utf8))
+            }
+        #endif
         configureCommands()
         menu.openSettings = { [weak self] page in self?.settings.show(page) }
         let panel = self.panel
@@ -89,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.submenu = commands
         commands.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target =
             self
+        menu.addUpdateCommands?(commands)
         commands.addItem(.separator())
         commands.addItem(
             withTitle: "Hide Talk Dirty to Me", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

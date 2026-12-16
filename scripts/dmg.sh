@@ -2,7 +2,7 @@
 # preview APP DIR builds a local image. verify DMG VERSION BUILD TEAM checks a public one.
 # Print JSON on success. Only the disposable layout mount is writable. Errors exit nonzero.
 set -euo pipefail
-source scripts/release-lib.sh
+source scripts/updates.sh
 
 app_name='Talk Dirty to Me'
 app_bundle="$app_name.app"
@@ -46,6 +46,20 @@ verify_identity() {
     [[ $details == *'Timestamp='* ]] || fail "No secure timestamp on $target."
 }
 
+verify_signed_app() {
+    local app=$1 team=$2 bundle framework="$1/Contents/Frameworks/Sparkle.framework" item
+    verify_identity "$app" "$team"
+    verify_identity "$app/Contents/Frameworks/libswiftCompatibilitySpan.dylib" "$team"
+    verify_identity "$framework" "$team"
+    for item in "${sparkle_helpers[@]}"; do
+        verify_identity "$framework/Versions/B/$item" "$team"
+    done
+    for bundle in "$app"/Contents/Resources/*.bundle; do
+        [[ -d $bundle && ! -L $bundle ]] || fail 'Check the signed resource bundles.'
+        verify_identity "$bundle" "$team"
+    done
+}
+
 check_app() {
     local app=$1 version=$2 build=$3 team=$4 info actual details expected
     info="$app/Contents/Info.plist"
@@ -69,8 +83,8 @@ check_app() {
     details=$(codesign --display --verbose=4 "$app" 2>&1)
     [[ $details == *'(runtime)'* || $details == *',runtime)'* ]] || fail 'The app requires the hardened runtime.'
     if [[ -n $team ]]; then
-        verify_identity "$app" "$team"
-        verify_identity "$app/Contents/Frameworks/libswiftCompatibilitySpan.dylib" "$team"
+        verify_signed_app "$app" "$team"
+        verify_update_plist "$app"
         xcrun stapler validate "$app" >&2
         syspolicy_check distribution "$app" >&2
     fi

@@ -201,12 +201,17 @@ Run `make run` from the project root. Stop the local app with `make stop`. Use `
 | `make lint` | Check Swift formatting and [SwiftLint 0.65.1](https://github.com/realm/SwiftLint/releases/tag/0.65.1) |
 | `make package` | Create `dist/Talk Dirty to Me.zip`, extract it and verify the app |
 | `make development APPLE_TEAM_ID=A1B2C3D4E5` | Reuse a [local Apple Development identity](docs/RELEASING.md#keep-a-stable-identity-for-local-tests). Replace the example team ID. |
-| `make dmg` | Create and mount a local disk image with an Applications shortcut |
+| `make dmg` | Create and verify a [bilingual drag-to-install DMG](docs/RELEASING.md#check-the-installer-in-finder) with a Retina waveform background. Requires Python 3.11+ and uv. |
+| `make dmg DISTRIBUTION=stable` | Rehearse the stable bundle ID and embedded Sparkle framework with updates disabled |
+| `make archive RELEASE_VERSION=0.1.0 RELEASE_BUILD=9` | Build and verify an ad hoc Apple silicon archive for Xcode Organizer |
+| `make notarize` | [Sign and notarize locally](docs/RELEASING.md#notarize-on-this-mac) with a Developer ID Application certificate and Keychain profile |
 | `make check-release` | Run the [release rehearsal](docs/RELEASING.md#rehearse-locally) with the pinned tools |
 | `make check-package` | Verify the local app signature and compare its entitlements with the source file |
 | `make verify` | Run both linters, both test suites, the benchmark build and packaging |
 
 The default local build uses ad hoc signing and the hardened runtime. Rebuilding can trigger another privacy prompt. Public distribution requires separate signing and notarization.
+
+The [stable app](docs/adr/0059-stable-distribution.md) imports valid preview settings on its first launch. macOS may ask for microphone, Accessibility, login or Keychain access again. Stable builds with [signed updates](docs/RELEASING.md#enable-signed-updates) offer **Check for Updates…** in both menus. Automatic checks are off by default. The current preview stays on the preview channel.
 
 ## Development
 

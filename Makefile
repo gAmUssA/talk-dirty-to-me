@@ -1,7 +1,8 @@
 SHELL := /bin/bash
 .NOTPARALLEL:
 .PHONY: build run stop reset generate runtime bench core-test integration-test test lint package check-package verify dmg
-.PHONY: lint-release check-release development check-development-team
+.PHONY: lint-release check-release development check-development-team check-local-signing notarize finder-tools
+.PHONY: archive check-archive-request
 
 PROJECT := TalkDirtyToMe.xcodeproj
 export DISTRIBUTION ?= preview
@@ -11,6 +12,7 @@ NAME := Talk Dirty to Me
 BUILT := $(PRODUCTS)/$(NAME).app
 APP := dist/$(NAME).app
 ZIP := dist/$(NAME).zip
+ARCHIVE = dist/TalkDirtyToMe-$(RELEASE_VERSION)-$(RELEASE_BUILD).xcarchive
 DRIVER = $(if $(AXBUILD),"$(AXBUILD)")
 RUNTIME := .build/GigaAMRuntime
 # Review the project-local CMake tool monthly alongside the decoder.
@@ -145,6 +147,28 @@ check-package:
 
 dmg: package
 	scripts/dmg.sh preview "$(APP)" dist
+
+check-archive-request:
+	@source scripts/release-lib.sh; require_version "$${RELEASE_VERSION-}"; require_build "$${RELEASE_BUILD-}"
+
+archive: override DISTRIBUTION := stable
+archive: check-archive-request generate
+	$(check_build)
+	$(XCODE) -scheme TalkDirtyToMe -archivePath "$(ARCHIVE)" ARCHS=arm64 STRIP_STYLE=non-global \
+		MARKETING_VERSION="$(RELEASE_VERSION)" CURRENT_PROJECT_VERSION="$(RELEASE_BUILD)" archive
+	cmp Dependencies.resolved "$(LOCK)"
+	@source scripts/dmg.sh; check_app "$(ARCHIVE)/Products/Applications/$(NAME).app" "$(RELEASE_VERSION)" "$(RELEASE_BUILD)" ''
+
+check-local-signing:
+	@scripts/notarize-local.sh check
+
+finder-tools:
+	UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$(CURDIR)/.build/FinderTools" \
+		uv sync --no-python-downloads --locked --no-dev --project scripts/finder
+
+notarize: override DISTRIBUTION := stable
+notarize: check-local-signing verify check-package check-release
+	@scripts/notarize-local.sh sign "$(ZIP)" "dist/notarized/$${RELEASE_VERSION}-$${RELEASE_BUILD}"
 
 lint-release:
 	xcrun swift-format lint --strict --recursive scripts

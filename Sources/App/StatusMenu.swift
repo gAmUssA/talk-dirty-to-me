@@ -7,6 +7,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
     var openSettings: ((SettingsPage) -> Void)?
+    var addUpdateCommands: ((NSMenu) -> Void)?
 
     init(coordinator: DictationCoordinator) {
         self.coordinator = coordinator
@@ -76,6 +77,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add(settings.speech.name + "…", #selector(models), symbol: "cpu")
         add("Setup Guide…", #selector(setup), symbol: "sparkles")
         add("Settings…", #selector(settingsWindow), key: ",", symbol: "gearshape")
+        addUpdateCommands?(menu)
         menu.addItem(.separator())
         add("Quit Talk Dirty to Me", #selector(quit), key: "q")
     }

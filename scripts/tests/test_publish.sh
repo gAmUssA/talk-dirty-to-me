@@ -10,6 +10,7 @@ main() {
     local repo=Example/talk-dirty-to-me
     mkdir "$scratch/bin" "$scratch/local" "$scratch/remote"
     cp scripts/tests/fixture-gh.sh "$scratch/bin/gh"
+    cp scripts/tests/fixture-curl.sh "$scratch/bin/curl"
     cp -R scripts "$scratch/"
     cd "$scratch"
     git init -q -b main
@@ -41,6 +42,28 @@ main() {
     cp download "local/$name"
     cp download.sha256 "local/$name.sha256"
     accept "${driver[@]}" check_remote_assets "$repo" "$info" local "$name" remote
+    accept "${driver[@]}" check_update_channel "$repo" 0.1.0 9 local remote
+    accept "${driver[@]}" check_public_download "$repo" v0.1.0 "$name" remote "$digest" local
+    local with_feed
+    with_feed=$(jq '.assets += [{id:3,name:"appcast.xml",state:"uploaded",size:8}]' release.json)
+    reject 'incomplete' "${driver[@]}" check_release "$with_feed" "$head" "$name"
+    export SPARKLE_PUBLIC_ED_KEY=fixture
+    accept "${driver[@]}" check_release "$with_feed" "$head" "$name"
+    reject 'incomplete' "${driver[@]}" check_release "$info" "$head" "$name"
+    reject 'different repository' "${driver[@]}" check_update_channel "$repo" 0.1.0 9 local remote
+    printf 'verified' >appcast.xml
+    cp appcast.xml local/
+    accept "${driver[@]}" check_remote_assets "$repo" "$with_feed" local "$name" remote
+    accept "${driver[@]}" check_public_download "$repo" v0.1.0 "$name" remote "$digest" local
+    reject 'public feed differs' env STALE_FEED=true "${driver[@]}" check_public_download "$repo" v0.1.0 "$name" remote "$digest" local
+    printf 'modified' >appcast.xml
+    reject 'Uploaded appcast.xml differs' "${driver[@]}" check_remote_assets "$repo" "$with_feed" local "$name" remote
+    unset SPARKLE_PUBLIC_ED_KEY
+    reject 'channel enabled' "${driver[@]}" check_update_channel "$repo" 0.1.0 9 local remote
+    rm local/appcast.xml
+    jq '.draft = false' <<<"$with_feed" >release.json
+    reject 'channel enabled' "${driver[@]}" check_update_channel "$repo" 0.1.1 10 local remote
+    printf '%s\n' "$info" >release.json
     printf tampered >download
     reject 'differs from' "${driver[@]}" check_remote_assets "$repo" "$info" local "$name" remote
     reject 'Checksum mismatch' "${driver[@]}" verify_download remote "$name"
