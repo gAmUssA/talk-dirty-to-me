@@ -5,13 +5,14 @@ status: in-progress
 type: task
 priority: high
 created_at: 2026-12-16T03:40:09Z
-updated_at: 2026-12-16T04:30:05Z
+updated_at: 2026-12-16T06:02:18Z
 ---
 
 Keep the preview safe and verify the stable path.
 
 - [x] Confirm available local identities and protected signing inputs.
 - [x] Rehearse the production archive, DMG and verification steps.
+- [x] Check the Developer ID signature, team and secure timestamp for the app, all nested components and custom disk image.
 - [ ] Check the exact signed app and stapled disk image, including Apple acceptance.
 
 Initial inventory found three Apple Distribution and one Apple Development identity. No Developer ID Application identity was available. The main-only signing and homebrew environments have no secrets. The signing environment requires owner review. A local Keychain identity and notarytool profile can support an independent build without changing the hosted gate.
@@ -21,3 +22,7 @@ The test disk image opens in Finder with custom bilingual art and the same signe
 The first Xcode archive stripped the global decoder symbol. The archive target preserves external symbols. The second ARM64 archive passed the complete package check with io.gamov.TalkDirtyToMe. The local preflight exited 2 with the expected missing Developer ID diagnostic and made no Apple submission.
 
 The Apple-independent work passed. The protected and local paths share the nested signer. A disposable rehearsal verified archive extraction, a real mounted installer, signed appcast and restored application after ejection. The production ticket check remains open pending Account Holder issuance of a Developer ID Application identity and notarytool credentials. No public release was requested from the signing environment.
+
+A valid Developer ID Application identity is now present. A separate copy of the stable 0.1.0 build 9 archive passed signing, timestamp and package checks. Its signed-only disk image passed the read-only mount, Finder layout and SHA-256 checks. Apple notarization is a separate step. The first check found no Keychain profile for this app. No credentials were exported.
+
+The mounted app matched all 87 file digests and six links. All seven Mach-O files had the hardened runtime and the same timestamped Developer ID team signature. Gatekeeper reported Unnotarized Developer ID and the release check rejected the image with exit 65 for the missing ticket. The separate 0.1.0 build 10 ZIP passed make verify check-package check-release DISTRIBUTION=stable with 129 core, 75 native and 182 release checks. make check-local-signing still requires an authorized notarytool Keychain profile. No submission or publication took place.
