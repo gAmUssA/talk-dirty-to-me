@@ -66,8 +66,10 @@ jobs:
           set -euo pipefail
           gitleaks git --redact --no-banner
           make lint lint-release
-      - name: Run native and package tests, build the benchmark and mount the preview
-        run: make verify check-package check-release
+      - name: Test and mount the preview without an updater
+        run: make integration-test dmg DISTRIBUTION=preview
+      - name: Test and mount the stable build and verify release tooling
+        run: make verify check-package check-release DISTRIBUTION=stable
       - name: Identify the tested archive
         id: package
         if: github.event_name == 'workflow_dispatch'
@@ -110,6 +112,13 @@ jobs:
         run: |
           source scripts/publish.sh
           require_main "$GITHUB_REPOSITORY"
+      - name: Prepare pinned signing and Finder tools without credentials
+        run: |
+          set -euo pipefail
+          tools=$(scripts/ci-tools.sh distribution | jq -er .bin)
+          PATH="$tools:$PATH" make finder-tools
+          echo "$tools" >> "$GITHUB_PATH"
+          echo "SPARKLE_SIGN_TOOL=$tools/sign_update" >> "$GITHUB_ENV"
       - name: Require Developer ID and two accepted Apple submissions
         id: notary
         env:
@@ -121,6 +130,9 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           NOTARY_KEY_BASE64: ${{ secrets.NOTARY_KEY_BASE64 }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          UV_OFFLINE: 'true'
         run: |
           set -euo pipefail
           scripts/sign.sh "input/Talk Dirty to Me.zip" "$ARCHIVE_SHA" "$VERSION" "$GITHUB_RUN_NUMBER" signed |
@@ -146,6 +158,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       SHA256: ${{ needs.sign.outputs.sha256 }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,9 +175,16 @@ jobs:
         run: |
           source scripts/update-tap.sh
           check_tap "$GITHUB_REPOSITORY_OWNER/homebrew-talk-dirty-to-me"
+      - name: Prepare the Finder checks without release credentials
+        run: |
+          set -euo pipefail
+          tools=$(scripts/ci-tools.sh distribution | jq -er .bin)
+          PATH="$tools:$PATH" make finder-tools
+          echo "$tools" >> "$GITHUB_PATH"
       - name: Verify draft bytes and the public download
         env:
           GH_TOKEN: ${{ github.token }}
+          UV_OFFLINE: 'true'
         run: scripts/publish.sh "$GITHUB_REPOSITORY" "$VERSION" "$GITHUB_RUN_NUMBER" "$APPLE_TEAM_ID" signed "$SHA256"
       - name: Open and verify the cask pull request
         env:
@@ -185,6 +205,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           SHA256: ${{ needs.sign.outputs.sha256 }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
         run: |
           source scripts/dmg.sh
           tap=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')

@@ -12,3 +12,7 @@ updates:
     directory: /Tests/Site
     schedule:
       interval: weekly
+  - package-ecosystem: uv
+    directory: /scripts/finder
+    schedule:
+      interval: weekly

@@ -1,19 +1,24 @@
 SHELL := /bin/bash
 .NOTPARALLEL:
 .PHONY: build run stop reset generate runtime bench core-test integration-test test lint package check-package verify dmg
-.PHONY: lint-release check-release development check-development-team
+.PHONY: lint-release check-release development check-development-team check-local-signing notarize finder-tools
+.PHONY: archive check-archive-request
 
 PROJECT := TalkDirtyToMe.xcodeproj
+export DISTRIBUTION ?= preview
 LOCK := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 PRODUCTS := .build/Xcode/Build/Products/Release
 NAME := Talk Dirty to Me
 BUILT := $(PRODUCTS)/$(NAME).app
 APP := dist/$(NAME).app
 ZIP := dist/$(NAME).zip
+ARCHIVE = dist/TalkDirtyToMe-$(RELEASE_VERSION)-$(RELEASE_BUILD).xcarchive
 DRIVER = $(if $(AXBUILD),"$(AXBUILD)")
 RUNTIME := .build/GigaAMRuntime
 # Review the project-local CMake tool monthly alongside the decoder.
 CMAKE = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" uvx --no-python-downloads --from cmake==3.31.6 cmake
+FINDER = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$(CURDIR)/.build/FinderTools" \
+	uv run --no-python-downloads --locked --project scripts/finder
 XCODE = $(DRIVER) xcodebuild -project $(PROJECT) -derivedDataPath .build/Xcode \
 	-configuration Release -destination 'platform=macOS,arch=arm64' -disableAutomaticPackageResolution
 
@@ -30,6 +35,7 @@ endif
 
 define verify_signature
 	codesign --verify --deep --strict "$(1)"
+	@source scripts/dmg.sh; check_updater_layout "$(1)"
 	xcrun lipo -verify_arch arm64 "$(1)/Contents/MacOS/$(NAME)"
 	test -s "$(1)/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
 	@set -euo pipefail; \
@@ -60,7 +66,11 @@ runtime:
 	$(CMAKE) --build $(RUNTIME) --target transcribe --parallel 8
 
 generate: runtime
-	xcodegen generate
+	@case "$${DISTRIBUTION}" in \
+		preview) xcodegen generate --spec project.yml ;; \
+		stable) xcodegen generate --spec project-stable.yml ;; \
+		*) echo 'Choose preview or stable for DISTRIBUTION.' >&2; exit 1 ;; \
+	esac
 	mkdir -p "$(dir $(LOCK))"
 	cp Dependencies.resolved "$(LOCK)"
 
@@ -68,7 +78,7 @@ run: build
 	open "$(BUILT)"
 
 stop:
-	@xcrun swift -e 'import AppKit; let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $$0).standardizedFileURL.path }; for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.gamov.TalkDirtyToMe") where paths.contains(app.bundleURL?.standardizedFileURL.path ?? "") { guard app.terminate() else { exit(1) } }' "$(BUILT)" "$(APP)"
+	@xcrun swift -e 'import AppKit; let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $$0).standardizedFileURL.path }; for id in ["com.gamov.TalkDirtyToMe", "io.gamov.TalkDirtyToMe"] { for app in NSRunningApplication.runningApplications(withBundleIdentifier: id) where paths.contains(app.bundleURL?.standardizedFileURL.path ?? "") { guard app.terminate() else { exit(1) } } }' "$(BUILT)" "$(APP)"
 
 reset: stop generate
 	$(check_build)
@@ -138,7 +148,34 @@ check-package:
 dmg: package
 	scripts/dmg.sh preview "$(APP)" dist
 
+check-archive-request:
+	@source scripts/release-lib.sh; require_version "$${RELEASE_VERSION-}"; require_build "$${RELEASE_BUILD-}"
+
+archive: override DISTRIBUTION := stable
+archive: check-archive-request generate
+	$(check_build)
+	$(XCODE) -scheme TalkDirtyToMe -archivePath "$(ARCHIVE)" ARCHS=arm64 STRIP_STYLE=non-global \
+		MARKETING_VERSION="$(RELEASE_VERSION)" CURRENT_PROJECT_VERSION="$(RELEASE_BUILD)" archive
+	cmp Dependencies.resolved "$(LOCK)"
+	@source scripts/dmg.sh; check_app "$(ARCHIVE)/Products/Applications/$(NAME).app" "$(RELEASE_VERSION)" "$(RELEASE_BUILD)" ''
+
+check-local-signing:
+	@scripts/notarize-local.sh check
+
+finder-tools:
+	UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$(CURDIR)/.build/FinderTools" \
+		uv sync --no-python-downloads --locked --no-dev --project scripts/finder
+
+notarize: override DISTRIBUTION := stable
+notarize: check-local-signing verify check-package check-release
+	@scripts/notarize-local.sh sign "$(ZIP)" "dist/notarized/$${RELEASE_VERSION}-$${RELEASE_BUILD}"
+
 lint-release:
+	xcrun swift-format lint --strict --recursive scripts
+	swiftlint lint --quiet --strict scripts
+	$(FINDER) ruff format --check scripts/finder
+	$(FINDER) ruff check scripts/finder
+	$(FINDER) pyright --project scripts/finder --pythonpath "$(CURDIR)/.build/FinderTools/bin/python"
 	shfmt -d -i 4 -ci -bn scripts
 	shellcheck -x scripts/*.sh scripts/tests/*.sh
 	actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml

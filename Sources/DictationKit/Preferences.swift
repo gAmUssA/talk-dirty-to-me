@@ -135,18 +135,36 @@ public struct PreferenceStore {
         var errorDescription: String? { "Saved settings are incompatible. Reset them to use this version." }
     }
     private let defaults: UserDefaults
+    private let previewDomain: String?
     static let key = "dictation.preferences"
 
-    public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+    public init() {
+        self.init(.standard, previewDomain: Self.previewDomain(for: Bundle.main.bundleIdentifier))
+    }
+
+    public init(_ defaults: UserDefaults) { self.init(defaults, previewDomain: nil) }
+
+    init(_ defaults: UserDefaults, previewDomain: String?) {
+        self.defaults = defaults
+        self.previewDomain = previewDomain
+    }
+
+    static func previewDomain(for identifier: String?) -> String? {
+        identifier == "io.gamov.TalkDirtyToMe" ? "com.gamov.TalkDirtyToMe" : nil
+    }
 
     public func load() throws -> Preferences {
-        guard let value = defaults.object(forKey: Self.key) else { return Preferences() }
+        let current = defaults.object(forKey: Self.key)
+        let value = current ?? previewDomain.flatMap { defaults.persistentDomain(forName: $0)?[Self.key] }
+        guard let value else { return Preferences() }
         guard let data = value as? Data else { throw ReadError.incompatible }
         let record = try JSONDecoder().decode(PreferenceRecord.self, from: data)
         guard record.version == 1, record.preferences.supports(revision: record.schemaVersion) else {
             throw ReadError.incompatible
         }
-        if record.schemaVersion == nil || record.schemaVersion == 2 { try save(record.preferences) }
+        if current == nil || record.schemaVersion == nil || record.schemaVersion == 2 {
+            try save(record.preferences)
+        }
         return record.preferences
     }
 

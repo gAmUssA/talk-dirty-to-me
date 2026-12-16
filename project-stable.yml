@@ -1,0 +1,19 @@
+include:
+  - project.yml
+targets:
+  TalkDirtyToMe:
+    sources:
+      - path: Resources/Sparkle-LICENSE.txt
+        buildPhase: resources
+    dependencies:
+      - package: Sparkle
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.gamov.TalkDirtyToMe
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) STABLE_DISTRIBUTION"
+  DictationIntegration:
+    dependencies:
+      - package: Sparkle
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) STABLE_DISTRIBUTION"

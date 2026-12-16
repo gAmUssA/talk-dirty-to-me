@@ -5,10 +5,11 @@ source scripts/release-lib.sh
 
 render_cask() {
     [[ $# == 4 ]] || fail 'Expected OWNER/REPO VERSION SHA256 DIR.'
-    local repo=$1 version=$2 digest=$3 directory=$4 filename cask ruby_version='#{version}'
+    local repo=$1 version=$2 digest=$3 directory=$4 filename cask ruby_version='#{version}' updates=''
     require_repo "$repo"
     require_sha256 "$digest"
     filename=$(asset_name "$version")
+    if [[ -n ${SPARKLE_PUBLIC_ED_KEY-} ]]; then updates=$'  auto_updates true\n'; fi
     cask="$directory/Casks/talk-dirty-to-me.rb"
     mkdir -p "$directory/Casks"
     cat >"$cask" <<EOF
@@ -21,6 +22,7 @@ cask "talk-dirty-to-me" do
   desc "Local English and Russian dictation"
   homepage "https://github.com/$repo"
 
+${updates}  conflicts_with cask: "talk-dirty-to-me-preview"
   depends_on arch: :arm64
   depends_on macos: :sequoia
 

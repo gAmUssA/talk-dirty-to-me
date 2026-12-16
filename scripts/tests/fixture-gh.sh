@@ -11,9 +11,14 @@ main() {
         "$app") jq -n --arg visibility "${VISIBILITY:-public}" '{visibility:$visibility,default_branch:"main",archived:false}' ;;
         "$app/commits/main --jq .sha") printf '%s\n' "${TEST_HEAD:?}" ;;
         "$app/releases/latest --jq .tag_name") printf '%s\n' "${LATEST:-v0.1.0}" ;;
-        "--paginate --slurp $app/releases?per_page=100") jq -s '[.]' "$work/release.json" ;;
+        "--paginate --slurp $app/releases?per_page=100" | "--paginate --slurp repos/gAmUssA/talk-dirty-to-me/releases?per_page=100")
+            jq -s '[.]' "$work/release.json"
+            ;;
         "-H Accept: application/octet-stream $app/releases/assets/1") cat "$work/download" ;;
         "-H Accept: application/octet-stream $app/releases/assets/2") cat "$work/download.sha256" ;;
+        "-H Accept: application/octet-stream $app/releases/assets/3" | "-H Accept: application/octet-stream repos/gAmUssA/talk-dirty-to-me/releases/assets/3")
+            cat "$work/appcast.xml"
+            ;;
         "$tap") jq -n --argjson push "${WRITABLE:-true}" '{visibility:"public",default_branch:"main",archived:false,permissions:{push:$push},allow_squash_merge:true}' ;;
         "$tap/commits/main --jq .sha") printf '%s\n' "${TEST_HEAD:?}" ;;
         "$tap/git/trees/"*)

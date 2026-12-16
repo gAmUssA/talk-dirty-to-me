@@ -7,6 +7,7 @@ main() {
     begin_suite
     local digest='7b81d456354fd88c67ab577022f85b6be585b44f92bfa6a388034d9a4f9c052d'
     local repo='gAmUssA/talk-dirty-to-me' version='0.7.2' dest="$scratch/mock tap" cask
+    reject 'no arguments or distribution' scripts/ci-tools.sh invalid
     for invalid in v1.0.0 1.2 1.2.3-beta 0.0.0 01.2.3 1.2.03 '1.0.0/../'; do
         reject 'stable version' scripts/cask.sh "$repo" "$invalid" "$digest" "$dest"
     done
@@ -23,8 +24,15 @@ main() {
         .version == "0.7.2" and .sha256 == $digest and .token == "talk-dirty-to-me" and
         .url == "https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.7.2/TalkDirtyToMe-0.7.2-arm64.dmg" and
         .depends_on.arch == [{"type":"arm","bits":64}] and .depends_on.macos == {">=":["15"]} and
+        .auto_updates != true and .conflicts_with.cask == ["talk-dirty-to-me-preview"] and
         [.artifacts[].app] == [["Talk Dirty to Me.app"]]' "$scratch/parsed.json" >/dev/null
     passed=$((passed + 1))
+    accept env SPARKLE_PUBLIC_ED_KEY=fixture scripts/cask.sh "$repo" "$version" "$digest" "$dest"
+    accept env HOMEBREW_DEVELOPER=1 brew ruby -e '
+      require "cask/cask_loader"
+      cask = Cask::CaskLoader.from_path(Pathname(ARGV.fetch(0)))
+      abort "No updater" unless cask.auto_updates
+    ' "$cask"
     cp -R scripts "$scratch/"
     cd "$scratch"
     git init -q -b main

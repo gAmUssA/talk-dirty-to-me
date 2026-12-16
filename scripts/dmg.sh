@@ -1,12 +1,32 @@
 #!/bin/bash
 # preview APP DIR builds a local image. verify DMG VERSION BUILD TEAM checks a public one.
-# Print JSON on success. Errors go to stderr and exit nonzero. Mounts are temporary and read-only.
+# Print JSON on success. Only the disposable layout mount is writable. Errors exit nonzero.
 set -euo pipefail
-source scripts/release-lib.sh
+source scripts/updates.sh
 
 app_name='Talk Dirty to Me'
 app_bundle="$app_name.app"
-bundle_id='com.gamov.TalkDirtyToMe'
+stable_id='io.gamov.TalkDirtyToMe'
+sparkle_helpers=(XPCServices/Installer.xpc XPCServices/Downloader.xpc Updater.app Autoupdate)
+
+check_updater_layout() {
+    local app=$1 framework="$1/Contents/Frameworks/Sparkle.framework" item version id
+    id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
+    if [[ $id == com.gamov.TalkDirtyToMe ]]; then
+        [[ ! -e $framework && ! -L $framework ]] || fail 'Remove Sparkle from preview builds.'
+        return
+    fi
+    [[ $id == "$stable_id" ]] || fail 'Unexpected app identity. Rebuild with the stable project.'
+    [[ -d $framework && ! -L $framework && ! -L $framework/Versions && ! -L $framework/Versions/B ]] \
+        || fail 'Rebuild the stable app with its embedded Sparkle framework.'
+    version=$(plutil -extract CFBundleShortVersionString raw "$framework/Versions/B/Resources/Info.plist")
+    [[ $version == 2.11.0 ]] || fail 'Review the Sparkle helper layout before upgrading.'
+    for item in "${sparkle_helpers[@]}"; do
+        [[ -e $framework/Versions/B/$item && ! -L $framework/Versions/B/$item ]] \
+            || fail "Missing Sparkle helper $item. Rebuild the stable app."
+    done
+    cmp Resources/Sparkle-LICENSE.txt "$app/Contents/Resources/Sparkle-LICENSE.txt"
+}
 
 verify_development() {
     local app=$1 team=$2 item
@@ -26,14 +46,34 @@ verify_identity() {
     [[ $details == *'Timestamp='* ]] || fail "No secure timestamp on $target."
 }
 
+verify_signed_app() {
+    local app=$1 team=$2 bundle framework="$1/Contents/Frameworks/Sparkle.framework" item
+    verify_identity "$app" "$team"
+    verify_identity "$app/Contents/Frameworks/libswiftCompatibilitySpan.dylib" "$team"
+    verify_identity "$framework" "$team"
+    for item in "${sparkle_helpers[@]}"; do
+        verify_identity "$framework/Versions/B/$item" "$team"
+    done
+    for bundle in "$app"/Contents/Resources/*.bundle; do
+        [[ -d $bundle && ! -L $bundle ]] || fail 'Check the signed resource bundles.'
+        verify_identity "$bundle" "$team"
+    done
+}
+
 check_app() {
-    local app=$1 version=$2 build=$3 team=$4 info actual details
+    local app=$1 version=$2 build=$3 team=$4 info actual details expected
     info="$app/Contents/Info.plist"
     require_version "$version"
     require_build "$build"
-    make --no-print-directory check-package APP="$app" >&2
+    case "${DISTRIBUTION:-preview}" in
+        preview) expected=com.gamov.TalkDirtyToMe ;;
+        stable) expected=$stable_id ;;
+        *) fail 'Choose preview or stable for DISTRIBUTION.' ;;
+    esac
+    if [[ -n $team ]]; then expected=$stable_id; fi
     actual=$(plutil -extract CFBundleIdentifier raw "$info")
-    [[ $actual == "$bundle_id" ]] || fail 'Unexpected app identity.'
+    [[ $actual == "$expected" ]] || fail 'Unexpected app identity. Rebuild for the requested distribution.'
+    make --no-print-directory check-package APP="$app" >&2
     actual=$(plutil -extract CFBundleShortVersionString raw "$info")
     [[ $actual == "$version" ]] || fail 'App version differs from the release version.'
     actual=$(plutil -extract CFBundleVersion raw "$info")
@@ -43,11 +83,33 @@ check_app() {
     details=$(codesign --display --verbose=4 "$app" 2>&1)
     [[ $details == *'(runtime)'* || $details == *',runtime)'* ]] || fail 'The app requires the hardened runtime.'
     if [[ -n $team ]]; then
-        verify_identity "$app" "$team"
-        verify_identity "$app/Contents/Frameworks/libswiftCompatibilitySpan.dylib" "$team"
+        verify_signed_app "$app" "$team"
+        verify_update_plist "$app"
         xcrun stapler validate "$app" >&2
         syspolicy_check distribution "$app" >&2
     fi
+}
+
+finder_python() {
+    UV_CACHE_DIR="$PWD/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$PWD/.build/FinderTools" \
+        uv run --no-python-downloads --locked --no-dev --project scripts/finder python "$@"
+}
+
+finder_layout() {
+    finder_python scripts/finder/layout.py "$@"
+}
+
+installer_artwork() {
+    xcrun swift -warnings-as-errors scripts/finder/Artwork.swift "$@"
+}
+
+verify_installer() {
+    local volume=$1 flags
+    flags=$(GetFileInfo -a "$volume")
+    [[ $flags == *C* && ! -L $volume/.VolumeIcon.icns ]] || fail 'Restore the custom installer volume icon.'
+    cmp "$volume/.VolumeIcon.icns" "$volume/$app_bundle/Contents/Resources/AppIcon.icns"
+    finder_layout verify "$volume" >/dev/null
+    installer_artwork verify "$volume/.background/Install.tiff" >/dev/null
 }
 
 verify_image() (
@@ -66,15 +128,34 @@ verify_image() (
     [[ -d "$mount_dir/$app_bundle" && ! -L "$mount_dir/$app_bundle" ]] || fail 'Missing app in disk image.'
     linked=$(readlink "$mount_dir/Applications")
     [[ $linked == /Applications ]] || fail 'Invalid Applications shortcut.'
+    verify_installer "$mount_dir"
     check_app "$mount_dir/$app_bundle" "$version" "$build" "$team"
 )
 
+write_layout() (
+    local image=$1 root volume
+    root=$(mktemp -d "${TMPDIR:-/tmp}/dictation-layout.XXXXXXXX")
+    volume="$root/$app_name"
+    trap 'rmdir "$root"' EXIT
+    hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$volume" "$image"
+    trap 'hdiutil detach -quiet "$volume" && rmdir "$root"' EXIT
+    SetFile -a C "$volume"
+    finder_layout write "$volume" >/dev/null
+    hdiutil detach -quiet "$volume"
+    trap 'rmdir "$root"' EXIT
+)
+
 create_image() {
-    local app=$1 image=$2 folder=$3
+    local app=$1 image=$2 folder=$3 writable="$3-layout.dmg"
     mkdir "$folder"
     ditto "$app" "$folder/$app_bundle"
     ln -s /Applications "$folder/Applications"
-    hdiutil create -quiet -volname "$app_name" -fs HFS+ -format UDZO -srcfolder "$folder" "$image"
+    cp "$app/Contents/Resources/AppIcon.icns" "$folder/.VolumeIcon.icns"
+    mkdir "$folder/.background"
+    installer_artwork render "$folder/.background/Install.tiff" >/dev/null
+    hdiutil create -quiet -volname "$app_name" -fs HFS+ -format UDRW -srcfolder "$folder" "$writable"
+    write_layout "$writable"
+    hdiutil convert -quiet "$writable" -format UDZO -o "$image"
 }
 
 save_image() {
