@@ -72,10 +72,77 @@ private struct AccessibilityTree {
     tree.add("field", kAXTextAreaRole, parent: "another window")
     #expect(tree.failure() == .changed)
     tree.links = ["app": "field"]
+    #expect(tree.failure() == .changed)
+    tree.window = "another window"
     let moved = try #require(tree.editor())
     #expect(!first.sameControl(as: moved))
     tree.add("field", kAXTextAreaRole, parent: "other process")
     #expect(tree.failure() == .inaccessible)
+}
+
+@Test func nestedFocusLinksCanReachOnlyTheEditorInsideEveryWrapper() {
+    for host in [EditorProcess.Host.editor, .spotlight, .terminal] {
+        var tree = AccessibilityTree()
+        tree.host = host
+        tree.add("split", kAXSplitGroupRole, parent: "window")
+        tree.add("scroll", kAXScrollAreaRole, parent: "split")
+        tree.add("field", kAXTextAreaRole, parent: "scroll")
+        tree.selections["field"] = EditorSelection(
+            range: CFRange(), enabled: true, editable: true, writesSelection: true, writesValue: nil)
+        tree.links = ["app": "window", "window": "split", "split": "scroll", "scroll": "field"]
+        #expect(tree.editor()?.element == "field")
+        tree.links["system"] = "split"
+        #expect(tree.editor()?.element == "field")
+        tree.links["scroll"] = "split"
+        #expect(tree.failure() == .focus)
+        tree.links["scroll"] = "field"
+        tree.add("field", kAXTextAreaRole, parent: "split")
+        #expect(tree.failure() == .changed)
+        tree.add("field", kAXTextAreaRole, parent: "scroll")
+        tree.add("scroll", kAXScrollAreaRole, parent: "split", protected: true)
+        if case .secure = tree.resolve() {} else { Issue.record("A protected wrapper must block delivery") }
+    }
+}
+
+@Test func systemAndApplicationMustAgreeOnTheOrdinaryEditorOrItsFocusedChild() {
+    var tree = AccessibilityTree()
+    tree.add("second", kAXTextAreaRole, parent: "window")
+    tree.selections["second"] = tree.selections["field"]
+    tree.links["system"] = "second"
+    #expect(tree.failure() == .changed)
+    tree.add("second", kAXSecureTextFieldSubrole, parent: "window")
+    if case .secure = tree.resolve() {} else { Issue.record("System focus points to a secure field") }
+    tree.add("text", kAXStaticTextRole, parent: "field")
+    tree.links["system"] = "text"
+    #expect(tree.editor()?.element == "field")
+    tree.links["system"] = "window"
+    tree.links["window"] = "second"
+    if case .secure = tree.resolve() {} else { Issue.record("Window focus points to a secure field") }
+    tree.add("second", kAXTextFieldRole, parent: "window")
+    #expect(tree.failure() == .changed)
+    tree.links["window"] = "text"
+    #expect(tree.editor()?.element == "field")
+}
+
+@Test func webAndIdeFocusCanPassThroughNestedGroupsWithoutScanningOtherFields() {
+    var tree = AccessibilityTree()
+    tree.add("web", "AXWebArea", parent: "window")
+    tree.add("wrapper", kAXGroupRole, parent: "web")
+    tree.add("field", kAXTextAreaRole, parent: "wrapper")
+    let container = EditorSelection(
+        range: nil, enabled: true, editable: nil, writesSelection: nil, writesValue: nil)
+    tree.selections["web"] = container
+    tree.selections["wrapper"] = container
+    tree.links = ["app": "web", "web": "wrapper", "wrapper": "field"]
+    #expect(tree.editor()?.element == "field")
+    tree.links.removeValue(forKey: "wrapper")
+    #expect(tree.failure() == .focus)
+    tree.links["system"] = "field"
+    #expect(tree.editor()?.element == "field")
+    tree.add("field", kAXTextAreaRole, parent: "web")
+    #expect(tree.failure() == .changed)
+    tree.links["wrapper"] = "other process"
+    #expect(tree.failure() == .changed)
 }
 
 @Test func focusCanPointToTheTextInsideAnEditorOrAnExplicitWindowLink() throws {

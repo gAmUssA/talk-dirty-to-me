@@ -2,6 +2,24 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Preview 8
+
+The [editor checks](adr/0057-editor-confirmation.md) use in-process AppKit controls and a private pasteboard. They exercise nested focus, conflicting windows and fields, secure ancestors, a delayed selection after a single write and a terminal redraw. A mounted recording panel and waveform menu check the spoken timer and the paste reminder.
+
+1. In a blank VS Code or JetBrains document, use **Check Editor**. Check the app name and dictation method. Dictate a bilingual sentence. Expect one insertion. Switch to a different editor before finishing the next recording. Expect no write in either field and **Copy Text**.
+2. Repeat the [field and clipboard checks](#field-and-clipboard-checks) with Spotlight over another editor, a wrapped line and a pane switch in each terminal. If the paste is uncertain, look for a reminder under **Copy Text**. Inspect the original destination before copying.
+3. In a protected field, expect a blocked recording. With typing access disabled, expect a manual copy option. The automated fixtures do not grant permissions or exercise a live microphone.
+
+### Check optional History
+
+Use a disposable macOS account and synthetic phrases. The automated tests exercise real encryption, private files and pasteboards, a controlled clock and a test Keychain boundary. Check login Keychain access with the signed app in this separate account.
+
+1. Start with **History** off. Dictate into a blank document. Reopen the app and confirm History still asks for consent. There should be no History archive or History key.
+2. In **Settings → History**, choose **1 hour** and **Turn On History**. Allow access to the local History key if macOS asks. Dictate “Проверь pull request” into a blank document. Repeat with a second phrase using pending **Copy Text**. Each result should appear once. A cancelled recording, a Practice result and a paste that has no confirmation should add nothing.
+3. Quit and reopen. In **History…**, press **⌘ F** and search for `PULL`. **Copy** should copy the complete phrase. It must leave the document unchanged. Confirm that the menu contains no dictated text.
+4. Pause and relaunch. New dictation should still work without adding entries. Resume, delete one entry and verify that search no longer finds it. Put the Mac to sleep across the one-hour deadline. Check that expired text disappears on wake and remains gone after a relaunch.
+5. Save two test phrases. Search for one and choose **Clear All**. Cancel once, then confirm. Both phrases should disappear and saving should stay on. **Turn Off** should remove the archive and its Keychain item. Check that the independent Copy Last option and clipboard are unchanged.
+
 ## Preview 7
 
 [Preview 7](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0-preview.7) is version 0.1.0, build 7 for Apple silicon. In a live test of the previous build, the phrase appeared in Rex before Talk Dirty to Me showed an editor warning. The exact cursor range that Rex reported in that session is unknown.

@@ -33,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel?.show(display)
         }
         coordinator.start()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(checkExpiry(_:)), name: NSWorkspace.didWakeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(checkExpiry(_:)), name: .NSSystemClockDidChange, object: nil)
         started = true
         if let page = coordinator.preferences.launchPage {
             settings.show(page)
@@ -43,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         guard started, !quitting else { return }
+        coordinator.history.checkExpiry()
         coordinator.refresh()
         if !coordinator.busy { settings.reopen() }
     }
@@ -64,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // The Metal backend requires all warm models to be freed before process teardown.
         Task {
+            do { try await coordinator.history.finish() } catch {
+                FileHandle.standardError.write(Data("History could not be closed cleanly.\n".utf8))
+            }
             await coordinator.library.waitForUnload()
             sender.reply(toApplicationShouldTerminate: true)
         }
@@ -110,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = bar
     }
 
+    @objc private func checkExpiry(_ notification: Notification) { coordinator.history.checkExpiry() }
     @objc private func showSettings() { settings.show(.dictation) }
     @objc private func reopenWindow() { settings.reopen() }
 }

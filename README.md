@@ -49,6 +49,7 @@ Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Ins
 | Cancel a recording or recognition | <kbd>Esc</kbd> |
 | Recover undelivered text | Waveform menu → **Copy Text** |
 | Copy a recent phrase | Enable **Copy Last Dictation** in **Privacy**, then use the menu or choose a shortcut |
+| Find a saved phrase | Enable **Settings → History** first. Then choose **History…** from the waveform menu and press <kbd>⌘ F</kbd> |
 | Switch model, language and style together | Save a profile in **Settings → Profiles**, then choose it from the waveform menu |
 | Return to the last page | <kbd>⌘ Tab</kbd> or the Dock icon |
 | Change the shortcut or enable hold to talk | <kbd>⌘ ,</kbd> |
@@ -101,7 +102,7 @@ On [337 mixed sentences read by one speaker](docs/BENCHMARKS.md#multilingual-rec
 
 [Hex](https://github.com/anomalyco/hex#readme) inspired this project. It offers multilingual models, a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648), custom vocabulary and history. Talk Dirty to Me pairs bilingual GigaAM with local editing and the same saved spellings you use with Whisper or Qwen. Try a phrase in **Practice**, then use **Check Editor** to see whether your Mac can deliver the result.
 
-See the [Hex review](docs/HEX-REVIEW.md), [model measurements](docs/HEX-MEASUREMENTS.md) and [what to test next](docs/APP-PLAN.md#what-to-test-next). Searchable history and iCloud sync remain proposals. [Copy Last Dictation](#get-a-phrase-back) keeps one recent phrase in memory if you opt in.
+Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for ten minutes, or search up to 100 encrypted phrases on this Mac. Both options start off. See the [Hex review](docs/HEX-REVIEW.md), [model measurements](docs/HEX-MEASUREMENTS.md) and [what to test next](docs/APP-PLAN.md#what-to-test-next).
 
 ## Models and styles
 
@@ -141,7 +142,7 @@ swift run model-tool verify gigaam
 
 ## Privacy and delivery
 
-The app captures audio in memory. It has no transcript archive, account, telemetry or cloud transcription path. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. The project stores [preferences and a model path](Sources/DictationKit/STATE.md). The models live outside the bundle.
+Audio stays in memory. History is off by default. When enabled, it stores encrypted text on this Mac with a separate key in Keychain. There’s no iCloud sync, account, telemetry or cloud transcription. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. See [what the app stores](Sources/DictationKit/STATE.md).
 
 Put the cursor in a blank document and choose **Check Editor** from the waveform menu. It checks the field without recording or reading document text. If it reports missing access, choose **Access… → Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 
@@ -165,12 +166,20 @@ Known secure input blocks dictation. A read-only field, an unavailable or multip
 - **Copy Last Dictation.** It’s off by default. Turn it on in **Settings → Privacy** before recording. The app keeps one confirmed or copied phrase in memory for ten minutes. Use the menu or set a shortcut. Pending text takes priority. Copying the recent phrase never types it into an app or extends its lifetime.
 - **Clear Last Dictation** removes the recent phrase. Turning recovery off or quitting clears it too. Pending text has its own **Discard Text** action. Clearing either leaves the Mac clipboard alone. Practice stays out of both.
 
+#### Search a few days of dictation
+
+In **Preview 8**, open **Settings → History**, choose **1 hour**, **1 day** or **7 days**, then click **Turn On History**. The app saves up to 100 phrases after it confirms an insertion or you copy pending text. Only recordings started while saving was on qualify. Practice, discarded text, protected fields and audio stay out.
+
+Choose **History…** from the waveform menu and press <kbd>⌘ F</kbd>. Search for `pull request` to find “Проверь pull request и пришли мне ссылку.” **Copy** puts the full phrase on the clipboard. You choose where to paste it.
+
+**Pause Saving** keeps existing phrases until they expire. The trash button removes one phrase. **Clear All** includes phrases hidden by your search. **Turn Off** deletes the archive and its key. These actions leave Copy Last, pending text and your clipboard alone. Increasing the time limit applies only to new recordings. Expired entries are removed on the next successful launch if the app was closed.
+
 <details>
 <summary><b>Can I go back to an older preview?</b></summary>
 
-Previews 5 and 6 read the same settings as Preview 7. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen Preview 7 to keep your data.
+Previews 5–8 use the same settings. Before downgrading, turn off History in Preview 8 if you want to erase saved phrases. Earlier versions ignore the archive and cannot expire it. Previews 1–4 can read your settings until you enable Copy Last or save a spelling or profile. If an older build offers to reset your settings, quit it and reopen the newer build to keep your data.
 
-To make the settings readable by Previews 1–4, first write down entries you want to keep. In Preview 7, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
+To make the settings readable by Previews 1–4, first write down entries you want to keep. In the newer build, turn off Copy Last, remove all saved spellings and profiles, then quit. Removing the entries deletes them. Pausing the vocabulary leaves its entries saved.
 
 </details>
 
@@ -209,4 +218,4 @@ Run `beans prime` and check `beans list --json` before changing code. Keep the a
 
 Use Axiom for Apple development when installed. Set `AXBUILD` to the path of its build helper for structured diagnostics. With the helper enabled, Make checks for ongoing Xcode builds before running a new build or test. Normal builds use Xcode and Swift directly.
 
-The platform-bound checks for microphone capture, global shortcuts, cross-app Accessibility and paste (including Spotlight and terminal panes), system consent, launch at login, removable drives and system model transitions are described in [manual validation](docs/VALIDATION.md). The test suites exercise their deterministic rules with isolated state. Run the live checks on a consenting Mac before treating a build as verified for daily use.
+The platform-bound checks for microphone capture, global shortcuts, cross-app Accessibility and paste (including Spotlight and terminal panes), system consent, login Keychain access, launch at login, removable drives and system model transitions are described in [manual validation](docs/VALIDATION.md). The test suites exercise their deterministic rules with isolated state. Run the live checks on a consenting Mac before treating a build as verified for daily use.

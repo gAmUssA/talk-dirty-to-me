@@ -42,7 +42,7 @@ The [product roadmap](APP-PLAN.md#what-to-test-next) puts recovering a previous 
 
 ### Recover a result and move between Macs
 
-[Hex’s previous-result shortcut and history](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/README.md#what-it-does) address a separate problem from recognition quality. A good transcript can still disappear with a closed draft. Our [local history proposal](adr/0046-local-history.md) starts with a user-enabled Copy Last action. The [iCloud proposal](adr/0047-icloud-sync.md) considers moving a manually curated vocabulary across Macs. Both remain on the [roadmap](APP-PLAN.md#what-to-test-next).
+[Hex’s previous-result shortcut and history](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/README.md#what-it-does) address a separate problem from recognition quality. A good transcript can still disappear with a closed draft. Use [Copy Last](adr/0053-copy-last.md) for a ten-minute recovery window or enable [History](adr/0058-encrypted-dictation-history.md) to search up to 100 encrypted phrases on this Mac. Both start off. The [iCloud proposal](adr/0047-icloud-sync.md) for a curated vocabulary remains on the [roadmap](APP-PLAN.md#what-to-test-next).
 
 The [Hex model catalog checked on 14 December](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648) lists GigaAM v3 for Russian. Hex also supports multilingual models. The [337 mixed readings](BENCHMARKS.md#multilingual-recommendation) compare settings of this Mac app. They cannot establish a difference in accuracy between whole apps.
 

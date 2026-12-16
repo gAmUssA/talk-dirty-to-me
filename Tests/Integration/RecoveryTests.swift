@@ -88,6 +88,22 @@ import Testing
     #expect(output.pending == "Please keep this.")
 }
 
+@MainActor @Test func menuWarnsAboutAnUncertainPasteWithoutExposingTheText() throws {
+    var output = DictationOutput()
+    let result = output.reviewPaste(Transcript("Private text"), issue: .checkPaste, terminalPane: true)
+    #expect(result == nil)
+    let fixture = try GuideFixture(checkInsertion: { true }, output: output)
+    defer { fixture.close() }
+    let status = StatusMenu(coordinator: fixture.coordinator)
+    defer { status.close() }
+    let copy = try #require(status.menu.item(withTitle: "Copy Text"))
+    #expect(copy.subtitle == "Paste sent. Check the original pane first.")
+    #expect(fixture.coordinator.feedback.display == .hidden)
+    fixture.coordinator.discardText()
+    status.menuNeedsUpdate(status.menu)
+    #expect(status.menu.item(withTitle: "Copy Text") == nil)
+}
+
 @MainActor @Test func interruptedRecordingRestoresThePreviousResultOnlyForItsOwnRequest() {
     var output = DictationOutput()
     _ = output.feedback(for: Transcript("Проверь Swift"), outcome: .accessRequired)

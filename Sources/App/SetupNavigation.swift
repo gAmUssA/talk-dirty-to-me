@@ -49,6 +49,7 @@ final class SettingsNavigation {
 
     func close() {
         endPractice()
+        if page == .history { page = .overview }
         windowSession = UUID()
     }
 

@@ -51,6 +51,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             label("Transcribing…")
         }
         addCopyCommands(settings.copyLast)
+        let history = add("History…", #selector(openHistory), symbol: "clock.arrow.circlepath")
+        if coordinator.history.failure != nil {
+            history.subtitle = "Saving stopped. Open History to retry."
+        } else if coordinator.history.archive?.paused == true {
+            history.subtitle = "Saving paused"
+        }
         if coordinator.busy {
             add("Cancel Dictation", #selector(cancelRecording), symbol: "xmark")
         } else {
@@ -101,6 +107,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func manageProfiles() { openSettings?(.profiles) }
+    @objc private func openHistory() { openSettings?(.history) }
 
     @objc private func selectProfile(_ item: NSMenuItem) {
         guard let entry = item.representedObject as? DictationProfile else { return }
@@ -120,6 +127,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if coordinator.canCopy {
             let copy = add("Copy Text", #selector(copyText), symbol: "doc.on.doc")
             copy.toolTip = shortcutHint(shortcut)
+            copy.subtitle = coordinator.output.pasteReminder
             add("Discard Text", #selector(discardText), symbol: "xmark")
         } else if shortcut != nil {
             let copy = add(

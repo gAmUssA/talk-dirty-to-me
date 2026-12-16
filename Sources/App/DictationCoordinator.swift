@@ -7,6 +7,7 @@ final class DictationCoordinator {
     let preferences: PreferencesController
     let library: ModelLibrary
     let last: LastDictation
+    let history: DictationHistory
     let feedback = Feedback()
     private let shortcut = GlobalShortcut()
     private let microphone = Microphone()
@@ -20,12 +21,14 @@ final class DictationCoordinator {
 
     init(
         preferences: PreferencesController = PreferencesController(), library: ModelLibrary = ModelLibrary(),
-        output: DictationOutput = DictationOutput(), insertion: TextInsertionService = TextInsertionService()
+        output: DictationOutput = DictationOutput(), insertion: TextInsertionService = TextInsertionService(),
+        history: DictationHistory = DictationHistory()
     ) {
         self.preferences = preferences
         self.library = library
         self.output = output
         self.insertion = insertion
+        self.history = history
         last = LastDictation(enabled: preferences.value.copyLast != nil)
         preferences.didGrantInsertion = { [weak feedback] in feedback?.accessGranted() }
         if !preferences.value.onboardingComplete { library.deferFirstVolumeCheck() }
@@ -38,6 +41,7 @@ final class DictationCoordinator {
 
 extension DictationCoordinator {
     func start() {
+        history.load()
         shortcut.onAction = { [weak self] action in self?.receivedShortcut(action) }
         shortcut.onCopyLast = { [weak self] in self?.copyLatest() }
         shortcut.holdToTalk = preferences.value.holdToTalk
@@ -145,7 +149,7 @@ extension DictationCoordinator {
         let originalPID = practice ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
         feedback.present(.preparing)
         listenForEscape(true)
-        let accepted = output.start(request, practice: practice) { [insertion] in
+        let accepted = output.start(request, practice: practice, history: history) { [insertion] in
             let target = insertion.capture()
             if case .secure = target { return .secure }
             return originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -229,7 +233,7 @@ extension DictationCoordinator {
                 let clip = try await recording.clip()
                 let transcript = try await engines.recognize(clip, settings: settings)
                 try Task.checkCancellation()
-                deliver(transcript, request: request)
+                await deliver(transcript, request: request)
             } catch is CancellationError {
                 complete(request, .hidden)
             } catch {
@@ -238,7 +242,7 @@ extension DictationCoordinator {
         }
     }
 
-    private func deliver(_ result: Transcript, request: UUID) {
+    private func deliver(_ result: Transcript, request: UUID) async {
         guard session.request == request, phase == .processing else { return }
         let allowsVocabulary = session.preferences.allowsVocabulary
         guard let destination = output.receive(result, for: request, allowsVocabulary: allowsVocabulary) else {
@@ -246,30 +250,28 @@ extension DictationCoordinator {
             return
         }
         let consent = session.preferences.copyLast == nil ? nil : last.consent
+        let receipt = output.historyReceipt
         let terminalPane = destination.isTerminalPane
-        let outcome = insertion.deliver(
+        let outcome = await insertion.deliverAndVerify(
             result.text, to: destination, allowPaste: session.preferences.autoPaste,
             confirmedPaste: { [weak self] in
                 guard let self, session.lastFinished == request else { return }
                 last.remember(result.text, consent: consent)
+                receipt?.confirm(result.text)
             },
             report: { [weak self] issue in
-                self?.report(issue, for: result, request: request, terminalPane: terminalPane, consent: consent)
+                guard let self else { return }
+                if case .clipboard(let message) = issue { preferences.issue = message }
+                guard session.lastFinished == request else { return }
+                let display = output.reviewPaste(
+                    result, issue: issue, terminalPane: terminalPane, consent: consent, receipt: receipt)
+                if let display { feedback.present(display) }
             })
+        guard session.request == request, !Task.isCancelled else { return }
         if outcome == .inserted { last.remember(result.text, consent: consent) }
         let display = output.feedback(for: result, outcome: outcome, consent: consent)
         complete(request, display)
         if canCopy { preferences.refreshInsertion() }
-    }
-
-    private func report(
-        _ issue: PasteIssue, for result: Transcript, request: UUID, terminalPane: Bool, consent: UUID?
-    ) {
-        if case .clipboard(let message) = issue { preferences.issue = message }
-        guard session.lastFinished == request else { return }
-        if let display = output.reviewPaste(result, issue: issue, terminalPane: terminalPane, consent: consent) {
-            feedback.present(display)
-        }
     }
 
     private func complete(_ request: UUID, _ display: Feedback.Display) {
@@ -288,7 +290,7 @@ extension DictationCoordinator {
 
     func checkEditor() {
         guard !busy else { return }
-        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste)
+        let status = insertion.editorStatus(allowPaste: preferences.value.autoPaste, includingApplication: true)
         if status == .unavailable(.accessibility) {
             feedback.present(.accessRequired(copy: canCopy))
         } else {
@@ -322,6 +324,21 @@ extension DictationCoordinator {
         } catch { feedback.present(.message(error.localizedDescription)) }
     }
 
+    func copyHistory(_ id: UUID) -> Bool {
+        guard !busy, !insertion.pasteInFlight else {
+            history.notice = "Wait for dictation to finish, then copy again."
+            return false
+        }
+        do {
+            try history.copy(id, using: insertion.copy)
+            history.notice = nil
+            return true
+        } catch {
+            history.notice = error.localizedDescription
+            return false
+        }
+    }
+
     func discardText() {
         guard canCopy else { return }
         output.discardPending()
@@ -346,6 +363,7 @@ extension DictationCoordinator {
 
     func close() throws {
         discard()
+        history.stop()
         output.clearSample()
         output.discardPending()
         last.setEnabled(false)

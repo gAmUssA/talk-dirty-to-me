@@ -113,7 +113,7 @@ struct OverviewView: View {
     }
 }
 
-private struct WaveformIllustration: View {
+struct WaveformIllustration: View {
     var body: some View {
         Canvas { context, size in
             let count = max(1, Int(size.width / 6))
