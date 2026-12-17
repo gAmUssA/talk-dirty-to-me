@@ -61,6 +61,8 @@ test("the two download links identify the same notarized stable build without Ja
   const version = urls[0].split("/").at(-2);
   const notes = "https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/" + version;
   assert.equal(await page.getByRole("link", { name: "Release notes and checksum" }).getAttribute("href"), notes);
+  const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  assert.ok(readme.includes("[Version " + version.slice(1) + "](" + notes + ")"));
   assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
   const primary = page.getByRole("link", { name: "Download for Mac" });
   assert.equal(await primary.getAttribute("href"), urls[0]);
@@ -303,6 +305,8 @@ test("the install guide separates pending text, Copy Last and optional local His
   const guide = await page.locator("#install .first-try").innerText();
   assert.match(guide, /Check Editor/);
   assert.match(guide, /app name/);
+  assert.match(guide, /Privacy…/);
+  assert.match(guide, /Review Report/);
   assert.match(guide, /Safari.*Allow temporary paste/);
   assert.match(guide, /[Pp]assword fields block recording/);
   const recovery = await page.locator("#install .recovery").innerText();

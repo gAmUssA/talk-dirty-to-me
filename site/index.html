@@ -44,14 +44,14 @@
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
         <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg" aria-describedby="requirements release">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg" aria-describedby="requirements release">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download for Mac
           </a>
           <a class="under" href="#brew">Use Homebrew</a>
         </div>
         <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 26.5 MB</p>
-        <p class="spec" id="release">0.1.0 · Notarized by Apple</p>
+        <p class="spec" id="release">0.1.1 · Notarized by Apple</p>
       </div>
 
       <figure class="demo" aria-label="Interactive example of bilingual dictation">
@@ -89,8 +89,8 @@
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
         <h2 id="install-title">Install on your Mac.</h2>
-        <p>Version 0.1.0 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0">Release notes and checksum</a>
+        <p>Version 0.1.1 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.1">Release notes and checksum</a>
         <details id="from-preview">
           <summary>Switching from the preview?</summary>
           <p>Quit Talk Dirty to Me. If you used Homebrew, run <code>brew update</code>, then <code>brew uninstall --cask talk-dirty-to-me-preview</code>. If you installed from a DMG, replace the app in Applications.</p>
@@ -99,14 +99,14 @@
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
         <details class="verify">
           <summary>Verify the download</summary>
-          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
+          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
           <div data-command="Checksum">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.0-arm64.dmg"
-  sha256=264dc66091783ffd856ff8cf801fcecd6bc2d030293852b5d5d817bad924c238
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.1-arm64.dmg"
+  sha256=e373a57a1e8841155aeae9bd484d4b3c489bbdba416edfaab38848839965e9dc
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )</code></pre>
             <button type="button" class="copy" aria-describedby="verify-help" hidden>Copy checksum command</button>
@@ -135,7 +135,8 @@
       <div class="instructions first-try">
         <h3>For your first sentence</h3>
         <p>Choose <b>Set up English + Russian with GigaAM</b> on the welcome screen. Download the model (828 MB), allow the microphone and try Practice.</p>
-        <p>Put your cursor in a document and choose <b>Check Editor</b> from the waveform menu. Look for the app name and whether it supports direct insertion or paste. Choose <b>Access…</b> if macOS needs permission.</p>
+        <p>Put your cursor in a document and choose <b>Check Editor</b> from the waveform menu. Look for the app name and how dictation will reach the cursor.</p>
+        <p>If typing access is missing, choose <b>Privacy…</b>. Use <b>Review Report</b> to preview what you can share with support. Nothing is sent automatically.</p>
         <p>Open <b>Spotlight</b>, then press <span class="shortcut"><kbd>⌥</kbd> <kbd>Space</kbd></span> to dictate a search.</p>
         <p>For web forms in <b>Safari</b> and panes in <b>Terminal, iTerm2, Ghostty or Rex</b>, enable <b>Allow temporary paste</b> in Privacy. Review terminal input before pressing Return.</p>
         <p>Password fields block recording. Never dictate passwords into a terminal.</p>

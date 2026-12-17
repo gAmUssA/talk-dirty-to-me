@@ -1,11 +1,11 @@
 ---
 # talk-dirty-to-me-7kjt
 title: Verify GitHub signing and Homebrew release readiness
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-16T06:28:20Z
-updated_at: 2026-12-16T13:29:01Z
+updated_at: 2026-12-17T00:00:26Z
 ---
 
 Confirm the approved signing setup for the first hosted stable build using ADRs 0041, 0042 and 0059. Keep credential values and notarization logs out of the repository.
@@ -13,7 +13,7 @@ Confirm the approved signing setup for the first hosted stable build using ADRs 
 - [x] Inspect environment names, deployment restrictions and matching team metadata.
 - [x] Verify the proposed release version, source and cask contracts against main.
 - [x] Confirm that the companion tap has a dedicated credential in the Homebrew environment.
-- [ ] Verify the protected signing run and both Apple submissions.
+- [x] Verify the protected signing run and both Apple submissions.
 - [x] Verify the public release, matching cask digest and clean install after approval.
 
 All five expected Apple secret names are present in the signing environment. The repository team ID matches the notarized test build. Both deployment environments allow only main. Signing requires owner review. These checks prove configuration presence only.
@@ -43,3 +43,26 @@ Build 44 attempt 1 received the owner's approval. The signing job stopped at imp
 The owner explicitly deferred hosted signing after the first attempt and requested local signing for 0.1.0. Leave the protected credentials and workflow unchanged. On a future release, verify the PKCS#12 and its export password together, then use a fresh build number. Do not rerun build 44 after publishing the locally signed release.
 
 Public installation was verified separately in talk-dirty-to-me-8th4. The protected signing check stays open for a future version. The owner approved local signing of build 44. The protected secret values, deployment rules and workflows were left unchanged.
+
+## GitHub release 0.1.1
+
+The owner updated P12_PASSWORD in the signing environment. Main b68dc70 passed run 49861702680. The stable notes contain two fragments and 0.1.1 is unused.
+
+- [x] Verify the hosted 0.1.1 release, public DMG and clean Homebrew installation.
+
+[Mac app run 49](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089) started from b68dc70 for 0.1.1. Its request validation and strict lint steps passed. GitHub restricts both deployment environments to main. The team variable matches the stable signing team. Before publication, the public tap and site still serve build 44. All 13 browser checks passed on the live page.
+
+- [x] Verify the tested archive before signing approval.
+- [x] Align the README and website with the verified DMG after publication.
+
+[Build job 153856590310](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153856590310) passed 147 core tests, 79 preview and 81 stable integration tests, and 182 distribution checks. The downloaded GitHub artifact 17056804545 matched its 21,289,966-byte size and SHA-256 95962b1a12aa0aa705d353e3acede0e31fb856c8150bdc4dee7ca5d259190365. It contained only Talk Dirty to Me.zip, SHA-256 a936bc8b00becdfd4fa852ca966af3de8d90ffb0834721f684c366faeb08f7ae. Both hashes identify build inputs. The unpacked app passed check_app and verify_update_plist for io.gamov.TalkDirtyToMe, version 0.1.1 (49), macOS 15.0 and arm64. The Sparkle feed is inactive. The run still matches main at b68dc70.
+
+The owner approved signing for run 49. [The GitHub signing job](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153877134409) imported the Developer ID identity, signed the tested build, received two Apple acceptances and stapled both tickets. GitHub artifact 17061818841 matched SHA-256 ee050c80cabeddac55afcb4d53d79591fe0ddd8ac0d86d9ba6148ad449c4a9a4. The 26,548,365-byte disk image inside matched its checksum, e373a57a1e8841155aeae9bd484d4b3c489bbdba416edfaab38848839965e9dc.
+
+All four jobs passed on the first attempt. The tag points to b68dc70. Release verification confirmed two assets. Both anonymous downloads matched the signed output byte for byte. The independent check with scripts/dmg.sh verify passed for the image, Finder layout, nested signatures and Apple tickets. Gatekeeper accepted the DMG and syspolicy_check accepted the app. Tap PR #12 merged at baab121 with one changed file. The published cask matched scripts/cask.sh. The tap only runs CI for the preview path. The app workflow installed 0.1.1 on a fresh Mac, checked the digest, entitlements and team, and validated the ticket.
+
+The updated README and site use the same public version, release tag, installer URL and digest. The checksum instructions accepted the downloaded image and rejected a damaged copy. The new browser checks caught the old Check Editor action and a mismatched README. All 13 local browser tests passed with the updated copy.
+
+## Summary of Changes
+
+Released 0.1.1 (49) through GitHub Actions using the protected signing environment from ADRs 0041, 0042 and 0059. Verified both Apple submissions, public assets and the clean Homebrew install. Updated the download instructions, editor guidance and validation record. The build 44 exception in ADR 0064 remains limited to 0.1.0.
