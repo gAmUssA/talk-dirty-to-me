@@ -2,6 +2,19 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.1.1
+
+[Build 49](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.1) shipped from [`b68dc70`](https://github.com/gAmUssA/talk-dirty-to-me/commit/b68dc70aca3f55a4e63baad96a05e46022c05487) through the [protected GitHub workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089). All four jobs passed on the first attempt.
+
+| Check | Result |
+| --- | --- |
+| [Build](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153856590310) | 147 core tests, 79 preview and 81 stable integration tests, and 182 distribution checks passed. The tested ZIP matched version 0.1.1 (49), `io.gamov.TalkDirtyToMe`, arm64 and macOS 15.0. |
+| [Signing](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153877134409) | The runner imported the Developer ID identity after approval. Apple accepted the app and disk image separately. Both stapled tickets passed validation. Gatekeeper accepted the downloaded image and the mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg) | 26,548,365 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg.sha256) `e373a57a1e8841155aeae9bd484d4b3c489bbdba416edfaab38848839965e9dc`. Both public assets matched the signed artifact byte for byte. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/12) | The merged cask matched the public DMG and checksum. A [fresh Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153912885255) installed the public cask and verified the digest, app version, signing team, entitlements and Apple ticket. |
+
+Use Homebrew or the DMG to upgrade. The Sparkle feed remains inactive. To check the new diagnostics in a specific app, follow [Review an editor report](#review-an-editor-report).
+
 ## Stable 0.1.0
 
 [Build 44](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.0) runs on Apple silicon with macOS 15 or later. The stable app uses `io.gamov.TalkDirtyToMe`. Check typing and microphone access when switching from a preview.
@@ -223,7 +236,7 @@ Click in a scratch document, then choose **Check Editor** from the waveform menu
 
 ### Review an editor report
 
-Use a source build after 0.1.0 and a harmless clipboard item. The [report](adr/0065-editor-diagnostics.md) describes the last check. A later recording always checks the destination again.
+Use version 0.1.1 or later and a harmless clipboard item. The [report](adr/0065-editor-diagnostics.md) describes the last check. A later recording always checks the destination again.
 
 1. Choose **Review Report**. Confirm that the display names a verified app locally, while the preview contains only version information and fixed categories. It must omit the app name, window title, URL, file path, cursor offsets, selected words, clipboard contents and dictated text. The clipboard should still hold the original item.
 2. Click in a different scratch field, then choose **Check Again**. The old preview should close and the new result should describe that field. Reopen the preview. Choose **Copy Report** and paste into a scratch document. The text must match the preview exactly. Repeat using the waveform menu with the keyboard.
