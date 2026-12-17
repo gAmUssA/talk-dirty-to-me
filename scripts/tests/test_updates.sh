@@ -4,16 +4,20 @@ set -euo pipefail
 set +x
 source scripts/tests/helpers.sh
 
-check_previous_release() (
-    local image=$1 out=$2 feed=$3
+check_release_history() {
+    local image=$1 out=$2 feed=$3 alternate=$4
     local prior="$scratch/TalkDirtyToMe-0.0.9-arm64.dmg"
     local driver=(/bin/bash -c 'source scripts/publish.sh; export -n SPARKLE_PRIVATE_KEY; "$@"' test)
     local channel=(check_update_channel gAmUssA/talk-dirty-to-me 0.1.0 9 "$out" "$scratch/validation")
     mkdir "$scratch/bin" "$scratch/validation"
     cp scripts/tests/fixture-gh.sh "$scratch/bin/gh"
-    export PATH="$scratch/bin:$PATH" FIXTURE_DIR=$scratch
+    local PATH="$scratch/bin:$PATH" FIXTURE_DIR=$scratch
+    export PATH FIXTURE_DIR
     cp "$image" "$prior"
     cp "$image" "$out/"
+    printf '%s\n' '{"tag_name":"v0.0.9","prerelease":false,"draft":false,"assets":[{"name":"TalkDirtyToMe-0.0.9-arm64.dmg","id":1}]}' >"$scratch/release.json"
+    accept "${driver[@]}" "${channel[@]}"
+    reject 'Invalid Sparkle signature' env SPARKLE_PUBLIC_ED_KEY="$alternate" "${driver[@]}" "${channel[@]}"
     printf '%s\n' '{"tag_name":"v0.0.9","prerelease":false,"draft":false,"assets":[{"name":"appcast.xml","id":3}]}' >"$scratch/release.json"
     accept "${driver[@]}" sign_feed "$scratch" '' "$prior" 0.0.9 8 "$scratch/old"
     cp "$scratch/old/appcast.xml" "$scratch/appcast.xml"
@@ -22,7 +26,7 @@ check_previous_release() (
     reject 'newer' "${driver[@]}" "${channel[@]}"
     printf 'tampered' >"$scratch/appcast.xml"
     reject 'one signed Sparkle feed' "${driver[@]}" "${channel[@]}"
-)
+}
 
 main() {
     begin_suite
@@ -68,8 +72,7 @@ main() {
     accept "${driver[@]}" sparkle_sign '' --verify "$image" "$signature"
     accept test "$(xmllint --xpath 'string(//enclosure/@url)' "$feed")" = 'https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.0/TalkDirtyToMe-0.1.0-arm64.dmg'
     accept "$tool" previous "$feed" 10
-    check_previous_release "$image" "$out" "$feed"
-    passed=$((passed + 1))
+    check_release_history "$image" "$out" "$feed" "$alternate"
     reject 'newer' "$tool" previous "$feed" 9
     reject 'newer' "$tool" previous "$feed" 8
     reject 'Invalid Sparkle signature' env SPARKLE_PUBLIC_ED_KEY="$alternate" "${verify[@]}" "$feed"

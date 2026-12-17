@@ -20,7 +20,7 @@ To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me)
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me
 ```
 
-For future Homebrew releases, quit the app and run `brew update && brew upgrade --cask talk-dirty-to-me`.
+**Upgrading from 0.1.0 or 0.1.1?** These versions need a manual update. Quit the app and replace it in Applications using a newer DMG. For a Homebrew installation, run `brew update && brew upgrade --cask --greedy talk-dirty-to-me` instead.
 
 <details>
 <summary><b>Verify the disk image</b></summary>
