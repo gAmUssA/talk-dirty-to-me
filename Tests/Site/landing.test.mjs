@@ -11,7 +11,7 @@ const examples = [
   "Проверь изменения и пришли мне ссылку.",
 ];
 const command = "brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me";
-const upgrade = "brew update && brew upgrade --cask talk-dirty-to-me";
+const upgrade = "brew update && brew upgrade --cask --greedy talk-dirty-to-me";
 const removePreview = "brew uninstall --cask talk-dirty-to-me-preview";
 const styles = [
   ["Verbatim", "ну проверь проверь pull request 42 перед релизом"],
@@ -394,12 +394,13 @@ test("the upgrade command is separate from installation and copies only on reque
   await update.locator("summary").focus();
   await page.keyboard.press("Enter");
   assert.equal(await button.isVisible(), true);
+  assert.match(await update.innerText(), /0\.1\.0 and 0\.1\.1/);
   for (const width of [320, 390, 768, 881, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     assert.deepEqual(await page.locator(".command code span").evaluateAll(parts =>
       parts.map(part => [part.textContent, part.getClientRects().length])
     ), [["--cask", 1], ["gamussa/", 1], ["talk-dirty-to-me/", 1], ["talk-dirty-to-me", 1],
-        ["--cask", 1], ["talk-dirty-to-me", 1]]);
+        ["--cask", 1], ["--greedy", 1], ["talk-dirty-to-me", 1]]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
   await page.setViewportSize({ width: 320, height: 960 });
