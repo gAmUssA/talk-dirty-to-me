@@ -2,6 +2,22 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.1.2
+
+[Build 54](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.2) shipped from [`18bc313`](https://github.com/gAmUssA/talk-dirty-to-me/commit/18bc3136bf142e888f661a11d8fdd9412e97a642). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49977935858) passed on the first attempt.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49977935858/job/154051825787) | 147 core, 79 preview and 81 stable tests passed, along with 187 distribution checks including 46 for updates. The public app has the same executable UUID and bundle metadata as the tested app, apart from the Sparkle settings added before signing. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49977935858/job/154064238041) | Apple accepted the app and DMG separately. Both stapled tickets passed validation. Gatekeeper accepted the DMG and the app inside it. The mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/TalkDirtyToMe-0.1.2-arm64.dmg) | 26,548,714 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/TalkDirtyToMe-0.1.2-arm64.dmg.sha256) `ce3e6f783c65fe1f413069e45512c26da3201ad3331d26752c5e792844c26df5`. The DMG, checksum and feed matched the signed artifact byte for byte. |
+| [Signed feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/appcast.xml) | At publication the [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) matched the tagged feed. CryptoKit verified the feed and DMG signatures with the public key pinned in the app. The release tool rejected reuse of build 54. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/13) | The cask declares `auto_updates true` and matches the public URL, version and digest. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49977935858/job/154507251275) installed it and verified the app, update settings, entitlements, signing team and Apple ticket. |
+
+An isolated test app used the shipped Sparkle 2.11.0 framework and the settings from the DMG. Against the live feed, `checkForUpdateInformation` reported build 54 as current, offered 54 to a simulated older build and rejected a different public key. Automatic checks and automatic downloads were off.
+
+Versions 0.1.0 and 0.1.1 need a [one-time manual upgrade](../README.md#install-on-your-mac). To verify an in-place update, keep a copy of 0.1.2 and use **Check for Updates…** after the next signed release. Confirm the new build opens and retains the model folder and dictation preferences.
+
 ## Stable 0.1.1
 
 [Build 49](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.1) shipped from [`b68dc70`](https://github.com/gAmUssA/talk-dirty-to-me/commit/b68dc70aca3f55a4e63baad96a05e46022c05487) through the [protected GitHub workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089). All four jobs passed on the first attempt.
@@ -13,7 +29,7 @@ Use [the build instructions](../README.md) and run `make verify`. The benchmarks
 | [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg) | 26,548,365 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg.sha256) `e373a57a1e8841155aeae9bd484d4b3c489bbdba416edfaab38848839965e9dc`. Both public assets matched the signed artifact byte for byte. |
 | [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/12) | The merged cask matched the public DMG and checksum. A [fresh Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49920233089/job/153912885255) installed the public cask and verified the digest, app version, signing team, entitlements and Apple ticket. |
 
-Use Homebrew or the DMG to upgrade. The Sparkle feed remains inactive. To check the new diagnostics in a specific app, follow [Review an editor report](#review-an-editor-report).
+This build shipped without an active Sparkle feed. Use Homebrew or the DMG to upgrade. To check the diagnostics in a specific app, follow [Review an editor report](#review-an-editor-report).
 
 ## Stable 0.1.0
 
