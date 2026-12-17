@@ -64,6 +64,11 @@ test("the two download links identify the same notarized stable build without Ja
   const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
   assert.ok(readme.includes("[Version " + version.slice(1) + "](" + notes + ")"));
   assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
+  for (const guide of [await page.locator("#install").innerText(), readme]) {
+    assert.match(guide, /Check for Updates…/);
+    assert.match(guide, /Automatically Check for Updates[^.]*off by default/);
+    assert.match(guide, /you choose when to install/i);
+  }
   const primary = page.getByRole("link", { name: "Download for Mac" });
   assert.equal(await primary.getAttribute("href"), urls[0]);
   assert.equal(await primary.getAttribute("aria-describedby"), "requirements release");

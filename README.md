@@ -2,17 +2,17 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/TalkDirtyToMe-0.1.2-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.1.1](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.1) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.1.2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.2) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/TalkDirtyToMe-0.1.2-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -20,17 +20,19 @@ To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me)
 brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me
 ```
 
-**Upgrading from 0.1.0 or 0.1.1?** These versions need a manual update. Quit the app and replace it in Applications using a newer DMG. For a Homebrew installation, run `brew update && brew upgrade --cask --greedy talk-dirty-to-me` instead.
+**Upgrading from 0.1.0 or 0.1.1?** These versions need one manual update. Quit the app and replace it in Applications using the DMG. For a Homebrew installation, run `brew update && brew upgrade --cask --greedy talk-dirty-to-me` instead.
+
+In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Automatically Check for Updates** is off by default. You choose when to install each update.
 
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.1/TalkDirtyToMe-0.1.1-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.2/TalkDirtyToMe-0.1.2-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.1-arm64.dmg"
-  sha256=e373a57a1e8841155aeae9bd484d4b3c489bbdba416edfaab38848839965e9dc
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.2-arm64.dmg"
+  sha256=ce3e6f783c65fe1f413069e45512c26da3201ad3331d26752c5e792844c26df5
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -224,7 +226,7 @@ Run `make run` from the project root. Stop the local app with `make stop`. Use `
 
 The default local build uses ad hoc signing and the hardened runtime. Rebuilding can trigger another privacy prompt. Public distribution requires separate signing and notarization.
 
-The [stable app](docs/adr/0059-stable-distribution.md) has a separate bundle identifier. macOS may ask for login or Keychain access again. Version 0.1.1 uses Homebrew or a new disk image for upgrades. The in-app update menu requires a [signed Sparkle feed](docs/RELEASING.md#enable-signed-updates).
+The [stable app](docs/adr/0059-stable-distribution.md) has a separate bundle identifier. macOS may ask for login or Keychain access again. Stable releases since 0.1.2 use a [signed Sparkle feed](docs/RELEASING.md#enable-signed-updates). Local ad hoc builds leave updates off.
 
 ## Development
 
