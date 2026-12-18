@@ -1,6 +1,6 @@
 # Validate a local Mac build
 
-Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
+Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
 ## Stable 0.1.3
 
@@ -252,6 +252,13 @@ On **Practice**, first check the route back to **Speech** or **Access** when a r
 2. In **Settings → Profiles**, save your current setup as **Chat**. Change to the English hint and Verbatim and save **Code**. Alternate between them in the waveform menu. Verify that only model, language and style change. For a model that is no longer available, expect Storage to open with your previous setup intact.
 3. Open **Settings → Vocabulary → Try an example**. Check “Проверь Kubernetes перед релизом.” Cancel and verify nothing was saved. Repeat and save it. In Natural, record a harmless phrase in **Practice**. Use **Teach a spelling** to preview a second correction using the words you actually see. Leave the step and confirm only explicitly saved entries remain.
 4. Pause the list and verify it stops changing text. Turn it back on and compare Natural with Verbatim. Remove only the test entries. The spelling pass needs a matching phrase. A recognizer may already output the preferred spelling.
+
+### Try both GigaAM-Dev downloads
+
+1. From an empty test folder in **Setup Guide → Speech**, select **GigaAM-Dev**, then **GigaAM-Dev 10K (Experimental)**. Each should offer a 255 MB download. Selecting one should leave both files absent. Check that neither shows language hints or a pause toggle.
+2. Download one in **Storage**. Verify that the other and Multilingual v2 are still absent. Download the other, save a profile for each in Verbatim, then switch between them from the menu. Relaunch and check the selected profile.
+3. In **Practice**, compare “Проверь Claude Code и GitHub Actions” and “Мой сосед докер, работает на погрузке”. Watch for correct technical names and unwanted changes to ordinary words. Recognition depends on pronunciation.
+4. Remove the inactive download from the test folder through **Storage**. Its profile should open Storage without changing the active model. Select Multilingual v2 from the recommendation and check that language hints return.
 
 ### Verify pending text and Copy Last
 

@@ -27,18 +27,22 @@ import Testing
     #expect(try SpeechRequest(settings).segments(for: audio).count == 2)
 }
 
-@Test func gigaAMProtectsShortContextAndKeepsEverySampleAcrossLongPauses() throws {
+@Test(arguments: [SpeechEngine.gigaam, .gigaamDev, .gigaamDev10K])
+func gigaAMProtectsShortContextAndKeepsEverySampleAcrossLongPauses(engine: SpeechEngine) throws {
     let rate = AudioClip.sampleRate
     let voice = Array(repeating: Float(0.1), count: 12 * rate)
     let silence = Array(repeating: Float.zero, count: rate)
     let oneWindow = try AudioClip(samples: voice + silence + voice)
     let twoWindows = try AudioClip(samples: oneWindow.samples + [0.1])
     var settings = Preferences()
-    settings.speech = .gigaam
-    for language in SpeechLanguage.allCases {
+    settings.speech = engine
+    #expect(engine.languages == (engine == .gigaam ? SpeechLanguage.allCases : [.automatic]))
+    #expect(!engine.supportsPauseDetection)
+    for language in engine.languages {
         settings.language = language
         settings.splitAtPauses = language == .automatic
         let request = SpeechRequest(settings)
+        #expect(request.decoding == .continuous)
         #expect(try request.segments(for: oneWindow).count == 1)
         let parts = try request.segments(for: twoWindows)
         #expect(parts.count == 2)

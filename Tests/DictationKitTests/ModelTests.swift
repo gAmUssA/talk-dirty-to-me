@@ -6,6 +6,7 @@ import Testing
 @Test func gigaAMIsADownloadableSpeechChoice() throws {
     let engine = try #require(SpeechEngine.allCases.first { $0.name == "GigaAM Multilingual v2" })
     let model = try #require(engine.model)
+    #expect(model.gigaAMVariant == .multilingualV2)
     let catalog = try ModelCatalog()
     #expect(model.rawValue == "gigaam")
     #expect(ModelID.allCases.contains(model))
@@ -20,6 +21,32 @@ import Testing
     #expect(asset.url.host == "huggingface.co")
     #expect(asset.url.path.contains("/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/"))
     #expect(asset.url.path.contains("/900498822f139362454a97a487a9e9778ca57b01/"))
+}
+
+@Test(arguments: ["gigaam-dev", "gigaam-dev-10k"])
+func gigaAMDevPinsSeparateOptionalDownloads(id: String) throws {
+    let speech = try #require(SpeechEngine(rawValue: id))
+    let model = try #require(speech.model)
+    #expect(model.gigaAMVariant == .bilingualV4)
+    let extended = id.hasSuffix("-10k")
+    let file = extended ? "GigaAM-Dev-10K-Q8_0.gguf" : "GigaAM-Dev-Q8_0.gguf"
+    let digest =
+        extended
+        ? "357dd506d0b4420600d8167e0beccdfceadc522a018622a406a3a03d9d22cc85"
+        : "058bf20a7e3ad2184b25178aa4ec00fcaf6f7622d4563641521d0e98f6b7448b"
+    let catalog = try ModelCatalog()
+    let assets = try #require(catalog.assets[model])
+    let asset = try #require(assets.first)
+    #expect(assets.count == 1)
+    #expect(model.rawValue == id)
+    #expect(speech.name == (extended ? "GigaAM-Dev 10K (Experimental)" : "GigaAM-Dev"))
+    #expect(catalog.folder(model) == "\(id)-102584fc3d28")
+    #expect(catalog.bytes(model) == 255_076_352)
+    #expect(asset.file.name == file)
+    #expect(asset.file.sha256 == digest)
+    let revision = "102584fc3d286fb9bbfdffdec223141fe8000a2f"
+    #expect(
+        asset.url.absoluteString == "https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/resolve/\(revision)/\(file)")
 }
 
 @Test func catalogPinsAllAssets() throws {
@@ -62,12 +89,13 @@ import Testing
 }
 
 private func fixtureCatalog(
-    gigaFiles: [String] = ["sample.gguf"], qwenFiles: [String] = ["config.json", "dummy.safetensors"]
+    gigaFiles: [ModelID: [String]] = [:], qwenFiles: [String] = ["config.json", "dummy.safetensors"],
+    digests: [ModelID: String] = [:]
 ) throws -> ModelCatalog {
     let sources: [[String: Any]] = ModelID.allCases.map { model in
         let names =
             switch model {
-            case .gigaam: gigaFiles
+            case .gigaam, .gigaamDev, .gigaamDev10K: gigaFiles[model] ?? ["sample.gguf"]
             case .qwen17: qwenFiles
             case .whisper: ["config.json", "dummy.safetensors", "tokenizer.json"]
             default: ["config.json", "dummy.safetensors"]
@@ -75,7 +103,7 @@ private func fixtureCatalog(
         let files: [[String: Any]] = names.map { name in
             [
                 "name": name, "bytes": 3,
-                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                "sha256": digests[model] ?? "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
             ]
         }
         return [
@@ -103,14 +131,43 @@ private func fixtureStore(root: URL) throws -> ModelStore {
         ["wrong.bin"], ["model.gguf", "other.gguf"], ["config.json", "dummy.safetensors"],
         ["config.json", "model.gguf"], ["../escape.gguf"]
     ] {
-        #expect(throws: StorageError.catalog) { try fixtureCatalog(gigaFiles: invalid) }
+        for model in [ModelID.gigaam, .gigaamDev, .gigaamDev10K] {
+            #expect(throws: StorageError.catalog) { try fixtureCatalog(gigaFiles: [model: invalid]) }
+        }
     }
     for invalid in [["model.gguf"], ["config.json", "dummy.safetensors", "model.gguf"]] {
         #expect(throws: StorageError.catalog) { try fixtureCatalog(qwenFiles: invalid) }
     }
 }
 
-@Test func gigaAMRequiresVerifiedRegularWeightsAndKeepsOtherModels() async throws {
+@Test func equalSizeDeveloperWeightsAreNotInterchangeable() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let catalog = try fixtureCatalog(
+        digests: [.gigaamDev10K: "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"])
+    let store = ModelStore(root: root, catalog: catalog)
+    let files: [ModelID: Data] = [.gigaamDev: Data("abc".utf8), .gigaamDev10K: Data("xyz".utf8)]
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer {
+        do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
+    }
+    for (model, bytes) in files {
+        try FileManager.default.createDirectory(at: store.directory(model), withIntermediateDirectories: false)
+        try bytes.write(to: store.directory(model).appending(path: "sample.gguf"))
+    }
+    for (model, bytes) in files {
+        let other: ModelID = model == .gigaamDev ? .gigaamDev10K : .gigaamDev
+        let file = try store.verifiedGigaAMFile(model)
+        let sibling = try store.verifiedGigaAMFile(other)
+        try Data(contentsOf: sibling).write(to: file)
+        #expect(throws: StorageError.checksum("sample.gguf")) { try store.verifiedGigaAMFile(model) }
+        #expect(try store.verifiedGigaAMFile(other) == sibling)
+        try bytes.write(to: file)
+        #expect(try store.verifiedGigaAMFile(model) == file)
+    }
+}
+
+@Test(arguments: [ModelID.gigaam, .gigaamDev, .gigaamDev10K])
+func gigaAMRequiresVerifiedRegularWeightsAndKeepsOtherModels(model: ModelID) async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let store = try fixtureStore(root: root)
     let manager = ModelManager(store: store)
@@ -118,26 +175,32 @@ private func fixtureStore(root: URL) throws -> ModelStore {
     defer {
         do { try fileManager.removeItem(at: root) } catch { Issue.record(error) }
     }
-    #expect(throws: StorageError.missing(.gigaam)) { try store.verifiedGigaAMFile() }
-    let folder = store.directory(.gigaam)
+    #expect(throws: StorageError.catalog) { try store.verifiedGigaAMFile(.qwen17) }
+    #expect(throws: StorageError.missing(model)) { try store.verifiedGigaAMFile(model) }
+    let folder = store.directory(model)
     let file = folder.appending(path: "sample.gguf")
     try fileManager.createDirectory(at: folder, withIntermediateDirectories: false)
     try Data("abc".utf8).write(to: file)
-    #expect(try store.verifiedGigaAMFile() == file)
-    try await manager.install(.gigaam)
+    #expect(try store.verifiedGigaAMFile(model) == file)
+    if model == .gigaam {
+        #expect(try store.verifiedGigaAMFile() == file)
+    } else {
+        #expect(throws: StorageError.missing(.gigaam)) { try store.verifiedGigaAMFile() }
+    }
+    try await manager.install(model)
     try Data("bad".utf8).write(to: file)
-    #expect(throws: StorageError.checksum("sample.gguf")) { try store.verifiedGigaAMFile() }
-    await #expect(throws: StorageError.checksum("sample.gguf")) { try await manager.install(.gigaam) }
+    #expect(throws: StorageError.checksum("sample.gguf")) { try store.verifiedGigaAMFile(model) }
+    await #expect(throws: StorageError.checksum("sample.gguf")) { try await manager.install(model) }
     try Data("truncated".utf8).write(to: file)
-    #expect(store.availability(.gigaam) == .damaged)
+    #expect(store.availability(model) == .damaged)
     try fileManager.removeItem(at: file)
     let other = store.directory(.qwen17).appending(path: "config.json")
     try fileManager.createSymbolicLink(at: file, withDestinationURL: other)
-    #expect(throws: StorageError.invalidModel) { try store.verifiedGigaAMFile() }
+    #expect(throws: StorageError.invalidModel) { try store.verifiedGigaAMFile(model) }
     try fileManager.removeItem(at: file)
     try Data("abc".utf8).write(to: file)
     try Data().write(to: folder.appending(path: "extra.gguf"))
-    #expect(throws: StorageError.invalidModel) { try store.verifiedGigaAMFile() }
+    #expect(throws: StorageError.invalidModel) { try store.verifiedGigaAMFile(model) }
     #expect(try store.verifiedDirectory(.qwen17) == store.directory(.qwen17))
 }
 

@@ -4,6 +4,10 @@ import SwiftUI
 struct GigaAMRecommendation: View {
     let preferences: PreferencesController
 
+    private var actionTitle: String {
+        preferences.value.speech.model?.gigaAMVariant == .bilingualV4 ? "Use Multilingual v2" : "Select GigaAM"
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "globe.europe.africa.fill")
@@ -18,9 +22,9 @@ struct GigaAMRecommendation: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            Button("Select GigaAM") { preferences.selectBilingualSpeech() }
+            Button(actionTitle) { preferences.selectBilingualSpeech() }
                 .fixedSize()
-                .help("Use GigaAM with the Multilingual hint.")
+                .help("Use GigaAM Multilingual v2 without a language hint.")
                 .accessibilityIdentifier("speech.selectGigaAM")
         }
     }

@@ -1,6 +1,6 @@
 # Dictation benchmarks on Apple M5 Max
 
-For the separate [Hex model study](HEX-REVIEW.md), [additional measurements](HEX-MEASUREMENTS.md) and [same-recording trial](LIVE-TRIAL.md), see the linked research notes. The app results below use the production engines.
+See [GigaAM-Dev and experimental 10K](GIGAAM-DEV.md) for Russian developer prompts, IT podcasts and full Russian and English test sets. The earlier [Hex model study](HEX-REVIEW.md), [additional measurements](HEX-MEASUREMENTS.md) and [same-recording trial](LIVE-TRIAL.md) cover the other candidates. The app results below use the production engines.
 
 **For English and Russian in the same sentence, start with GigaAM Multilingual v2.** Choose **Select GigaAM** in **Speech** or **AI Models**. Keep **Multilingual** for general use. Try the **English** hint for English names and technical terms inside Russian. Qwen3-ASR 1.7B remains the initial selection. The 95% switched-term target is still open.
 

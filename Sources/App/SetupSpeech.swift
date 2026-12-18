@@ -5,12 +5,27 @@ extension SpeechEngine {
     var setupHint: String {
         switch self {
         case .gigaam: "Supports 21 languages. Recommended for mixing English and Russian."
+        case .gigaamDev:
+            "Try “Проверь Claude Code и GitHub Actions.” Switch to Multilingual v2 for everyday Russian."
+        case .gigaamDev10K:
+            "Try less common package names in Russian prompts. Everyday words can turn into English names."
         case .qwen17: "Try short phrases with a pause when you switch languages."
         case .qwen06: "A smaller download for short, everyday messages."
         case .parakeet: "Fast multilingual dictation with automatic language detection."
         case .whisper: "Try this for longer sentences with both English and Russian."
         case .appleEnglish: "English only. macOS manages the speech files."
         case .appleRussian: "Russian only. Availability depends on your Mac and OS version."
+        }
+    }
+}
+
+extension Preferences {
+    var speechLanguageLabel: String {
+        switch speech {
+        case .gigaam where language == .automatic: "Multilingual"
+        case .gigaamDev, .gigaamDev10K: "Russian + English"
+        case .parakeet: "Automatic"
+        default: language.name
         }
     }
 }
@@ -78,8 +93,15 @@ struct SetupSpeech: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("setup.language")
+                } else if speech.model?.gigaAMVariant == .bilingualV4 {
+                    HStack {
+                        Text("Languages")
+                        Spacer()
+                        Text(settings.speechLanguageLabel).foregroundStyle(GuideColor.detail)
+                    }
+                    .accessibilityElement(children: .combine)
                 } else {
-                    LabeledContent("Language", value: settings.language.name)
+                    LabeledContent("Language", value: settings.speechLanguageLabel)
                 }
                 if speech.supportsPauseDetection && settings.language == .automatic {
                     Toggle("Detect language again after each pause", isOn: preferences.binding(\.splitAtPauses))

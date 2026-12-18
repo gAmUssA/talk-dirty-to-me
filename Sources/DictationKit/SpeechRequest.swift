@@ -25,14 +25,14 @@ extension SpeechEngine {
     public var languages: [SpeechLanguage] {
         switch self {
         case .gigaam, .qwen17, .qwen06, .whisper: SpeechLanguage.allCases
-        case .parakeet: [.automatic]
+        case .gigaamDev, .gigaamDev10K, .parakeet: [.automatic]
         case .appleEnglish: [.english]
         case .appleRussian: [.russian]
         }
     }
 
     public var supportsPauseDetection: Bool {
-        self != .gigaam && languages.contains(.automatic)
+        model?.gigaAMVariant == nil && languages.contains(.automatic)
     }
 }
 

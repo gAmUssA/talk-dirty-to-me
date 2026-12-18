@@ -156,8 +156,8 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
         MLX.Memory.clearCache()
         let model: Recognizer
         switch id {
-        case .gigaam:
-            model = .gigaam(try GigaAMRecognizer(store: store))
+        case .gigaam, .gigaamDev, .gigaamDev10K:
+            model = .gigaam(try GigaAMRecognizer(store: store, id: id))
         case .qwen17, .qwen06:
             model = .mlx(try await Qwen3ASRModel.fromModelDirectory(store.verifiedDirectory(id)))
         case .parakeet:

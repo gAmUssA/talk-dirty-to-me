@@ -1,9 +1,19 @@
 import Foundation
 
 public enum SpeechEngine: String, CaseIterable, Codable, Sendable, Identifiable {
-    case gigaam, qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian
+    case gigaam
+    case gigaamDev = "gigaam-dev"
+    case gigaamDev10K = "gigaam-dev-10k"
+    case qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian
     public var id: String { rawValue }
     public var model: ModelID? { ModelID(rawValue: rawValue) }
+    fileprivate var minimumRevision: Int {
+        switch self {
+        case .gigaamDev, .gigaamDev10K: 8
+        case .gigaam: 4
+        default: 3
+        }
+    }
     public var locale: Locale? {
         switch self {
         case .appleEnglish: Locale(identifier: "en-US")
@@ -103,17 +113,20 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate var schema: Int {
-        if profiles != nil { return 7 }
-        if vocabulary != nil { return 6 }
-        if copyLast != nil { return 5 }
-        return speech == .gigaam ? 4 : 3
+        var revision = speech.minimumRevision
+        if copyLast != nil { revision = max(revision, 5) }
+        if vocabulary != nil { revision = max(revision, 6) }
+        if let profiles {
+            revision = max(revision, 7, profiles.entries.map(\.speech.minimumRevision).max() ?? 0)
+        }
+        return revision
     }
 
     fileprivate func supports(revision: Int?) -> Bool {
         switch revision {
         case nil, 2, 3: schema == 3
         case 4: schema <= 4
-        case 5, 6, 7: revision == schema
+        case 5, 6, 7, 8: revision == schema
         default: false
         }
     }
