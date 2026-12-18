@@ -92,6 +92,54 @@ import Testing
     #expect(try store.load() == settings)
 }
 
+@Test(arguments: ["gigaam-dev", "gigaam-dev-10k"])
+func gigaAMDevGuardsActiveAndSavedSelections(id: String) throws {
+    let engine = try #require(SpeechEngine(rawValue: id))
+    let domain = "dev-record-tests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let store = PreferenceStore(defaults)
+    func check(_ settings: Preferences, revision: Int) throws {
+        try store.save(settings)
+        #expect(try store.load() == settings)
+        let key = PreferenceStore.key
+        let data = try #require(defaults.data(forKey: key))
+        var record = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(record["schema_version"] as? Int == revision)
+        for alternate in [nil, 2, 3, 4, 5, 6, 7, 8, 9] as [Int?] where alternate != revision {
+            record["schema_version"] = alternate
+            let invalid = try JSONSerialization.data(withJSONObject: record)
+            defaults.set(invalid, forKey: key)
+            #expect(throws: PreferenceStore.ReadError.incompatible) { try store.load() }
+            #expect(defaults.data(forKey: key) == invalid)
+        }
+    }
+    var settings = Preferences()
+    settings.speech = .gigaam
+    settings.language = .english
+    let general = try DictationProfile(name: "General", settings: settings)
+    settings.speech = engine
+    settings.language = .russian
+    #expect(settings.language == .automatic)
+    try check(settings, revision: 8)
+    let dev = try DictationProfile(name: "Prompts", settings: settings)
+    settings.copyLast = .menuOnly
+    settings.vocabulary = try Vocabulary([.init("Kubernetes")])
+    try check(settings, revision: 8)
+    settings.copyLast = nil
+    settings.vocabulary = nil
+    settings.profiles = try DictationProfiles([general, dev])
+    try check(settings, revision: 8)
+    settings.speech = .gigaam
+    #expect(settings.language == .english)
+    try check(settings, revision: 8)
+    #expect(dev.applying(to: settings).activeProfile == dev)
+    settings.profiles = try DictationProfiles([general])
+    try check(settings, revision: 7)
+    settings.profiles = nil
+    try check(settings, revision: 4)
+}
+
 @Test func legacyPreferencesMigrateAndNewerSchemasStayUntouched() throws {
     let domain = "dictation-record-tests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: domain))

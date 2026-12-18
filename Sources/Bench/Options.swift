@@ -68,7 +68,7 @@ struct Options {
         _ operation: Operation, arguments: [String], preferences: inout Preferences
     ) throws -> String? {
         preferences.splitAtPauses = operation == .phrases || operation == .pipeline
-        if operation == .phrases, preferences.speech == .gigaam { throw BenchError.usage }
+        if operation == .phrases, preferences.speech.model?.gigaAMVariant != nil { throw BenchError.usage }
         guard operation == .probe || operation == .context else { return nil }
         if preferences.speech == .gigaam, operation == .probe {
             guard let language = SpeechLanguage.allCases.first(where: { $0.code == arguments[3] })

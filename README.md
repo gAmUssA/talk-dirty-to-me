@@ -103,7 +103,7 @@ Up to 64 spellings work across all speech models in **Natural** and after succes
 
 [Try the three styles](https://gamov.io/talk-dirty-to-me/#hex). In this example, the app proposed cutting “ну” and one “проверь”. The local Qwen editor approved the change. It can only accept or decline the proposed edit, so “pull request 42” comes straight from the transcript.
 
-On [337 mixed sentences read by one speaker](docs/BENCHMARKS.md#multilingual-recommendation), the English hint preserved **89 more English terms** out of 2,093. The same hint cost 13 additional word errors on Russian-only speech. This test compares two settings in Talk Dirty to Me. We haven’t measured the two apps head to head.
+On [337 mixed sentences read by one speaker](docs/BENCHMARKS.md#multilingual-recommendation), the English hint preserved **89 more English terms** out of 2,093. On a separate sample of 70 Russian recordings, the same hint cost 13 additional word errors. This test compares two settings in Talk Dirty to Me. In a separate study we [ran GigaAM-Dev and 10K in the app and the Hex CLI](docs/GIGAAM-DEV.md). That comparison covers transcription only.
 
 [Hex](https://github.com/anomalyco/hex#readme) inspired this project. It offers multilingual models, a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648), custom vocabulary and history. Talk Dirty to Me pairs bilingual GigaAM with local editing and the same saved spellings you use with Whisper or Qwen. Try a phrase in **Practice**, then use **Check Editor** to see whether your Mac can deliver the result.
 
@@ -115,7 +115,9 @@ Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for te
 
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). In the [mixed-speech benchmark](docs/BENCHMARKS.md#multilingual-recommendation), selecting **English** raised retention of marked English terms from 85.7% to 90.0%. For Russian-only speech, **Multilingual** made fewer errors.
 
-Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it keeps ordinary pauses inside a sentence and uses a [bilingual hint](docs/adr/0027-speech-context.md) when the whole recording stays together. Turn this option off for continuous decoding without the hint. GigaAM has its own language hints. Switching back to Qwen restores the pause preference.
+**For Russian developer prompts**, try [GigaAM-Dev](docs/GIGAAM-DEV.md). The source build adds two optional downloads beyond 0.1.3. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Save a profile for coding and another for everyday dictation. Both models can turn ordinary Russian words into English names.
+
+Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it keeps ordinary pauses inside a sentence and uses a [bilingual hint](docs/adr/0027-speech-context.md) when the whole recording stays together. Turn this option off for continuous decoding without the hint. Only Multilingual v2 offers language hints in the GigaAM family. Switching back to Qwen restores the pause preference.
 
 <details>
 <summary><b>Compare downloads and run the model verification tool</b></summary>
@@ -123,6 +125,8 @@ Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it
 | Local download | Role | Approximate size |
 | --- | --- | ---: |
 | [GigaAM Multilingual v2](https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/tree/900498822f139362454a97a487a9e9778ca57b01) | Recommended for mixed English and Russian | 827.5 MB |
+| [GigaAM-Dev](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Russian developer prompts | 255.1 MB |
+| [GigaAM-Dev 10K (Experimental)](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Rare package names in Russian prompts | 255.1 MB |
 | [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit) | Default speech | 1.61 GB |
 | [Qwen3-ASR 0.6B](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit) | Smaller speech model | 0.71 GB |
 | [Parakeet TDT v3](https://huggingface.co/fiorelorenzo/parakeet-tdt-0.6b-v3-mlx-bf16) | Fast speech recognition | 1.25 GB |
@@ -135,7 +139,7 @@ Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it
 - **Natural** normalizes spacing, initial capitalization and final punctuation. This is the default.
 - **Clean** asks an eligible local model to approve bounded deletions of fillers, repetitions or interrupted words. Automatic prefers Apple for supported text and can fall back to Qwen. Turn fallback off to exclude Qwen. An unavailable editor leaves the original transcript intact and displays a notice. Choosing **None** sends the original transcript through directly.
 
-Storage lists the active revisions. Removing an open model moves that revision to Trash. The optional `model-tool` can inspect the same folder and verify every file against the [pinned catalog](Sources/DictationKit/Models.json).
+Storage lists the active revisions. Removing an open model moves that revision to Trash. The optional `model-tool` can inspect the same folder and verify every file against the [pinned catalog](Sources/DictationKit/Models.json). Replace `gigaam` with `gigaam-dev` or `gigaam-dev-10k` to install and verify a developer model.
 
 ```sh
 swift run model-tool list

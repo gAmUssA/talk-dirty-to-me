@@ -114,9 +114,9 @@ public struct ModelStore: Sendable {
         return folder
     }
 
-    public func verifiedGigaAMFile() throws -> URL {
-        guard let asset = catalog.assets[.gigaam]?.first else { throw StorageError.catalog }
-        return try verifiedDirectory(.gigaam).appendingPathComponent(asset.file.name)
+    public func verifiedGigaAMFile(_ id: ModelID = .gigaam) throws -> URL {
+        guard id.gigaAMVariant != nil, let asset = catalog.assets[id]?.first else { throw StorageError.catalog }
+        return try verifiedDirectory(id).appendingPathComponent(asset.file.name)
     }
 
     private static func verifyTokenizer(_ url: URL) throws {

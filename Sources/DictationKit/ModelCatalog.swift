@@ -1,12 +1,29 @@
 import CryptoKit
 import Foundation
 
+public enum GigaAMVariant: String, Sendable {
+    case multilingualV2 = "gigaam-multilingual-v2-e2e-rnnt"
+    case bilingualV4 = "gigaam-v4-e2e-rnnt"
+}
+
 public enum ModelID: String, CaseIterable, Codable, Sendable, Identifiable {
-    case gigaam, qwen17, qwen06, parakeet, whisper, cleanup
+    case gigaam
+    case gigaamDev = "gigaam-dev"
+    case gigaamDev10K = "gigaam-dev-10k"
+    case qwen17, qwen06, parakeet, whisper, cleanup
     public var id: String { rawValue }
+    public var gigaAMVariant: GigaAMVariant? {
+        switch self {
+        case .gigaam: .multilingualV2
+        case .gigaamDev, .gigaamDev10K: .bilingualV4
+        default: nil
+        }
+    }
     public var name: String {
         switch self {
         case .gigaam: "GigaAM Multilingual v2"
+        case .gigaamDev: "GigaAM-Dev"
+        case .gigaamDev10K: "GigaAM-Dev 10K (Experimental)"
         case .qwen17: "Qwen3-ASR 1.7B"
         case .qwen06: "Qwen3-ASR 0.6B"
         case .parakeet: "Parakeet TDT v3"
@@ -100,7 +117,7 @@ public struct ModelCatalog: Sendable {
         }
         for id in ModelID.allCases {
             let names = Set(assets[id, default: []].map(\.file.name))
-            if id == .gigaam {
+            if id.gigaAMVariant != nil {
                 guard names.count == 1, names.first?.hasSuffix(".gguf") == true else {
                     throw StorageError.catalog
                 }

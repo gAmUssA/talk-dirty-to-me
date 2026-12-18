@@ -20,6 +20,8 @@ Users can independently choose the speech recognition engine and the text proces
 | Engine | Purpose |
 |---|---|
 | **GigaAM Multilingual v2** | Recommended for mixed English and Russian, with an optional language hint |
+| [GigaAM-Dev](GIGAAM-DEV.md) | Russian prompts with English developer tools and services |
+| [GigaAM-Dev 10K (Experimental)](GIGAAM-DEV.md) | Less common libraries and package names in Russian prompts |
 | **Qwen3-ASR 1.7B** | Default speech model |
 | Qwen3-ASR 0.6B | Lightweight alternative |
 | NVIDIA Parakeet TDT v3 | High-speed recognition |
@@ -146,7 +148,7 @@ flowchart TD
     C --> E[Qwen3-ASR]
     C --> F[Parakeet]
     C --> G[Whisper]
-    C --> Q[GigaAM Multilingual v2]
+    C --> Q[GigaAM Multilingual v2 or GigaAM-Dev variants]
     D & E & F & G & Q --> H[Transcript]
     H --> I{Transcription style}
     I -->|Verbatim| J[Original text]

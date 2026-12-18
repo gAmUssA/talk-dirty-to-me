@@ -25,6 +25,25 @@ import Testing
     }
 }
 
+@Test(arguments: [SpeechEngine.gigaamDev, .gigaamDev10K])
+func gigaAMDevBenchmarksUseTheSelectedWeightsWithoutHints(engine: SpeechEngine) throws {
+    let id = engine.rawValue
+    for args in [["evaluate", id, "manifest.json"], ["pipeline", id, "none", "manifest.json"]] {
+        let options = try Options(arguments: args)
+        #expect(options.name == id)
+        #expect(options.settings.speech == engine)
+        #expect(options.settings.language == .automatic)
+        #expect(options.hint == nil)
+        #expect(options.decoding == .continuous)
+    }
+    for invalid in [
+        ["probe", id, "manifest.json", "ru"], ["probe", id, "manifest.json", "en"],
+        ["context", id, "manifest.json"], ["phrases", id, "manifest.json"]
+    ] {
+        #expect(throws: BenchError.usage) { try Options(arguments: invalid) }
+    }
+}
+
 @Test func benchmarkModesMatchTheAppAndKeepIndependentProbesSeparate() throws {
     #expect(Fixtures.disfluent("test it", language: .english, alternate: true) == "test test it")
     #expect(Fixtures.disfluent("test it", language: .english, alternate: false) == "um test it")

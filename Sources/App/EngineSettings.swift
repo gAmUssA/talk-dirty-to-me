@@ -22,17 +22,19 @@ struct EngineSettings: View {
                                 .disabled(library.apple[engine] == .unsupported)
                         }
                     }
-                    if settings.speech == .gigaam {
-                        Text(SpeechEngine.gigaam.setupHint)
+                    if settings.speech.model?.gigaAMVariant != nil {
+                        Text(settings.speech.setupHint)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if settings.speech == .gigaam {
                         GigaAMLanguageHint(preferences: preferences)
                     } else if languages.count > 1 {
                         Picker("Language", selection: preferences.binding(\.language)) {
                             ForEach(languages) { Text($0.name).tag($0) }
                         }
                     } else {
-                        LabeledContent("Language", value: settings.language.name)
+                        LabeledContent("Language", value: settings.speechLanguageLabel)
                     }
                     LabeledContent("Status") {
                         StatusLabel(

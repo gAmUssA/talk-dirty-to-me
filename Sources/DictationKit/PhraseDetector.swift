@@ -35,7 +35,7 @@ private struct Pause {
 extension SpeechRequest {
     public func segments(for audio: AudioClip) throws -> [AudioClip] {
         // Beyond its training window, GigaAM can drop speech across a language switch.
-        if engine == .gigaam {
+        if engine.model?.gigaAMVariant != nil {
             let window: Double = 25
             guard audio.duration > window else { return [audio] }
             return try audio.phrases(rule: .gigaSilence).flatMap { part in

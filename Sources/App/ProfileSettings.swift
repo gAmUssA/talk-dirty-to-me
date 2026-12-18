@@ -82,7 +82,7 @@ struct ProfileSettings: View {
             Form {
                 Section("Current settings") {
                     LabeledContent("Speech model", value: settings.speech.name)
-                    LabeledContent("Language", value: language)
+                    LabeledContent("Language", value: settings.speechLanguageLabel)
                     LabeledContent("Style", value: settings.style.name)
                     HStack {
                         if let active = settings.activeProfile {
@@ -120,12 +120,6 @@ struct ProfileSettings: View {
         } message: { profile in
             Text("Removing “\(profile.name)” leaves your current settings and downloads in place.")
         }
-    }
-
-    private var language: String {
-        if settings.speech == .gigaam && settings.language == .automatic { return "Multilingual" }
-        if settings.speech == .parakeet { return "Automatic" }
-        return settings.language.name
     }
 
     private var saveControls: some View {

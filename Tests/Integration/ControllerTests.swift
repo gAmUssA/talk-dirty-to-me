@@ -128,30 +128,32 @@ import Testing
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
 }
 
-@Test func gigaAMFailsBeforeDecodingAnUnavailableOrDamagedModel() async throws {
+@Test(arguments: [SpeechEngine.gigaam, .gigaamDev, .gigaamDev10K])
+func gigaAMFailsBeforeDecodingAnUnavailableOrDamagedModel(engine: SpeechEngine) async throws {
+    let id = try #require(engine.model)
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let store = ModelStore(root: root, catalog: try ModelCatalog())
     let provider = LocalEngines(store: store)
     let audio = try AudioClip(
         samples: Array(repeating: Float.zero, count: 4_000) + Array(repeating: 0.1, count: 12_000))
     var settings = Preferences()
-    settings.speech = .gigaam
+    settings.speech = engine
     await #expect(throws: StorageError.offline) { try await provider.prepare(settings) }
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
     defer {
         do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
     }
-    await #expect(throws: StorageError.missing(.gigaam)) {
-        try await provider.transcribe(audio, using: .gigaam)
+    await #expect(throws: StorageError.missing(id)) {
+        try await provider.transcribe(audio, using: engine)
     }
-    try FileManager.default.createDirectory(at: store.directory(.gigaam), withIntermediateDirectories: false)
+    try FileManager.default.createDirectory(at: store.directory(id), withIntermediateDirectories: false)
     await #expect(throws: StorageError.invalidModel) { try await provider.prepare(settings) }
     await #expect(throws: StorageError.invalidModel) {
-        try await provider.transcribe(audio, using: .gigaam)
+        try await provider.transcribe(audio, using: engine)
     }
     let cancelled = Task {
         withUnsafeCurrentTask { $0?.cancel() }
-        return try await provider.transcribe(audio, using: .gigaam)
+        return try await provider.transcribe(audio, using: engine)
     }
     await #expect(throws: CancellationError.self) { try await cancelled.value }
     await provider.unload()

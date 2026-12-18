@@ -1,0 +1,81 @@
+Group	Target	Russian reading	English reading
+prompts	Claude Code	клод код	Claude Code
+prompts	GitHub Actions	гитхаб экшенс	Git Hub Actions
+prompts	VLM	ви эл эм	V L M
+prompts	vLLM	ви эл эл эм	V L L M
+prompts	Codex	кодекс	Codex
+prompts	ChatGPT	чат джи пи ти	Chat G P T
+prompts	OpenAI	опен эй ай	Open A I
+prompts	Anthropic	антропик	Anthropic
+prompts	Gemini	джемини	Gemini
+prompts	Ollama	оллама	Ollama
+prompts	Cursor	курсор	Cursor
+prompts	Copilot	копайлот	Co pilot
+prompts	MCP	эм си пи	M C P
+prompts	RAG	рэг	rag
+prompts	LLM	эл эл эм	L L M
+prompts	Hugging Face	хаггинг фейс	Hugging Face
+stack	Kafka	кафка	Kafka
+stack	Confluent	конфлюэнт	Confluent
+stack	Kubernetes	кубернетес	Kubernetes
+stack	Docker	докер	Docker
+stack	PostgreSQL	постгрес кью эл	Postgres Q L
+stack	Redis	редис	Redis
+stack	ClickHouse	кликхаус	Click House
+stack	Redpanda	ред панда	Red Panda
+stack	Terraform	терраформ	Terraform
+stack	Prometheus	прометеус	Prometheus
+stack	Grafana	графана	Grafana
+stack	OpenTelemetry	опен телеметри	Open Telemetry
+stack	Kong	конг	Kong
+stack	NGINX	энджин икс	Engine X
+stack	GitLab	гитлаб	Git Lab
+stack	Apache Flink	апачи флинк	Apache Flink
+tools	SwiftUI	свифт ю ай	Swift U I
+tools	Xcode	икскод	X Code
+tools	Homebrew	хоумбрю	Home Brew
+tools	GitHub	гитхаб	Git Hub
+tools	IntelliJ IDEA	интеллиджей айдиа	Intelli J idea
+tools	JetBrains	джетбрейнс	Jet Brains
+tools	Visual Studio Code	вижуал студио код	Visual Studio Code
+tools	Ghostty	гости	Ghosty
+tools	Python	пайтон	Python
+tools	JavaScript	джава скрипт	Java Script
+tools	TypeScript	тайп скрипт	Type Script
+tools	React	реакт	React
+tools	Spring Boot	спринг бут	Spring Boot
+tools	Gradle	грейдл	Gradle
+tools	Rust	раст	Rust
+tools	Go	го	Go
+workflow	pull request	пул реквест	pull request
+workflow	code review	код ревью	code review
+workflow	main	мейн	main
+workflow	git rebase	гит ребейз	git rebase
+workflow	git push	гит пуш	git push
+workflow	feature flag	фича флаг	feature flag
+workflow	unit test	юнит тест	unit test
+workflow	API	эй пи ай	A P I
+workflow	JSON	джейсон	Jason
+workflow	YAML	ямл	yaml
+workflow	REST	рест	rest
+workflow	gRPC	джи эр пи си	G R P C
+workflow	GraphQL	граф кью эл	Graph Q L
+workflow	OAuth	оу ос	O auth
+workflow	CI/CD	си ай си ди	C I C D
+workflow	SDK	эс ди кей	S D K
+packages	Pydantic	пайдантик	Pydantic
+packages	FastAPI	фаст эй пи ай	Fast A P I
+packages	pytest	пай тест	Pie Test
+packages	Uvicorn	ювикорн	Uvicorn
+packages	LangChain	лэнг чейн	Lang Chain
+packages	LangGraph	лэнг граф	Lang Graph
+packages	LlamaIndex	лама индекс	Llama Index
+packages	pgvector	пи джи вектор	P G vector
+packages	Qdrant	квадрант	Quadrant
+packages	kubectl	куб контрол	cube control
+packages	Helm	хелм	Helm
+packages	pnpm	пи эн пи эм	P N P M
+packages	Bun	бан	Bun
+packages	uv	ю ви	U V
+packages	Playwright	плейрайт	Playwright
+packages	SQLAlchemy	эс кью эл алхеми	S Q L Alchemy

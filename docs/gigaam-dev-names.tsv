@@ -1,0 +1,101 @@
+Group	Target	Russian reading with stress
+jvm	Micronaut	майкрон+от
+jvm	Quarkus	кв+аркус
+jvm	Ktor	кей т+ор
+jvm	Hibernate	хайберн+ейт
+jvm	Mockito	мок+ито
+jvm	Testcontainers	тест конт+ейнерс
+jvm	jOOQ	джук
+jvm	MapStruct	м+эп стр+акт
+jvm	Lombok	ломб+ок
+jvm	JUnit	джей +юнит
+jvm	Netty	н+этти
+jvm	Jackson	дж+эксон
+jvm	Gson	дж+ей сон
+jvm	Guava	гу+ава
+jvm	Redisson	ред+иссон
+jvm	Flyway	фл+ай вэй
+jvm	Liquibase	л+икви бейс
+jvm	Caffeine	каф+еин
+jvm	WireMock	в+айр мок
+jvm	Resilience4j	риз+илиенс фор джей
+data	Debezium	деб+езиум
+data	Strimzi	стр+имзи
+data	kcat	кей к+эт
+data	librdkafka	либ ар ди к+афка
+data	Kafka Streams	к+афка стр+имс
+data	Schema Registry	сх+има р+еджистри
+data	ksqlDB	кей эс кью эл ди би
+data	Avro	+авро
+data	Protobuf	протоб+аф
+data	Apache Pulsar	ап+ачи пульс+ар
+data	Apache Beam	ап+ачи бим
+data	Apache Iceberg	ап+ачи +айсберг
+data	Apache Pinot	ап+ачи пин+о
+data	Apache Druid	ап+ачи дру+ид
+data	Airflow	+эйр флоу
+data	dbt	ди би ти
+data	DuckDB	дак ди би
+data	RocksDB	рокс ди би
+data	TimescaleDB	тайм скейл ди би
+data	Elasticsearch	эл+астик сёрч
+apple	Alamofire	ал+амо ф+айр
+apple	SwiftyJSON	св+ифти дж+ейсон
+apple	Kingfisher	к+инг ф+ишер
+apple	SnapKit	снэп кит
+apple	SwiftLint	свифт линт
+apple	SwiftFormat	свифт ф+ормат
+apple	SwiftData	свифт д+ейта
+apple	SwiftNIO	свифт эн ай +оу
+apple	SwiftSyntax	свифт с+интакс
+apple	SwiftPM	свифт пи эм
+apple	UIKit	ю ай кит
+apple	AppKit	эп кит
+apple	Core ML	кор эм эл
+apple	MLX	эм эл экс
+apple	AVFoundation	эй ви фаунд+ейшн
+apple	Combine	комб+айн
+apple	Sparkle	сп+аркл
+apple	Tuist	т+уист
+apple	XcodeGen	+икс к+од джен
+apple	CocoaPods	к+окоа подс
+python	httpx	+эйч ти ти пи +экс
+python	aiohttp	эй ай +оу эйч ти ти пи
+python	requests	рикв+эстс
+python	Starlette	старл+ет
+python	Gunicorn	г+уникорн
+python	Celery	с+елери
+python	Alembic	ал+ембик
+python	Django	дж+анго
+python	Flask	фл+аск
+python	Ruff	раф
+python	mypy	м+ай пай
+python	Poetry	п+оэтри
+python	Black	блэк
+python	NumPy	н+ам пай
+python	pandas	п+андас
+python	Polars	п+оларс
+python	scikit-learn	с+айкит лёрн
+python	PyTorch	п+ай т+орч
+python	LightGBM	лайт джи би эм
+python	MLflow	эм эл флоу
+web	Vite	вит
+web	Vitest	в+и тест
+web	Vercel	верс+ел
+web	Next.js	некст джей эс
+web	Nuxt	н+акст
+web	Svelte	св+елт
+web	Astro	+астро
+web	Tailwind CSS	т+ейлвинд си эс эс
+web	Prettier	пр+иттиер
+web	ESLint	и эс линт
+web	webpack	в+еб пак
+web	esbuild	и эс билд
+web	Zod	зод
+web	Zustand	ц+устанд
+web	Redux	рид+акс
+web	Prisma	пр+изма
+web	Drizzle	др+изл
+web	NestJS	н+ест джей +эс
+web	Express	экспр+есс
+web	Puppeteer	папет+ир

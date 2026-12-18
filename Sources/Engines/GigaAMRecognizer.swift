@@ -10,8 +10,8 @@ final class GigaAMRecognizer {
         transcribe_log_set(nil, nil)
     }
 
-    init(store: ModelStore) throws {
-        let file = try store.verifiedGigaAMFile()
+    init(store: ModelStore, id: ModelID) throws {
+        let file = try store.verifiedGigaAMFile(id)
         try Task.checkCancellation()
         var params = transcribe_model_load_params()
         transcribe_model_load_params_init(&params)
@@ -21,8 +21,8 @@ final class GigaAMRecognizer {
         var loaded: OpaquePointer?
         let status = file.path.withCString { transcribe_model_load_file($0, &params, &loaded) }
         guard status == TRANSCRIBE_OK, let loaded else { throw GigaAMError.load }
-        guard
-            String(validatingCString: transcribe_model_variant_string(loaded)) == "gigaam-multilingual-v2-e2e-rnnt"
+        guard let variant = id.gigaAMVariant,
+            String(validatingCString: transcribe_model_variant_string(loaded)) == variant.rawValue
         else {
             transcribe_model_free(loaded)
             throw StorageError.invalidModel

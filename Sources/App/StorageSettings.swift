@@ -79,7 +79,13 @@ struct StorageSettings: View {
         let bytes = library.manager?.store.catalog.bytes(model) ?? 0
         let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         let kind = model == .cleanup ? "Text" : "Speech"
-        let note = model == .gigaam ? " · Recommended for multilingual dictation" : ""
+        let note =
+            switch model {
+            case .gigaam: " · Recommended for multilingual dictation"
+            case .gigaamDev: " · Russian developer prompts"
+            case .gigaamDev10K: " · Russian prompts with rare package names"
+            default: ""
+            }
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.name)

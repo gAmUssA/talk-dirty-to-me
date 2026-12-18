@@ -62,6 +62,10 @@ import Testing
     for (index, engine) in SpeechEngine.allCases.enumerated() {
         settings.speech = engine
         entries.append(try DictationProfile(name: "Model \(index)", settings: settings))
+        if entries.count == DictationProfiles.limit {
+            #expect(try DictationProfiles(entries).entries.count == 8)
+            entries.removeFirst()
+        }
     }
     settings.style = .verbatim
     entries.append(try DictationProfile(name: "Code", settings: settings))
@@ -108,6 +112,8 @@ import Testing
 @Test func profileDecoderRejectsInvalidNamesAndUnsupportedLanguageHints() {
     for raw in [
         #"{"name":"Bad","speech":"parakeet","language":"english","style":"verbatim"}"#,
+        #"{"name":"Bad","speech":"gigaam-dev","language":"russian","style":"natural"}"#,
+        #"{"name":"Bad","speech":"gigaam-dev-10k","language":"english","style":"natural"}"#,
         #"{"name":"Bad","speech":"appleRussian","language":"automatic","style":"verbatim"}"#,
         #"{"name":"  Bad ","speech":"qwen17","language":"russian","style":"clean"}"#,
         #"{"name":"","speech":"gigaam","language":"english","style":"clean"}"#
