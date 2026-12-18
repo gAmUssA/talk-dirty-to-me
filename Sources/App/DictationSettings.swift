@@ -102,9 +102,13 @@ struct PrivacySettings: View {
                             + "Review Report shows exactly what you can copy for support."
                     )
                     Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
+                        .accessibilityIdentifier("privacy.autoPaste")
                     Text(
-                        "Direct insertion comes first. When a field needs paste, the app temporarily uses the local "
-                            + "clipboard, then restores its contents unless you copied something else.")
+                        "Claude Desktop chats and web forms in Safari and Chrome use your Mac’s clipboard briefly. "
+                            + "The app restores it unless you copy something else. "
+                            + "With temporary paste off, choose Copy after dictating."
+                    )
+                    .accessibilityIdentifier("privacy.pasteHelp")
                     Text(
                         "Terminal, iTerm2, Ghostty and Rex paste one line at a time. "
                             + "Review the text before pressing Return. For a password, skip dictation.")

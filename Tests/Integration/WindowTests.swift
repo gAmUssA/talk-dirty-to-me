@@ -53,6 +53,32 @@ func capture(_ view: NSView, name: String) throws {
     try coordinator.close()
 }
 
+@MainActor @Test func privacyExplainsAndControlsTemporaryPasteForWebEditors() async throws {
+    NSApplication.shared.finishLaunching()
+    let fixture = try GuideFixture(checkInsertion: { true })
+    defer { fixture.close() }
+    let preferences = fixture.coordinator.preferences
+    fixture.settings.navigation.page = .privacy
+    let view = try await showTestWindow(fixture)
+    fixture.settings.window.setContentSize(NSSize(width: 790, height: 1100))
+    try capture(view, name: "WebPaste")
+    let help = try #require(control("privacy.pasteHelp", in: view))
+    let value: String? = help.accessibilityValue?()
+    let text = try #require(value)
+    for term in ["Claude Desktop", "Safari", "Chrome", "clipboard", "Copy"] {
+        #expect(text.contains(term))
+    }
+    let toggle = try #require(control("privacy.autoPaste", in: view) as? NSControl)
+    try #require(toggle.isEnabled)
+    #expect(preferences.value.autoPaste)
+    toggle.performClick(nil)
+    await Task.yield()
+    #expect(!preferences.value.autoPaste)
+    toggle.performClick(nil)
+    await Task.yield()
+    #expect(preferences.value.autoPaste)
+}
+
 @MainActor @Test func sidebarKeepsFocusWithTheSelectedPage() async throws {
     let app = NSApplication.shared
     app.finishLaunching()

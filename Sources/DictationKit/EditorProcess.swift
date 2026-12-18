@@ -2,7 +2,7 @@ import Foundation
 
 struct EditorProcess: Equatable {
     enum Host: Equatable {
-        case editor, safari, spotlight, terminal
+        case editor, webPaste, spotlight, terminal
     }
 
     let pid: pid_t
@@ -11,7 +11,7 @@ struct EditorProcess: Equatable {
     init(pid: pid_t, bundleID: String?) {
         self.pid = pid
         switch bundleID {
-        case "com.apple.Safari": host = .safari
+        case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome": host = .webPaste
         case "com.apple.Spotlight": host = .spotlight
         case "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex":
             host = .terminal
