@@ -64,7 +64,9 @@ test("the two download links identify the same notarized stable build without Ja
   const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
   assert.ok(readme.includes("[Version " + version.slice(1) + "](" + notes + ")"));
   assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
-  for (const guide of [await page.locator("#install").innerText(), readme]) {
+  for (const guide of [await page.locator("#install").innerText(), readme.replaceAll("**", "")]) {
+    assert.match(guide, /Claude Desktop.*Chrome.*Safari.*Privacy → Allow temporary paste/);
+    assert.match(guide, /[Tt]emporary paste.*setting off.*Copy after dictating/);
     assert.match(guide, /Check for Updates…/);
     assert.match(guide, /Automatically Check for Updates[^.]*off by default/);
     assert.match(guide, /you choose when to install/i);
@@ -313,6 +315,7 @@ test("the install guide separates pending text, Copy Last and optional local His
   assert.match(guide, /Privacy…/);
   assert.match(guide, /Review Report/);
   assert.match(guide, /Safari.*Allow temporary paste/);
+  assert.match(guide, /Clipboard managers may save the text/);
   assert.match(guide, /[Pp]assword fields block recording/);
   const recovery = await page.locator("#install .recovery").innerText();
   assert.match(recovery, /Copy Text/);

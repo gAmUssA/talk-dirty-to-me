@@ -2,6 +2,22 @@
 
 Use [the build instructions](../README.md) and run `make verify`. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.1.3
+
+[Build 59](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.3) shipped from [`3a08190`](https://github.com/gAmUssA/talk-dirty-to-me/commit/3a081900a0276a915a8fdc26148790d6ca5eceb0). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50232495995) passed on the first attempt.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50232495995/job/154925628989) | 150 core, 81 preview, 83 stable and 187 distribution checks passed. The published executable UUID matched the tested archive. Only the Sparkle settings differed in the app’s Info.plist. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50232495995/job/154941640073) | Apple accepted the app and DMG separately. Both passed stapled ticket and Gatekeeper checks. The mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg) | 26,547,024 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg.sha256) `a94c9938e11443fd270701f1e055bd3686490c42ef26f2326ae74abd81d3dbad`. The DMG, checksum and feed matched the signed artifact byte for byte. |
+| [Signed feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/appcast.xml) | The [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) matched the tagged feed at publication. Both feed and DMG signatures verified with the app’s pinned key. The release tool rejected reuse of build 59. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/14) | The cask matched the public version, URL and digest. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50232495995/job/155142559747) installed the cask and verified the app, update settings, entitlements, signing team and Apple ticket. |
+
+An isolated Sparkle check used the framework and settings from the signed releases. Against the live feed, `checkForUpdateInformation` offered build 59 to build 54, reported build 59 as current and rejected a different public key. This checked update discovery only. For an in-place test, use **Check for Updates…** in 0.1.2 on a test Mac. After relaunch, verify the build number, model folder, permissions and dictation preferences.
+
+To repeat the [Claude Desktop and Chrome checks](#check-claude-desktop-and-google-chrome), use an empty unsent chat and disposable web fields. In the expanded report, look for **Delivery · Temporary paste** when **Privacy → Allow temporary paste** is on.
+
 ## Stable 0.1.2
 
 [Build 54](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.2) shipped from [`18bc313`](https://github.com/gAmUssA/talk-dirty-to-me/commit/18bc3136bf142e888f661a11d8fdd9412e97a642). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/49977935858) passed on the first attempt.
@@ -16,7 +32,7 @@ Use [the build instructions](../README.md) and run `make verify`. The benchmarks
 
 An isolated test app used the shipped Sparkle 2.11.0 framework and the settings from the DMG. Against the live feed, `checkForUpdateInformation` reported build 54 as current, offered 54 to a simulated older build and rejected a different public key. Automatic checks and automatic downloads were off.
 
-Versions 0.1.0 and 0.1.1 need a [one-time manual upgrade](../README.md#install-on-your-mac). To verify an in-place update, keep a copy of 0.1.2 and use **Check for Updates…** after the next signed release. Confirm the new build opens and retains the model folder and dictation preferences.
+Versions 0.1.0 and 0.1.1 need a [one-time manual upgrade](../README.md#install-on-your-mac).
 
 ## Stable 0.1.1
 
