@@ -88,6 +88,7 @@ import Testing
 
     try check(.delivery(.paste("Rex")), label: "Rex · Paste", at: 17, clock: "Recording 17 seconds")
     try check(.delivery(.paste("Rex")), label: "Rex · Paste", at: 1, clock: "Recording 1 second")
+    try check(.delivery(.paste("Claude")), label: "Claude · Paste", at: 12, clock: "Recording 12 seconds")
     try check(.delivery(.copyOnly), label: "Copy only", at: 59, clock: "1 second left")
     try check(
         .delivery(.insert("Visual Studio Code")), label: "Visual Studio Code · Insert",

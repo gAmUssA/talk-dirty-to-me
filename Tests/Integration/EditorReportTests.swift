@@ -37,6 +37,22 @@ private let privateLabel = "PRIVATE https://example.invalid/secret\n/Users/Priva
     }
 }
 
+@Test func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName() {
+    let review = EditorReview(.ready(.web, .paste, rangeOmitted: false, secureInput: false), application: "Claude")
+    #expect(review.localEditor == "Claude · Web editor")
+    #expect(review.title == "Temporary paste")
+    #expect(review.guidance.contains("clipboard"))
+    #expect(
+        review.report.split(separator: "\n").dropFirst() == [
+            "Delivery · Temporary paste", "Editor · Web editor", "Selection · Single range", "Secure Input · Off"
+        ])
+    #expect(!review.report.contains("Claude"))
+    let disabled = EditorReview(.ready(.web, .copy, rangeOmitted: false, secureInput: false))
+    #expect(disabled.title == "Copy only")
+    #expect(disabled.offersPrivacy)
+    #expect(disabled.guidance.contains("Copy after dictating"))
+}
+
 @Test func editorReviewExplainsEachRestrictionWithoutSuggestingCopyForBlockedControls() {
     let issues: [EditorIssue] = [.accessibility, .focus, .changed, .readOnly, .selection, .inaccessible]
     var explanations: Set<String> = []

@@ -42,8 +42,11 @@ struct FocusedEditor<Element: Equatable> {
     var webText = false
     var secureInputActive = false
 
+    private var requiresWebPaste: Bool { webText && state.host == .webPaste }
+
     func sameControl(as other: Self) -> Bool {
-        element == other.element && window == other.window
+        // Losing a web ancestor must not turn a planned paste into a direct edit.
+        element == other.element && window == other.window && requiresWebPaste == other.requiresWebPaste
     }
 
     func readiness(allowPaste: Bool) -> String {
@@ -87,7 +90,7 @@ struct EditorFocus<Element: Equatable> {
         let appField = link(application, key).flatMap { $0 == application ? nil : $0 }
         let primary: Element?
         switch host {
-        case .editor, .safari: primary = appField ?? systemField
+        case .editor, .webPaste: primary = appField ?? systemField
         case .terminal, .spotlight: primary = systemField ?? appField
         }
         let result: FocusResult<Element>
@@ -172,10 +175,10 @@ struct EditorFocus<Element: Equatable> {
             if let issue = eligibility(state, input: input, window: window, webText: webText) {
                 return .unavailable(issue)
             }
-            // WebKit can acknowledge AXSelectedText replacement without inserting any text.
+            // Some web editors acknowledge AXSelectedText without inserting the replacement.
             let direct =
                 input.writesSelection == true && !state.terminalPane && !state.rangeOmitted
-                && !(webText && host == .safari)
+                && !(webText && host == .webPaste)
             return .found(
                 FocusedEditor(
                     element: node.element, window: window, state: state, canReplaceSelection: direct,
@@ -191,7 +194,7 @@ struct EditorFocus<Element: Equatable> {
         guard input.enabled != false else { return .readOnly }
         // WebKit can advertise writable selected text even in a read-only input.
         if webText && input.editable == nil && input.writesValue == false { return .readOnly }
-        if webText && host == .safari {
+        if webText && host == .webPaste {
             guard window != nil, input.editable != nil || input.writesValue != nil else { return .inaccessible }
         }
         if state.terminalPane || host == .spotlight {

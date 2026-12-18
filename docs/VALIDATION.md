@@ -280,6 +280,21 @@ An isolated WebKit window loaded the fixture on macOS. With both values of the s
 
 In the isolated view, a separate process attempted a direct write in each editable control. All three remained unchanged. With the Safari policy, the test routed a single paste to WebKit using a private pasteboard and the macOS Services interface. All three edits moved the caret by the expected amount and restored the previous item. The rich editor kept the surrounding bold brackets and rendered the new phrase as plain text. This checks the WebKit control and the delivery decision. A keyboard shortcut in the real browser still needs a live trial.
 
+### Check Claude Desktop and Google Chrome
+
+Use a separate, empty **New Chat** in Claude Desktop and open [Editor.html](../Tests/Manual/Editor.html) in a fresh Chrome profile. Use only disposable text. Leave the chat unsent.
+
+1. Turn on **Privacy → Allow temporary paste**. Focus the Claude message box and choose **Check Editor → Review Report**. Expect **Temporary paste**, **Web editor** and **Single range**. The app name should appear only in the local summary.
+2. Dictate a short phrase. Check that it appears once, the caret follows it and the clipboard returns to its previous contents. Clear just the sample without pressing Return.
+3. In Chrome, repeat in the empty text area and over the bracketed text in the other two editors. Check the surrounding words and confirm that the read-only and password fields stay unchanged.
+4. Turn temporary paste off. Expect **Copy only** in these web fields and no automatic edit. Turn it back on, then change the destination during a recording. Neither field should receive the text. A browser address bar should keep its usual behavior.
+
+**Observed on macOS 27.0.1.** A local probe used the insertion service from 0.1.2 and the [updated service](adr/0066-web-editor-paste.md) in the same blank Claude Desktop 19.39161.1 chat. The direct write produced the unconfirmed warning and left the field empty. Temporary paste inserted a bilingual sample exactly once. The first cleanup check was inconclusive. A second check confirmed the composer was empty. No message was sent.
+
+In an offline Chrome 159.0.8154.113 profile, direct writes returned success but produced zero input events in the three editable controls and a blank rich message box. Temporary paste produced one input event and the expected caret in each. The rich editor changed spacing around the bold boundary while preserving the phrase and surrounding words. The read-only and password fields stayed untouched. Both probes used synthetic text without recording audio.
+
+### Check typing access and clipboard recovery
+
 1. With typing access off and Secure Input inactive, use **Check Editor**. Expect **Access…** and a dismiss button. Repeat with a short dictation. Expect **Copy** as well. Opening Privacy must require a click.
 2. Click **Access… → Show App in Finder**. Check that Finder selects the running copy. **Check Again** should explain a continued denial. No transcript should be pasted into Finder or System Settings.
 3. Choose **Open Settings…** and allow the running app. On macOS 27.0 through 27.2 the pane is **Device Control and Data Access**. Earlier versions call it **Accessibility**. On macOS 27.3, use **System & App Protection Override** for the intended editor. Within two minutes the warning should update automatically. For a later change, use **Check Again**. A pending result must remain available through **Copy**.
@@ -294,6 +309,7 @@ Copy harmless formatted text before testing a destination that needs paste. Past
 | --- | --- | --- |
 | TextEdit | New unsaved plain text and rich text documents | Selection replaced once. Undo works in the editor. |
 | Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Check both text areas and the bold text in the rich editor. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
+| Claude Desktop | A new, empty, unsent chat | One phrase appears once. The app never sends it. With temporary paste off, the message box stays empty. |
 | VS Code and Cursor | New untitled file | Check Editor should find a single cursor after the renderer exposes its controls. A selected range changes without moving to another editor. If the app reports multiple selection ranges, only Copy should be offered. |
 | JetBrains IDE | New scratch file | Repeat with an active completion popup and with it closed. Record any manual-only case. |
 | Spotlight | Open a blank scratch document first. Then open Spotlight with Command-Space. Use the dictation shortcut while the search box is active. | Only the query changes. No result opens. Repeat and dismiss Spotlight during processing. The document must remain blank and Copy must be available. |

@@ -16,6 +16,8 @@ private func inspect(_ result: Result, secureInput: Bool) -> Result {
     let hosts: [(String, Field)] = [
         ("com.superlogical.rex", .terminal),
         ("com.apple.Safari", .web),
+        ("com.anthropic.claudefordesktop", .web),
+        ("com.google.Chrome", .web),
         ("ru.keepcoder.Telegram", .textArea),
         ("com.apple.Notes", .textArea)
     ]
