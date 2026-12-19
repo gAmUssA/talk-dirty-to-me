@@ -2,6 +2,22 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.2.0
+
+[Build 64](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.0) shipped from [`1b5df29`](https://github.com/gAmUssA/talk-dirty-to-me/commit/1b5df29788f884cd193fc4a2bf07ca719c20e2a1). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50410947213) passed on the first attempt.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50410947213/job/155536948005) | 153 core, 84 preview, 86 stable and 187 distribution checks passed. The public app matched the tested executable UUID and the expected Info.plist after Sparkle configuration. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50410947213/job/155546543353) | Apple accepted the app and DMG separately. Both stapled tickets validated. Gatekeeper accepted both files and the mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg) | 26,560,241 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg.sha256) `b5a89d97828dbcf87a8ed8ee9e0f70cae033985d7693262a37ee04d61d7a26f3`. The public DMG, checksum and feed matched the signed artifact byte for byte. |
+| [Signed feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/appcast.xml) | The [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) matched the tagged feed at publication. The pinned key verified both signatures. The release tool rejected reuse of build 64. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/15) | The cask matched the public version, URL and SHA-256. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50410947213/job/155554447431) installed the cask and verified the signing team, entitlements, update settings and Apple ticket. |
+
+An isolated Sparkle check used the frameworks and settings from the signed apps with fresh preferences. The live feed offered build 64 to builds 54 and 59, reported 64 as current and rejected an incorrect public key. This tested update discovery. For an in-place test, choose **Check for Updates…** in 0.1.3 on a test Mac and confirm the selected speech model, profiles and model folder after relaunch.
+
+In a temporary model folder, `model-tool` installed both 255,076,352-byte files and rejected each when given the other model’s weights. Both models reproduced the [offline Milena example](GIGAAM-DEV.md#try-one-clip-on-all-three-models), including the missing conjunction. To test model selection separately, [try both downloads](#try-both-gigaam-dev-downloads).
+
 ## Stable 0.1.3
 
 [Build 59](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.3) shipped from [`3a08190`](https://github.com/gAmUssA/talk-dirty-to-me/commit/3a081900a0276a915a8fdc26148790d6ca5eceb0). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50232495995) passed on the first attempt.
