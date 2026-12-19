@@ -8,7 +8,7 @@ final class ClipboardLease {
         var errorDescription: String? {
             switch self {
             case .busy: "A previous paste is finishing."
-            case .unavailable: "The clipboard cannot be preserved safely."
+            case .unavailable: "Couldn’t preserve the clipboard. Choose Copy to replace it."
             case .write: "The pasteboard rejected the text."
             case .restore: "The previous clipboard could not be restored."
             }

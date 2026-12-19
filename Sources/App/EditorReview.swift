@@ -42,11 +42,11 @@ struct EditorReview: Equatable, Identifiable {
     var guidance: String {
         switch diagnostic {
         case .ready(_, .insert, _, _):
-            "Dictation can type at this cursor. Keep the same field focused while you speak."
+            "Dictation will try to type at this cursor. Keep the same field focused while you speak."
         case .ready(.terminal, .paste, _, _):
             "Dictation pastes one line. Review it before pressing Return. Never dictate a password."
         case .ready(_, .paste, _, _):
-            "Dictation uses the clipboard briefly, then restores it unless you’ve copied something else."
+            "Dictation will try one paste, then restore the clipboard unless you’ve copied something else."
         case .ready(_, .copy, _, _):
             "Temporary paste is off. Turn it on in Privacy or choose Copy after dictating."
         case .unavailable(let issue):
@@ -98,7 +98,7 @@ enum EditorReport {
         switch diagnostic {
         case .ready(let field, let method, let rangeOmitted, let secureInput):
             var facts = [
-                "Delivery · \(method.label)", "Editor · \(field.label)",
+                "Planned delivery · \(method.label)", "Editor · \(field.label)",
                 "Selection · \(rangeOmitted ? "Range omitted" : "Single range")",
                 "Secure Input · \(secureInput ? "On" : "Off")"
             ]

@@ -13,6 +13,7 @@ struct AccessibilityTree {
     var links = ["app": "field"]
     var window: String? = "window"
     var host: EditorProcess.Host = .editor
+    var webClasses: [String]?
     var selections = [
         "field": EditorSelection(
             range: CFRange(location: 3, length: 2), enabled: true, editable: nil, writesSelection: true,
@@ -27,7 +28,7 @@ struct AccessibilityTree {
                 return key == kAXFocusedUIElementAttribute ? links[origin] : nil
             },
             read: { controls[$0] },
-            selection: { element, _ in selections[element] }, host: host)
+            selection: { element, _ in selections[element] }, host: host, webClasses: { _ in webClasses })
         return reader.resolve(pid: 77, application: "app", system: "system", systemFocus: links["system"])
     }
 
