@@ -42,7 +42,8 @@ extension EditorFocus where Element == AXUIElement {
                 else { return nil }
                 return unsafeDowncast(result, to: AXUIElement.self)
             },
-            read: ControlSnapshot.read, selection: EditorSelection.read, host: host)
+            read: ControlSnapshot.read, selection: EditorSelection.read, host: host,
+            webClasses: { AXMetadata.read([kAXDOMClassListAttribute], from: $0)?.first as? [String] })
     }
 }
 

@@ -332,6 +332,22 @@ Use a separate, empty **New Chat** in Claude Desktop and open [Editor.html](../T
 
 In an offline Chrome 159.0.8154.113 profile, direct writes returned success but produced zero input events in the three editable controls and a blank rich message box. Temporary paste produced one input event and the expected caret in each. The rich editor changed spacing around the bold boundary while preserving the phrase and surrounding words. The read-only and password fields stayed untouched. Both probes used synthetic text without recording audio.
 
+### Check Grok Bot and Visual Studio Code
+
+Use a blank, unsent Grok Bot message and a disposable text file in the stable VS Code app. Copy a harmless word to the clipboard first. See [ADR 0068](adr/0068-grok-vscode-insertion.md).
+
+1. Enable **Privacy → Allow temporary paste**. In each editor, choose **Check Editor → Review Report**. Expect **Planned delivery · Temporary paste**, **Web editor** and **Single range**. This check should leave both the field and the clipboard untouched.
+2. Dictate “Проверка Swift 42” in each editor. Expect the phrase once, the caret after it and no warning. Verify the previous clipboard item in a scratch document. Clear the Grok sample without sending it.
+3. In VS Code, select one word between two others and dictate a replacement. Save the file and check the surrounding words. Switch files during a second recording. Neither file should receive that phrase.
+4. Check the integrated terminal in a disposable VS Code profile. It must not receive a code editor paste. A protected or ambiguous field must not receive any keystrokes.
+5. Disable temporary paste. Expect **Copy only** in both editors. Dictation should leave the field and clipboard untouched until you choose **Copy**.
+
+**Observed on macOS 27.0.1.** A separate process ran the 0.2.0 insertion service in an empty Grok Bot 1.13.1 composer and a blank file in an isolated VS Code 1.150.0 profile. Both reported a single selection and writable selected text. Direct insertion produced the unconfirmed warning in each field. Both fields stayed empty.
+
+In Grok Bot, the updated service refused a protected clipboard without changing it. With an ordinary clipboard, one paste inserted the bilingual sample once and the caret advanced by the expected amount. No warning followed. The probe removed just the sample and confirmed that the draft was empty. No message was sent. These checks used synthetic text without microphone input.
+
+In VS Code, a paste trial in a blank file inserted the sample once. The updated service also replaced the selected word in `prefix sample suffix` in a fresh profile. The saved bytes matched the expected text in both trials. Undo restored the selection fixture. With temporary paste disabled, both apps offered Copy and left the clipboard and fields unchanged.
+
 ### Check typing access and clipboard recovery
 
 1. With typing access off and Secure Input inactive, use **Check Editor**. Expect **Access…** and a dismiss button. Repeat with a short dictation. Expect **Copy** as well. Opening Privacy must require a click.
@@ -349,7 +365,9 @@ Copy harmless formatted text before testing a destination that needs paste. Past
 | TextEdit | New unsaved plain text and rich text documents | Selection replaced once. Undo works in the editor. |
 | Safari and Chrome | Open [Editor.html](../Tests/Manual/Editor.html) locally in each browser | Check both text areas and the bold text in the rich editor. A changed destination, read-only input and empty password input stay unchanged. The secure input blocks dictation. |
 | Claude Desktop | A new, empty, unsent chat | One phrase appears once. The app never sends it. With temporary paste off, the message box stays empty. |
-| VS Code and Cursor | New untitled file | Check Editor should find a single cursor after the renderer exposes its controls. A selected range changes without moving to another editor. If the app reports multiple selection ranges, only Copy should be offered. |
+| Grok Bot | An empty, unsent message | One temporary paste. Leave the draft empty after testing. |
+| VS Code | New untitled file | A verified editor uses temporary paste. With the option off or multiple reported selections, expect Copy only. |
+| Cursor | New untitled file | Check Editor should find a single cursor after the renderer exposes its controls. A selected range changes without moving to another editor. If the app reports multiple selection ranges, only Copy should be offered. |
 | JetBrains IDE | New scratch file | Repeat with an active completion popup and with it closed. Record any manual-only case. |
 | Spotlight | Open a blank scratch document first. Then open Spotlight with Command-Space. Use the dictation shortcut while the search box is active. | Only the query changes. No result opens. Repeat and dismiss Spotlight during processing. The document must remain blank and Copy must be available. |
 | Terminal, iTerm2, Ghostty and Rex | Use an empty disposable editor buffer in insert mode inside each new terminal pane. Enable **Privacy → Allow temporary paste**. Dictate a line long enough to wrap. | **Check Editor** identifies a terminal pane. The line appears once without Return. If the same pane reports a different cursor position than expected, the panel stays closed and **Copy Text** remains in the waveform menu. Inspect the line before copying. |

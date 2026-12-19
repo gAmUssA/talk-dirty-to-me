@@ -1,8 +1,31 @@
+import ApplicationServices
 import Foundation
 
 struct EditorProcess: Equatable {
     enum Host: Equatable {
-        case editor, webPaste, spotlight, terminal
+        case editor, spotlight, terminal
+        case webPaste(WebEditor)
+
+        var webEditor: WebEditor? {
+            guard case .webPaste(let editor) = self else { return nil }
+            return editor
+        }
+    }
+
+    enum WebEditor: Equatable {
+        case page, grokBot, vsCode
+
+        var requiresTextArea: Bool { self != .page }
+
+        func matches(role: String, classes: @autoclosure () -> [String]?) -> Bool {
+            guard requiresTextArea else { return true }
+            // Both apps can embed a terminal beside a writable web editor.
+            guard role == kAXTextAreaRole, let names = classes(), !names.contains("xterm-helper-textarea") else {
+                return false
+            }
+            if self == .grokBot { return names.contains("tiptap") && names.contains("ProseMirror") }
+            return names.contains("native-edit-context") || names.contains("inputarea")
+        }
     }
 
     let pid: pid_t
@@ -11,7 +34,9 @@ struct EditorProcess: Equatable {
     init(pid: pid_t, bundleID: String?) {
         self.pid = pid
         switch bundleID {
-        case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome": host = .webPaste
+        case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome": host = .webPaste(.page)
+        case "com.anysphere.sand": host = .webPaste(.grokBot)
+        case "com.microsoft.VSCode": host = .webPaste(.vsCode)
         case "com.apple.Spotlight": host = .spotlight
         case "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.superlogical.rex":
             host = .terminal

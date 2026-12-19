@@ -42,7 +42,7 @@ struct FocusedEditor<Element: Equatable> {
     var webText = false
     var secureInputActive = false
 
-    private var requiresWebPaste: Bool { webText && state.host == .webPaste }
+    private var requiresWebPaste: Bool { webText && state.host.webEditor != nil }
 
     func sameControl(as other: Self) -> Bool {
         // Losing a web ancestor must not turn a planned paste into a direct edit.
@@ -80,6 +80,7 @@ struct EditorFocus<Element: Equatable> {
     let read: (Element) -> ControlSnapshot<Element>?
     let selection: (Element, _ webText: Bool) -> EditorSelection?
     var host: EditorProcess.Host = .editor
+    var webClasses: (Element) -> [String]? = { _ in nil }
 
     func resolve(
         pid: pid_t, application: Element, system: Element, systemFocus: Element? = nil
@@ -161,7 +162,9 @@ struct EditorFocus<Element: Equatable> {
                 if role == kAXGroupRole { continue }
                 break
             }
-            let webText = standard && path.contains { $0.control.role == "AXWebArea" }
+            let webText =
+                (standard || host.webEditor?.requiresTextArea == true)
+                && path.contains { $0.control.role == "AXWebArea" }
             guard let input = selection(node.element, webText) else { return .unavailable(.inaccessible) }
             if !standard, input.editable != true, role != kAXGroupRole || input.writesSelection != true {
                 if role == kAXGroupRole { continue }
@@ -172,13 +175,13 @@ struct EditorFocus<Element: Equatable> {
                 protected: node.control.protected, customEditor: !standard, host: host,
                 rangeOmitted: input.rangeOmitted)
             if state.terminalPane && index != 0 { return .unavailable(.focus) }
-            if let issue = eligibility(state, input: input, window: window, webText: webText) {
+            if let issue = eligibility(state, input: input, in: node.element, window: window, webText: webText) {
                 return .unavailable(issue)
             }
             // Some web editors acknowledge AXSelectedText without inserting the replacement.
             let direct =
                 input.writesSelection == true && !state.terminalPane && !state.rangeOmitted
-                && !(webText && host == .webPaste)
+                && !(webText && host.webEditor != nil)
             return .found(
                 FocusedEditor(
                     element: node.element, window: window, state: state, canReplaceSelection: direct,
@@ -189,13 +192,15 @@ struct EditorFocus<Element: Equatable> {
     }
 
     private func eligibility(
-        _ state: FieldState, input: EditorSelection, window: Element?, webText: Bool
+        _ state: FieldState, input: EditorSelection, in element: Element, window: Element?, webText: Bool
     ) -> EditorIssue? {
         guard input.enabled != false else { return .readOnly }
         // WebKit can advertise writable selected text even in a read-only input.
         if webText && input.editable == nil && input.writesValue == false { return .readOnly }
-        if webText && host == .webPaste {
-            guard window != nil, input.editable != nil || input.writesValue != nil else { return .inaccessible }
+        if webText, let webEditor = host.webEditor {
+            guard window != nil, input.editable != nil || input.writesValue != nil,
+                webEditor.matches(role: state.role, classes: webClasses(element))
+            else { return .inaccessible }
         }
         if state.terminalPane || host == .spotlight {
             guard window != nil, !state.customEditor else { return .inaccessible }

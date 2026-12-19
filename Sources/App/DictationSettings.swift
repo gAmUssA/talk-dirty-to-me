@@ -104,8 +104,9 @@ struct PrivacySettings: View {
                     Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
                         .accessibilityIdentifier("privacy.autoPaste")
                     Text(
-                        "Claude Desktop chats and web forms in Safari and Chrome use your Mac’s clipboard briefly. "
-                            + "The app restores it unless you copy something else. "
+                        "Dictation briefly uses the clipboard in Grok Bot and Claude Desktop chats, "
+                            + "the VS Code editor and web forms in Safari and Chrome. "
+                            + "It restores the clipboard unless you copy something else. "
                             + "With temporary paste off, choose Copy after dictating."
                     )
                     .accessibilityIdentifier("privacy.pasteHelp")

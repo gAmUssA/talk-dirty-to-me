@@ -15,7 +15,7 @@ private let privateLabel = "PRIVATE https://example.invalid/secret\n/Users/Priva
     #expect(
         EditorReport.text(for: check, version: "0.1.1", build: "47", system: system) == """
             Talk Dirty to Me 0.1.1 (47) · macOS 26.1.2
-            Delivery · Temporary paste
+            Planned delivery · Temporary paste
             Editor · Terminal pane
             Selection · Range omitted
             Secure Input · On
@@ -37,18 +37,24 @@ private let privateLabel = "PRIVATE https://example.invalid/secret\n/Users/Priva
     }
 }
 
-@Test func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName() {
-    let review = EditorReview(.ready(.web, .paste, rangeOmitted: false, secureInput: false), application: "Claude")
-    #expect(review.localEditor == "Claude · Web editor")
+@Test(arguments: ["Claude", "Grok Bot", "Visual Studio Code"])
+func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName(_ app: String) {
+    let review = EditorReview(.ready(.web, .paste, rangeOmitted: false, secureInput: false), application: app)
+    #expect(review.localEditor == app + " · Web editor")
     #expect(review.title == "Temporary paste")
     #expect(review.guidance.contains("clipboard"))
     #expect(
         review.report.split(separator: "\n").dropFirst() == [
-            "Delivery · Temporary paste", "Editor · Web editor", "Selection · Single range", "Secure Input · Off"
+            "Planned delivery · Temporary paste", "Editor · Web editor", "Selection · Single range",
+            "Secure Input · Off"
         ])
-    #expect(!review.report.contains("Claude"))
+    #expect(!review.report.contains(app))
+    let direct = EditorReview(.ready(.web, .insert, rangeOmitted: false, secureInput: false))
+    #expect(direct.report.contains("Planned delivery · Direct insertion"))
+    #expect(direct.guidance.contains("try"))
     let disabled = EditorReview(.ready(.web, .copy, rangeOmitted: false, secureInput: false))
     #expect(disabled.title == "Copy only")
+    #expect(disabled.report.contains("Planned delivery · Copy only"))
     #expect(disabled.offersPrivacy)
     #expect(disabled.guidance.contains("Copy after dictating"))
 }

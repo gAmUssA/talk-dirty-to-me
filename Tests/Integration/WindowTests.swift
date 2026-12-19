@@ -65,7 +65,7 @@ func capture(_ view: NSView, name: String) throws {
     let help = try #require(control("privacy.pasteHelp", in: view))
     let value: String? = help.accessibilityValue?()
     let text = try #require(value)
-    for term in ["Claude Desktop", "Safari", "Chrome", "clipboard", "Copy"] {
+    for term in ["Claude Desktop", "Grok Bot", "VS Code", "Safari", "Chrome", "clipboard", "Copy"] {
         #expect(text.contains(term))
     }
     let toggle = try #require(control("privacy.autoPaste", in: view) as? NSControl)
