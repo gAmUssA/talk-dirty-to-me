@@ -30,7 +30,8 @@ The launcher asks the preferences controller for a route before it shows the sin
 | Model loading | [0004 Local inference](adr/0004-local-models.md) · [0020 Tokenizer validation](adr/0020-tokenizer-digest.md) · [0022 BF16 Parakeet](adr/0022-parakeet-bfloat16.md) · [0037 GigaAM Multilingual v2](adr/0037-static-gigaam-runtime.md) · [0067 GigaAM-Dev](adr/0067-gigaam-dev-models.md) |
 | Recognition and evaluation | [0008 Benchmarks](adr/0008-evaluation.md) · [0021 Languages](adr/0021-language-choice.md) · [0027 Sentence context](adr/0027-speech-context.md) · [0029 Signal checks](adr/0029-signal-check.md) · [0038 Long GigaAM recordings](adr/0038-gigaam-long-recordings.md) |
 | Text | [0006 Processing](adr/0006-transcript-processing.md) · [0019 Edit approval](adr/0019-cleanup-approval.md) · [0024 Punctuation](adr/0024-dictation-punctuation.md) |
-| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0045 Typing access](adr/0045-typing-access.md) · [0049 Spotlight focus](adr/0049-spotlight-focus.md) · [0051 Terminal paste and split panes](adr/0051-rex-and-split-panes.md) · [0056 Terminal paste feedback](adr/0056-terminal-paste-feedback.md) · [0057 Editor confirmation](adr/0057-editor-confirmation.md) · [0062 Secure Input](adr/0062-secure-input-and-focused-controls.md) · [0063 Safari page insertion](adr/0063-safari-page-insertion.md) · [0065 Editor reports](adr/0065-editor-diagnostics.md) |
+| Delivery | [0010 Focus](adr/0010-focus-and-insertion.md) · [0011 Clipboard lease](adr/0011-clipboard-lease.md) · [0025 Protection and confirmation](adr/0025-verify-delivery.md) · [0045 Typing access](adr/0045-typing-access.md) · [0049 Spotlight focus](adr/0049-spotlight-focus.md) · [0056 Terminal paste feedback](adr/0056-terminal-paste-feedback.md) · [0057 Editor confirmation](adr/0057-editor-confirmation.md) · [0062 Secure Input](adr/0062-secure-input-and-focused-controls.md) · [0065 Editor reports](adr/0065-editor-diagnostics.md) |
+| Web editors | [0063 Safari page insertion](adr/0063-safari-page-insertion.md) · [0066 Claude Desktop and Chrome](adr/0066-web-editor-paste.md) · [0068 Grok Bot and VS Code](adr/0068-grok-vscode-insertion.md) |
 | Recovery | [0053 Copy Last](adr/0053-copy-last.md) · [0058 Encrypted local history](adr/0058-encrypted-dictation-history.md) |
 
 ## Proposals
@@ -47,4 +48,9 @@ The launcher asks the preferences controller for a route before it shows the sin
 | [0013 Menu and feedback](adr/0013-menu-and-feedback.md) | [0040 Dock and app switcher](adr/0040-dock-and-app-switcher.md) |
 | [0014 Phrase boundaries](adr/0014-bilingual-decoding.md) | [0027 Sentence context](adr/0027-speech-context.md) |
 | [0017 Generated tokenizer](adr/0017-generated-tokenizer.md) | [0020 Tokenizer digest](adr/0020-tokenizer-digest.md) |
+| [0028 Selection and paste ownership](adr/0028-caret-and-paste-ownership.md) | [0050 Terminal paste](adr/0050-terminal-paste.md) |
 | [0036 GigaAM framework](adr/0036-gigaam-multilingual.md) | [0037 Static GigaAM runtime](adr/0037-static-gigaam-runtime.md) |
+| [0044 Editor focus](adr/0044-editor-focus.md) | [0049 Spotlight focus](adr/0049-spotlight-focus.md) |
+| [0046 Local history](adr/0046-local-history.md) | [0058 Encrypted local history](adr/0058-encrypted-dictation-history.md) |
+| [0050 Terminal paste](adr/0050-terminal-paste.md) | [0051 Terminal paste and split panes](adr/0051-rex-and-split-panes.md) |
+| [0051 Terminal paste and split panes](adr/0051-rex-and-split-panes.md) | [0056 Terminal paste feedback](adr/0056-terminal-paste-feedback.md) |

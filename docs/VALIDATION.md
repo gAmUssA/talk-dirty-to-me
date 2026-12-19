@@ -2,6 +2,22 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Stable 0.2.1
+
+[Build 69](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.1) shipped from [`429a580`](https://github.com/gAmUssA/talk-dirty-to-me/commit/429a580c28fca9e56cdb8d229362db67cfc81369). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50513265512) passed.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50513265512/job/155862064634) | 157 core, 84 preview, 86 stable and 187 distribution checks passed. The public executable UUID matched the archive. The signed Info.plist matched the expected Sparkle configuration. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50513265512/job/155870713589) | Apple accepted the app and DMG separately. Both stapled tickets validated. Gatekeeper accepted both files and the mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/TalkDirtyToMe-0.2.1-arm64.dmg) | 26,560,326 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/TalkDirtyToMe-0.2.1-arm64.dmg.sha256) `f3634ac839393faaee4f173e25fb891587dee718fb98cf3aea91006ebf48c69e`. The public download matched the notarized artifact byte for byte. |
+| [Signed feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/appcast.xml) | The [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) matched the tagged feed at publication. The pinned key verified the feed and disk image signatures. The release tool rejected reuse of build 69. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/16) | The cask matched the release URL, version and SHA-256. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50513265512/job/155878856132) installed the public cask and verified the app, entitlements, updater settings and ticket. |
+
+An isolated Sparkle check using the signed apps’ frameworks and settings offered build 69 to builds 54, 59 and 64. It reported 69 as current and rejected a different public key. This tested discovery without installing an update.
+
+To repeat the [Grok Bot and VS Code checks](#check-grok-bot-and-visual-studio-code), enable **Privacy → Allow temporary paste**, place the cursor in an empty message or scratch file and choose **Check Editor**. **Planned delivery** describes the next attempt. Confirm that the words appear once after dictation.
+
 ## Stable 0.2.0
 
 [Build 64](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.0) shipped from [`1b5df29`](https://github.com/gAmUssA/talk-dirty-to-me/commit/1b5df29788f884cd193fc4a2bf07ca719c20e2a1). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50410947213) passed on the first attempt.

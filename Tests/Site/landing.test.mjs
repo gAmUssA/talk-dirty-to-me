@@ -65,6 +65,8 @@ test("the two download links identify the same notarized stable build without Ja
   assert.ok(readme.includes("[Version " + version.slice(1) + "](" + notes + ")"));
   assert.ok((await page.locator("#install .section-head").textContent()).includes(version.slice(1)));
   for (const guide of [await page.locator("#install").innerText(), readme.replaceAll("**", "")]) {
+    assert.match(guide, /Review Report.*Planned delivery.*will try/);
+    assert.match(guide, /Grok Bot.*main VS Code editor.*Privacy → Allow temporary paste/);
     assert.match(guide, /Claude Desktop.*Chrome.*Safari.*Privacy → Allow temporary paste/);
     assert.match(guide, /[Tt]emporary paste.*setting off.*Copy after dictating/);
     assert.match(guide, /Check for Updates…/);
