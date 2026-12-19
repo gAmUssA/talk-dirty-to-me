@@ -2,17 +2,17 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.1.3](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.3) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.2.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.0) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -27,12 +27,12 @@ In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Aut
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.3-arm64.dmg"
-  sha256=a94c9938e11443fd270701f1e055bd3686490c42ef26f2326ae74abd81d3dbad
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.2.0-arm64.dmg"
+  sha256=b5a89d97828dbcf87a8ed8ee9e0f70cae033985d7693262a37ee04d61d7a26f3
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -115,7 +115,9 @@ Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for te
 
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). In the [mixed-speech benchmark](docs/BENCHMARKS.md#multilingual-recommendation), selecting **English** raised retention of marked English terms from 85.7% to 90.0%. For Russian-only speech, **Multilingual** made fewer errors.
 
-**For Russian developer prompts**, try [GigaAM-Dev](docs/GIGAAM-DEV.md). The source build adds two optional downloads beyond 0.1.3. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Save a profile for coding and another for everyday dictation. Both models can turn ordinary Russian words into English names.
+**For Russian coding prompts**, download **GigaAM-Dev** in **Settings → Storage**, then select it in **AI Models**. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Each model is an optional 255.1 MB download. [Compare the GigaAM models](docs/GIGAAM-DEV.md) on the same recordings.
+
+Both models can turn ordinary Russian words into English names. Choose **Use Multilingual v2** in **AI Models** to switch back, or save separate profiles for coding and everyday dictation.
 
 Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it keeps ordinary pauses inside a sentence and uses a [bilingual hint](docs/adr/0027-speech-context.md) when the whole recording stays together. Turn this option off for continuous decoding without the hint. Only Multilingual v2 offers language hints in the GigaAM family. Switching back to Qwen restores the pause preference.
 

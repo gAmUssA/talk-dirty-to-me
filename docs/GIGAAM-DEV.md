@@ -2,7 +2,9 @@
 
 **Try GigaAM-Dev for Russian prompts with tool names.** Dev and 10K both wrote “Claude Code” correctly in all nine aligned podcast mentions. Dev kept both “Claude Code” and “GitHub Actions” in 35 of 36 extra voice tests, compared with 18 for 10K. **GigaAM-Dev 10K (Experimental)** recognized more package names in our short prompts. For mixed English and Russian, start with **GigaAM Multilingual v2** and try the English hint. For everyday Russian, leave the hint on Multilingual.
 
-In a build with [ADR 0067](adr/0067-gigaam-dev-models.md), download either file in **Settings → Storage**, select it in **AI Models** and try **Practice**. A profile can save your coding setup separately. Each download is 255.1 MB. Qwen3-ASR 1.7B remains the initial selection. Before returning to 0.1.3, select an older model and remove any profiles that name a Dev model. You can keep the downloads.
+In [0.2.0 or later](../README.md#install-on-your-mac), download either model in **Settings → Storage**. Select it in **AI Models** and try **Practice**. Each download is 255.1 MB. Downloading a model leaves your current selection alone. New installations start with Qwen3-ASR 1.7B.
+
+Save a profile for coding or choose **Use Multilingual v2** to switch back. Before returning to 0.1.3, select an older model and remove any profiles that name a Dev model. You can keep the downloads. [ADR 0067](adr/0067-gigaam-dev-models.md) explains how the app stores these choices.
 
 ## What held up
 

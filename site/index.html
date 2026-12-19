@@ -44,14 +44,14 @@
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
         <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg" aria-describedby="requirements release">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg" aria-describedby="requirements release">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download for Mac
           </a>
           <a class="under" href="#brew">Use Homebrew</a>
         </div>
-        <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 26.5 MB</p>
-        <p class="spec" id="release">0.1.3 · Notarized by Apple</p>
+        <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 26.6 MB</p>
+        <p class="spec" id="release">0.2.0 · Notarized by Apple</p>
       </div>
 
       <figure class="demo" aria-label="Interactive example of bilingual dictation">
@@ -89,8 +89,8 @@
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
         <h2 id="install-title">Install on your Mac.</h2>
-        <p>Version 0.1.3 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.1.3">Release notes and checksum</a>
+        <p>Version 0.2.0 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.0">Release notes and checksum</a>
         <p>In 0.1.2 or later, choose <b>Check for Updates…</b> from the waveform menu. <b>Automatically Check for Updates</b> is off by default. You choose when to install each update.</p>
         <details id="from-preview">
           <summary>Switching from the preview?</summary>
@@ -100,15 +100,15 @@
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
         <p>Upgrading from 0.1.0 or 0.1.1? Quit the app first and replace the old copy when Finder asks.</p>
         <details class="verify">
           <summary>Verify the download</summary>
-          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.1.3/TalkDirtyToMe-0.1.3-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
+          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.0/TalkDirtyToMe-0.2.0-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
           <div data-command="Checksum">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.1.3-arm64.dmg"
-  sha256=a94c9938e11443fd270701f1e055bd3686490c42ef26f2326ae74abd81d3dbad
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.2.0-arm64.dmg"
+  sha256=b5a89d97828dbcf87a8ed8ee9e0f70cae033985d7693262a37ee04d61d7a26f3
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )</code></pre>
             <button type="button" class="copy" aria-describedby="verify-help" hidden>Copy checksum command</button>
@@ -150,6 +150,10 @@
         <p>Enable <b>Copy Last Dictation</b> in Privacy to keep one phrase in memory for ten minutes.</p>
         <p><b>History</b> is off by default. Turn it on in Settings to keep up to 100 encrypted phrases on this Mac for 1 hour, 1 day or 7 days.</p>
         <p>Open History and press <span class="shortcut"><kbd>⌘</kbd> <kbd>F</kbd></span> to search. Turning History off deletes saved phrases.</p>
+        <h3>Russian coding prompts</h3>
+        <p>Download <b>GigaAM-Dev</b> in <b>Settings → Storage</b>, then select it in <b>AI Models</b>. For rare package names, try <b>GigaAM-Dev 10K (Experimental)</b>.</p>
+        <p>Each download is 255.1 MB. Choose <b>Use Multilingual v2</b> to switch back.</p>
+        <p><a href="https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/GIGAAM-DEV.md">Compare the GigaAM models</a></p>
       </div>
     </section>
 

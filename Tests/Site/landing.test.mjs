@@ -307,6 +307,20 @@ test("the spelling and recovery guidance remains readable without scripts", asyn
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
+test("the install guide keeps the bilingual setup separate from the optional developer models", async t => {
+  const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
+  const install = page.locator("#install");
+  assert.match(await install.locator(".first-try").innerText(), /Set up English \+ Russian with GigaAM/);
+  const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  for (const guide of [await install.innerText(), readme.replaceAll("**", "")]) {
+    assert.match(guide, /[Dd]ownload GigaAM-Dev.*Settings → Storage.*AI Models/);
+    assert.match(guide, /GigaAM-Dev 10K \(Experimental\)/);
+    assert.match(guide, /Use Multilingual v2/);
+  }
+  const comparison = install.getByRole("link", { name: "Compare the GigaAM models" });
+  assert.equal(await comparison.getAttribute("href"), "https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/GIGAAM-DEV.md");
+});
+
 test("the install guide separates pending text, Copy Last and optional local History", async t => {
   const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
   const guide = await page.locator("#install .first-try").innerText();
