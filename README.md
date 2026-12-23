@@ -8,6 +8,8 @@
 
 **Apple silicon · macOS 15 or later.** [Version 0.2.2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.2) is signed with Developer ID and notarized by Apple.
 
+The microphone channel meter, resumable downloads and extra browser check described below are available in [source builds](#build-from-source) after 0.2.2.
+
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.

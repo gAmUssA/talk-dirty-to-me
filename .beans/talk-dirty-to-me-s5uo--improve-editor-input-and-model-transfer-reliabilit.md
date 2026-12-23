@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:37:09Z
+updated_at: 2026-12-23T18:48:20Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -62,3 +62,9 @@ A browser diagnostic can wait twice when a field appears late and still needs a 
 Stopping capture now rejects stalled input even when the next meter update has not run. A controlled past timestamp reproduced a stale recording before the fix. A connected stream of zero samples still reaches the ordinary speech check.
 
 One malformed partial used to prevent a different validated partial from being discarded. The new test failed on that case. Report the damaged model, preserve its files and allow other validated downloads to resume or be discarded. Rechecked both controls in a hosted Storage window. In a separate two-process test on the external drive, one process saved 21,023,837 bytes. A second found the same offset and reverified all 255,076,352 bytes. Removed only the disposable test folder.
+
+## Full model comparison
+
+Repeated all nine configurations for the seven open models with outbound IP blocked. The 81 aggregate reports cover 8,100 timed recognition runs. Counts agreed across all three passes. [The benchmark guide](../docs/BENCHMARKS.md#background-noise-and-delivery) includes the p95 ranges, fixture limitations and reproduction commands. Qwen retained all 60 marked terms on clean fixtures. Multilingual v2 with the English hint made 33 edits across the two noisy sets. No model or profile changed.
+
+In isolated macOS fixtures the event observer allowed a reread on a focus notification or timer and returned a changed result for window changes, app activation and cancellation. All 15 single-process and 12 two-process checks matched. These fixtures exercised synthetic notifications without targeting a user session.
