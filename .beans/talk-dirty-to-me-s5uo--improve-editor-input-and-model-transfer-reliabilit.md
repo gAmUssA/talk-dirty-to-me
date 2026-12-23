@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T19:06:35Z
+updated_at: 2026-12-23T19:08:20Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -84,3 +84,5 @@ The stable verification passed 196 core tests, 96 native tests and 187 script ch
 A disposable browser started directly reported no Launch Services date. The old prerequisite disabled the explicit diagnostic wait for that process. Require the same running application instance, positive PID, unchanged optional date and original window. Only the diagnostic can use the result. A missing date alone never implies a match.
 
 The isolated launch test failed with the required date restored. A fresh Swift test process also exposed an ordering issue in the test fixture. Reuse the native host’s AppKit setup before resolving its PID. Both identity and delivery regressions then passed in eight separate processes. All 94 native preview tests and the preview disk checks passed. [Browser checks and limitations](../docs/VALIDATION.md#local-checks-on-2026-12-23) include the offline Chrome profile and two aborted repeats.
+
+The release notes preview showed three consecutive Added headings for this work. Combined the unsent entries in one minor change fragment so the installer notes list each feature once.
