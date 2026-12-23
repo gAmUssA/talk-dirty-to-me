@@ -17,6 +17,7 @@ final class DictationCoordinator {
     var rehearsal = ShortcutRehearsal.waiting
     @ObservationIgnored var focusedSetup: (() -> SetupStep?)?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var editorTask: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
 
     init(
@@ -129,6 +130,7 @@ extension DictationCoordinator {
 
     private func begin() {
         guard !busy else { return }
+        editorTask?.cancel()
         guard !insertion.pasteInFlight else {
             feedback.present(.message("Finishing the previous paste. Try the shortcut again."))
             return
@@ -156,15 +158,20 @@ extension DictationCoordinator {
         let originalPID = practice ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
         feedback.present(.preparing)
         listenForEscape(true)
-        var blocked: EditorCheck?
-        let accepted = output.start(request, practice: practice, history: history) { [insertion] in
-            let captured = insertion.capture()
-            let target = captured.checkingApplication(
+        if practice { return bind(.manual, request: request, practice: true) }
+        editorTask = insertion.inspectWhenReady(allowPaste: settings.autoPaste) { [weak self] inspection in
+            guard let self, session.request == request else { return }
+            let destination = inspection.destination.checkingApplication(
                 unchanged: originalPID == NSWorkspace.shared.frontmostApplication?.processIdentifier)
-            blocked = target.recordingBlock
-            return target
+            bind(destination, request: request, practice: false)
         }
+    }
+
+    private func bind(_ destination: TextInsertionService.Destination, request: UUID, practice: Bool) {
+        let settings = session.preferences
+        let accepted = output.start(request, practice: practice, history: history) { destination }
         guard accepted, let target = output.recordingTarget(allowPaste: settings.autoPaste) else {
+            let blocked = destination.recordingBlock
             let message = blocked?.message ?? "Couldn’t start dictation. Finish the previous recording and retry."
             complete(request, .message(message))
             return
@@ -300,9 +307,13 @@ extension DictationCoordinator {
 
     func checkEditor() {
         guard canCheckEditor else { return }
-        let check = insertion.inspectEditor(allowPaste: preferences.value.autoPaste)
-        feedback.present(.editor(EditorReview(check.diagnostic, application: check.application)))
-        preferences.refreshInsertion()
+        editorTask?.cancel()
+        let display = feedback.display
+        editorTask = insertion.inspectWhenReady(allowPaste: preferences.value.autoPaste) { [weak self] check in
+            guard let self, canCheckEditor, feedback.display == display else { return }
+            feedback.present(.editor(EditorReview(check.diagnostic, application: check.application)))
+            preferences.refreshInsertion()
+        }
     }
 
     func copyEditorReport(_ id: UUID) {
@@ -357,6 +368,8 @@ extension DictationCoordinator {
     }
 
     func discard() {
+        editorTask?.cancel()
+        editorTask = nil
         guard let request = session.request else {
             feedback.present(.hidden)
             return

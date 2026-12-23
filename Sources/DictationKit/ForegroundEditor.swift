@@ -3,6 +3,15 @@ import ApplicationServices
 import Carbon.HIToolbox
 
 extension FocusResult {
+    func confirmsFocus(from first: Element?, to last: Element?) -> Bool {
+        if first == last { return true }
+        // The renderer can publish the very control the app already identified during inspection.
+        guard let editor = identified, let window = editor.window,
+            editor.state.host != .terminal, editor.state.host != .spotlight
+        else { return false }
+        return (first == nil || first == window) && last == editor.element
+    }
+
     static func checkingSecureInput(
         _ enabled: @escaping () -> Bool, inspect: (_ inputChanged: () -> Bool) -> Self
     ) -> Self {
@@ -11,9 +20,13 @@ extension FocusResult {
         let result = inspect { enabled() != active }
         if case .secure = result { return .secure }
         guard enabled() == active else { return .unverifiedSecureInput(.signalChanged) }
-        guard active else { return result }
-        switch result {
-        case .secure, .unverifiedSecureInput: return result
+        return active ? result.requiringStandardEditor() : result
+    }
+
+    private func requiringStandardEditor() -> Self {
+        switch self {
+        case .secure, .unverifiedSecureInput: return self
+        case .awaitingCaret: return .unverifiedSecureInput(.unavailable(.selection))
         case .unavailable(let issue): return .unverifiedSecureInput(.unavailable(issue))
         case .found(var editor):
             guard !editor.state.secure else { return .secure }
@@ -37,10 +50,12 @@ extension EditorFocus where Element == AXUIElement {
             },
             link: { element, key in
                 var result: CFTypeRef?
-                guard AXUIElementCopyAttributeValue(element, key as CFString, &result) == .success,
-                    let result, CFGetTypeID(result) == AXUIElementGetTypeID()
-                else { return nil }
-                return unsafeDowncast(result, to: AXUIElement.self)
+                let status = AXUIElementCopyAttributeValue(element, key as CFString, &result)
+                if status == .noValue || status == .attributeUnsupported { return .reported(nil) }
+                guard status == .success, let result, CFGetTypeID(result) == AXUIElementGetTypeID() else {
+                    return .failed
+                }
+                return .reported(unsafeDowncast(result, to: AXUIElement.self))
             },
             read: ControlSnapshot.read, selection: EditorSelection.read, host: host,
             webClasses: { AXMetadata.read([kAXDOMClassListAttribute], from: $0)?.first as? [String] })
@@ -65,37 +80,59 @@ final class ForegroundEditor {
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         // The timeout on the system element applies only to Accessibility calls from this process.
         guard AXUIElementSetMessagingTimeout(system, 0.10) == .success else { return .unavailable(.inaccessible) }
-        guard let focus = systemFocus(), let process = NSRunningApplication(processIdentifier: focus.owner.pid),
+        guard let focus = systemFocus(recoverBusyRead: true),
+            let process = NSRunningApplication(processIdentifier: focus.owner.pid),
             !process.isTerminated
         else { return .unavailable(.focus) }
         let pid = focus.owner.pid
         let app = AXUIElementCreateApplication(pid)
-        let ready = prepare(process, app: app)
+        let ready = prepare(process, app: app, focus: focus.element)
         let result = EditorFocus.live(pid: pid, host: focus.owner.host).resolve(
             pid: pid, application: app, system: system, systemFocus: focus.element)
         if case .secure = result { return .secure }
         guard !inputChanged() else { return .unverifiedSecureInput(.signalChanged) }
         guard !process.isTerminated, let current = systemFocus(), current.owner == focus.owner,
-            current.element == focus.element
+            result.confirmsFocus(from: focus.element, to: current.element)
         else { return .unavailable(.changed) }
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         if case .unavailable(.focus) = result, !ready { return .unavailable(.inaccessible) }
         return result
     }
 
-    private func systemFocus() -> Focus? {
+    private func systemFocus(recoverBusyRead: Bool = false) -> Focus? {
+        let front = NSWorkspace.shared.frontmostApplication
+        let ownPID = NSRunningApplication.current.processIdentifier
+        return Self.readFocus(
+            front: front, ownPID: ownPID, recoverBusyRead: recoverBusyRead,
+            stillFront: { NSWorkspace.shared.frontmostApplication == front },
+            read: { key, value in AXUIElementCopyAttributeValue(self.system, key as CFString, &value) })
+    }
+
+    static func readFocus(
+        front: NSRunningApplication?, ownPID: pid_t, recoverBusyRead: Bool,
+        stillFront: () -> Bool, read: (String, inout CFTypeRef?) -> AXError
+    ) -> Focus? {
         let names = [kAXFocusedUIElementAttribute, kAXFocusedApplicationAttribute]
-        guard
-            let values = AXMetadata.individually(
-                names,
-                read: { key, value in
-                    AXUIElementCopyAttributeValue(system, key as CFString, &value)
-                })
-        else { return nil }
-        let front = NSWorkspace.shared.frontmostApplication.map {
-            EditorProcess(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier)
+        var retried = false
+        let values = AXMetadata.individually(names) { key, value in
+            let status = read(key, &value)
+            guard status == .cannotComplete, recoverBusyRead, !retried,
+                let front, !front.isTerminated, front.processIdentifier != ownPID, stillFront()
+            else { return status }
+            // A failed query is not an omitted attribute. Require a positive reply on the one retry.
+            retried = true
+            value = nil
+            return read(key, &value) == .success ? .success : .cannotComplete
         }
-        return Self.resolve(front: front, values: values, ownPID: NSRunningApplication.current.processIdentifier)
+        guard let values, stillFront() else { return nil }
+        let owner = front.map { EditorProcess(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier) }
+        let focus = resolve(front: owner, values: values, ownPID: ownPID)
+        if retried {
+            guard let focus, focus.owner == owner, let field = focus.element else { return nil }
+            let app = AXUIElementCreateApplication(focus.owner.pid)
+            guard field != app, CFEqual(app, values[1]) else { return nil }
+        }
+        return focus
     }
 
     static func resolve(front: EditorProcess?, values: [AnyObject], ownPID: pid_t) -> Focus? {
@@ -121,7 +158,16 @@ final class ForegroundEditor {
         return Focus(owner: owner, element: links[0]?.element)
     }
 
-    private func prepare(_ process: NSRunningApplication, app: AXUIElement) -> Bool {
+    static func prepareChrome(app: AXUIElement, focus: AXUIElement?) -> Bool {
+        guard focus == nil || focus == app else { return true }
+        // A role request can wake Chromium's accessibility tree. It conveys no editing permission.
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &value) == .success
+            && value as? String == kAXApplicationRole
+    }
+
+    private func prepare(_ process: NSRunningApplication, app: AXUIElement, focus: AXUIElement?) -> Bool {
+        if process.bundleIdentifier == "com.google.Chrome" { return Self.prepareChrome(app: app, focus: focus) }
         if prepared == process { return true }
         guard let url = process.bundleURL, Self.containsElectron(url) else { return true }
         // Electron may initially expose just a window. Ask this process to expose its renderer controls.

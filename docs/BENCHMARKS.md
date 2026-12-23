@@ -4,6 +4,8 @@ See [GigaAM-Dev and experimental 10K](GIGAAM-DEV.md) for Russian developer promp
 
 **For English and Russian in the same sentence, start with GigaAM Multilingual v2.** Choose **Select GigaAM** in **Speech** or **AI Models**. Keep **Multilingual** for general use. Try the **English** hint for English names and technical terms inside Russian. Qwen3-ASR 1.7B remains the initial selection. The 95% switched-term target is still open.
 
+The [ZvuKey comparison](ZVUKEY.md) separates complete language switches from short technical terms. It also tests a Russian punctuation pass on top of Natural.
+
 Measured on 2026-12-14 on a 64 GB M5 Max running macOS 27.0.1. The native Release build used Xcode 27.2, Swift 6.4.2, the [pinned dependency graph](../Dependencies.resolved) and the [pinned model revisions](../Sources/DictationKit/Models.json) on the external drive. Apple Speech English was installed and ready. Russian was unavailable. Apple Intelligence was ready for English and reported no Russian support.
 
 ## Multilingual recommendation

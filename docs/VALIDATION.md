@@ -2,6 +2,19 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## Late editor focus
+
+On 2026-12-22, a separate AppKit fixture reproduced two misses on the original build. When a text view withheld its selection for 22 ms, the first check failed and another 95 ms later succeeded. A 140 ms stall also lost the first focus query. Switching to a second field in the same window showed why a blind second lookup was unsafe. Isolated Chrome and VS Code profiles exposed their test editors on the original build. The missed-cursor case was reproduced in the fixture.
+
+With the [new inspection](adr/0069-editor-readiness.md), three local runs of 12 cases each passed in a standalone AppKit host restricted to its own controls. The late field became ready, an ordinary field completed immediately, and a late cursor before delivery allowed exactly one write. A different field, password control, new selection, missing range, cancellation, contradictory editability and changes in Secure Input all stopped automatic delivery. The host used its own pasteboard and injected the Secure Input states. The machine’s Secure Input setting remained untouched.
+
+We also ran six cases three times across two test processes. A background app hosted the fields. The caller queried that app’s Accessibility element with its PID pinned, substituting the fixture for the system-wide focus source. The busy case produced a real `AXError.cannotComplete` followed by two successful focus reads. Ready and late fields resolved, the permanently missing range and switched field stayed unavailable, and the password field blocked. These tests did not exercise a personal app or a real global hotkey.
+
+1. Run `make core-test`. [Editor inspection](../Tests/DictationKitTests/EditorInspectionTests.swift) exercises the NSTextView setter, delayed range, cancellation and staged paste. [Foreground checks](../Tests/DictationKitTests/ForegroundEditorTests.swift) cover busy replies, window links through verified containers, failed queries, mismatched links and a changed owner. Confirm that only the initial busy read gets one retry.
+2. For a live check, open two disposable text boxes in one window. Focus the first and immediately run **Check Editor**. The report should describe that field or give a reason it cannot be used. Neither box nor the clipboard should change.
+3. Dictate a short phrase with the cursor in the first box. Confirm exactly one insertion. Repeat and switch boxes during recognition. Both should remain unchanged and Copy should be available when safe.
+4. Repeat with a password field and a read-only control. Verify the password block and that no automatic paste occurs. Press Escape during preparation and check that recording never starts. Keep Secure Input enabled if another application needs it.
+
 ## Stable 0.2.1
 
 [Build 69](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.1) shipped from [`429a580`](https://github.com/gAmUssA/talk-dirty-to-me/commit/429a580c28fca9e56cdb8d229362db67cfc81369). All four jobs in the [protected release workflow](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/50513265512) passed.

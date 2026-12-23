@@ -11,6 +11,8 @@ struct AccessibilityTree {
         "window": Control(role: kAXWindowRole, subrole: nil, protected: false, parent: nil)
     ]
     var links = ["app": "field"]
+    var failedLinks: Set<String> = []
+    var failedWindow = false
     var window: String? = "window"
     var host: EditorProcess.Host = .editor
     var webClasses: [String]?
@@ -24,8 +26,11 @@ struct AccessibilityTree {
         let reader = EditorFocus<String>(
             belongsToApp: { $0 != "other process" },
             link: { origin, key in
-                if key == kAXFocusedWindowAttribute && origin == "app" { return window }
-                return key == kAXFocusedUIElementAttribute ? links[origin] : nil
+                if key == kAXFocusedWindowAttribute && origin == "app" {
+                    return failedWindow ? .failed : .reported(window)
+                }
+                if failedLinks.contains(origin) { return .failed }
+                return .reported(key == kAXFocusedUIElementAttribute ? links[origin] : nil)
             },
             read: { controls[$0] },
             selection: { element, _ in selections[element] }, host: host, webClasses: { _ in webClasses })
@@ -42,7 +47,7 @@ struct AccessibilityTree {
     }
 
     func failure() -> EditorIssue? {
-        guard case .unavailable(let issue) = resolve() else { return nil }
+        guard case .unavailable(let issue) = resolve().diagnostic(allowPaste: true) else { return nil }
         return issue
     }
 }
@@ -360,6 +365,9 @@ struct AccessibilityTree {
 
 @Test @MainActor func copyExplainsMissingPermissionAndNeverRetargetsUnresolvedFocus() {
     typealias Delivery = TextInsertionService
+    #expect(
+        Delivery.manualResult(for: .unavailable(.focus), when: .manual)
+            == .manual("Couldn’t verify the editor. Choose Copy, then paste at your cursor."))
     #expect(
         Delivery.manualResult(for: .unavailable(.focus), when: .unavailable(.accessibility))
             == .accessRequired)
