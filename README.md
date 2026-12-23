@@ -2,17 +2,17 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/TalkDirtyToMe-0.2.1-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.2/TalkDirtyToMe-0.2.2-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.2.1](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.1) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.2.2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.2) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/TalkDirtyToMe-0.2.1-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.2/TalkDirtyToMe-0.2.2-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -27,12 +27,12 @@ In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Aut
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.1/TalkDirtyToMe-0.2.1-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.2.2/TalkDirtyToMe-0.2.2-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.2.1-arm64.dmg"
-  sha256=f3634ac839393faaee4f173e25fb891587dee718fb98cf3aea91006ebf48c69e
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.2.2-arm64.dmg"
+  sha256=69e6a6ab9d15490b1a5d777ae40a0c4f5fd117e36bf368fdcd9f2db0a4ca2a76
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -160,6 +160,8 @@ Put the cursor in a blank document and choose **Check Editor** from the waveform
 If typing access is missing, choose **Privacy…** in the panel or open **Settings → Privacy** in Talk Dirty to Me. Choose **Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 
 In **Review Report**, **Planned delivery** shows what the app will try when you dictate. The [report](docs/adr/0065-editor-diagnostics.md) leaves out the app name, document, field contents and dictation. **Copy Report** replaces this Mac’s clipboard. Nothing is sent automatically.
+
+If a new text box is slow to report its cursor, [the app checks again](docs/adr/0069-editor-readiness.md). Stay in the same field until your words appear. If you switch fields, check the original before choosing **Copy**.
 
 If the switch is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. Remove just the old Talk Dirty to Me entry in that pane and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
 
