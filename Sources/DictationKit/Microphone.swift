@@ -168,11 +168,11 @@ public final class Microphone {
     public func stop() -> Recording? {
         guard let active else { return nil }
         self.active = nil
-        let valid = active.connected && active.buffer.channel != nil && active.buffer.signal() != .disconnected
+        let valid = active.connected && active.buffer.channel != nil
+        let samples = active.buffer.finish()
         active.engine.inputNode.removeTap(onBus: 0)
         active.engine.stop()
-        let samples = active.buffer.finish()
-        guard valid else { return nil }
+        guard valid, !samples.isEmpty else { return nil }
         return Recording(samples: samples, rate: active.buffer.rate)
     }
 }

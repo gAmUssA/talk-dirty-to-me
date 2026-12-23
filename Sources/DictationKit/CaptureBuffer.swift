@@ -13,6 +13,10 @@ final class CaptureBuffer: Sendable {
         var zeros = 0
         var closed = false
         var invalid = false
+
+        func stalled(at now: ContinuousClock.Instant) -> Bool {
+            lastBuffer.duration(to: now) >= .seconds(3)
+        }
     }
     private let state: Mutex<State>
     private let capacity: Int
@@ -50,7 +54,7 @@ final class CaptureBuffer: Sendable {
     func signal(at now: ContinuousClock.Instant = .now) -> InputSignal {
         state.withLock {
             if $0.invalid || $0.closed { return .disconnected }
-            if $0.lastBuffer.duration(to: now) >= .seconds(3) { return .stalled }
+            if $0.stalled(at: now) { return .stalled }
             return Double($0.zeros) >= rate * 3 ? .silent : .active
         }
     }
@@ -111,13 +115,13 @@ final class CaptureBuffer: Sendable {
         }
     }
 
-    func finish() -> [Float] {
+    func finish(at now: ContinuousClock.Instant = .now) -> [Float] {
         state.withLock { state in
             state.closed = true
             state.levels.removeAll()
             let samples = state.samples
             state.samples = []
-            return state.invalid ? [] : samples
+            return state.invalid || state.stalled(at: now) ? [] : samples
         }
     }
 }
