@@ -1,0 +1,151 @@
+import AppKit
+import ApplicationServices
+import Testing
+
+@testable import DictationKit
+
+@Test @MainActor func browserReadinessHostsDoNotExpandPasteAuthority() {
+    for id in ["com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser"] {
+        #expect(BrowserCheck.supports(id))
+        let expected: EditorProcess.Host = id == "com.google.Chrome" ? .webPaste(.page) : .editor
+        #expect(EditorProcess(pid: 8, bundleID: id).host == expected)
+    }
+    for id in [nil, "com.google.Chrome.helper", "com.brave.Browser2", "com.apple.Terminal", "com.apple.Safari"] {
+        #expect(!BrowserCheck.supports(id))
+    }
+}
+
+@Test func browserRequiresAnEmptyVerifiedWindowAcrossAllFocusLinks() {
+    var active: FocusLink<Int> = .reported(2)
+    var app: FocusLink<Int> = .reported(nil)
+    var container: FocusLink<Int> = .reported(nil)
+    let reader = EditorFocus<Int>(
+        belongsToApp: { $0 < 10 },
+        link: { id, key in
+            if key == kAXFocusedWindowAttribute { return active }
+            return id == 1 ? app : container
+        },
+        read: { _ in
+            Issue.record("No control to inspect")
+            return nil
+        },
+        selection: { _, _ in
+            Issue.record("Unexpected range read")
+            return nil
+        })
+    func check(_ system: Int? = nil) -> Int? { reader.emptyWindow(application: 1, systemFocus: system) }
+    #expect(check() == 2)
+    app = .reported(1)
+    container = .reported(2)
+    #expect(check(2) == 2)
+    #expect(check(3) == nil)
+    for invalid in [FocusLink<Int>.failed, .reported(3)] {
+        app = invalid
+        #expect(check() == nil)
+        app = .reported(nil)
+        container = invalid
+        #expect(check() == nil)
+        container = .reported(nil)
+    }
+    for invalid in [FocusLink<Int>.failed, .reported(nil), .reported(10)] {
+        active = invalid
+        #expect(check() == nil)
+    }
+}
+
+@MainActor
+private final class BrowserSamples {
+    let samples = FocusSamples()
+    var sameWindow = true
+    var cause: EditorIssue?
+    var waits = 0
+    var afterWait: (() -> Void)?
+    var reads = 0
+    var browser: BrowserCheck {
+        BrowserCheck(
+            pid: getpid(), window: samples.window, isCurrent: { [unowned self] in sameWindow },
+            wait: { [unowned self] in
+                waits += 1
+                afterWait?()
+                return cause
+            })
+    }
+    lazy var service = TextInsertionService(
+        board: samples.board,
+        post: { _, _ in Issue.record("Diagnostics must never post events") },
+        waitForCaret: { [unowned self] in samples.waits += 1 },
+        checkForeground: { [unowned self] in
+            reads += 1
+            return (samples.service.foreground(), browser)
+        }, foreground: { [unowned self] in samples.service.foreground() })
+
+    func diagnose(_ sequence: [FocusSamples.Reading], paste: Bool = true) async throws -> EditorDiagnostic {
+        samples.readings = sequence
+        var result: EditorDiagnostic?
+        let task = service.diagnoseWhenReady(allowPaste: paste) { diagnostic, _ in
+            #expect(result == nil)
+            result = diagnostic
+        }
+        await task?.value
+        #expect(samples.readings.isEmpty)
+        return try #require(result)
+    }
+}
+
+@Test @MainActor func browserReadinessIsDiagnosticOnlyAndWaitsAtMostOnce() async throws {
+    let session = BrowserSamples()
+    let samples = session.samples
+    defer { samples.board.releaseGlobally() }
+    let initial = samples.board.changeCount
+    let missing = FocusSamples.Reading.unavailable(.focus)
+    let ready = samples.reading(range: CFRange(), web: true)
+    let outcomes: [(FocusSamples.Reading, EditorDiagnostic)] = [
+        (missing, .unavailable(.browser)), (.secure, .protectedField),
+        (.unavailable(.readOnly), .unavailable(.readOnly)),
+        (.unverifiedSecureInput(.window), .unverified(.window)),
+        (samples.reading(range: CFRange(), pid: 9), .unavailable(.changed)),
+        (samples.reading(range: CFRange(), container: samples.field), .unavailable(.changed)),
+        (samples.reading(range: CFRange(), secureInput: true), .unverified(.signalChanged)),
+        (ready, .ready(.web, .paste, rangeOmitted: false, secureInput: false))
+    ]
+    for (next, expected) in outcomes {
+        #expect(try await session.diagnose([missing, next]) == expected)
+    }
+    let late = try await session.diagnose([missing, samples.reading(web: true), ready], paste: false)
+    #expect(late == .ready(.web, .copy, rangeOmitted: false, secureInput: false))
+    #expect(samples.waits == 1)
+    #expect(session.waits == outcomes.count + 1)
+    samples.readings = [missing, missing]
+    let task = session.service.inspectWhenReady(allowPaste: true) { check in
+        #expect(check.diagnostic == .unavailable(.focus))
+    }
+    #expect(task == nil)
+    #expect(session.service.capture().plan(allowPaste: true) == .copyOnly)
+    #expect(session.reads == 2 * (outcomes.count + 1))
+    #expect(samples.board.changeCount == initial)
+}
+
+@Test @MainActor func browserReadinessStopsOnChangedWindowsProtectionAndCancellation() async throws {
+    let session = BrowserSamples()
+    defer { session.samples.board.releaseGlobally() }
+    let missing = FocusSamples.Reading.unavailable(.focus)
+    #expect(try await session.diagnose([.secure]) == .protectedField)
+    #expect(try await session.diagnose([.unavailable(.selection)]) == .unavailable(.selection))
+    session.sameWindow = false
+    #expect(try await session.diagnose([missing]) == .unavailable(.changed))
+    #expect(session.waits == 0)
+    session.sameWindow = true
+    session.cause = .inaccessible
+    #expect(try await session.diagnose([missing]) == .unavailable(.inaccessible))
+    session.cause = nil
+    session.afterWait = { [unowned session] in session.sameWindow = false }
+    #expect(try await session.diagnose([missing]) == .unavailable(.changed))
+    session.sameWindow = true
+    session.samples.readings = [missing]
+    let task = try #require(
+        session.service.diagnoseWhenReady(allowPaste: true) { _, _ in Issue.record("Cancelled check reported") })
+    task.cancel()
+    await task.value
+    #expect(session.waits == 2)
+    #expect(session.reads == 6)
+}

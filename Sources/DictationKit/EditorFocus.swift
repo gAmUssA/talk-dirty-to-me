@@ -2,12 +2,13 @@ import ApplicationServices
 import Foundation
 
 public enum EditorIssue: Equatable, Sendable {
-    case accessibility, focus, changed, readOnly, selection, inaccessible
+    case accessibility, focus, browser, changed, readOnly, selection, inaccessible
 
     var message: String {
         switch self {
         case .accessibility: "macOS hasn’t given this copy permission to type in other apps."
         case .focus: "Couldn’t verify the editor. Choose Copy, then paste at your cursor."
+        case .browser: "The window hasn’t shared a focused control. Click in the text box and check again."
         case .changed: "The destination changed. Copy your text when ready."
         case .readOnly: "This field doesn’t allow editing. Choose Copy after dictating."
         case .selection: "The editor didn’t report a single caret or selection. Choose Copy after dictating."

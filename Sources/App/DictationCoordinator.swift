@@ -309,9 +309,10 @@ extension DictationCoordinator {
         guard canCheckEditor else { return }
         editorTask?.cancel()
         let display = feedback.display
-        editorTask = insertion.inspectWhenReady(allowPaste: preferences.value.autoPaste) { [weak self] check in
+        let paste = preferences.value.autoPaste
+        editorTask = insertion.diagnoseWhenReady(allowPaste: paste) { [weak self] result, app in
             guard let self, canCheckEditor, feedback.display == display else { return }
-            feedback.present(.editor(EditorReview(check.diagnostic, application: check.application)))
+            feedback.present(.editor(EditorReview(result, application: app)))
             preferences.refreshInsertion()
         }
     }

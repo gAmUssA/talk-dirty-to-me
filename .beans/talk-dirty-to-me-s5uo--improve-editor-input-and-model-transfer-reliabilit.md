@@ -1,0 +1,32 @@
+---
+# talk-dirty-to-me-s5uo
+title: Improve editor, input and model transfer reliability
+status: in-progress
+type: task
+priority: normal
+created_at: 2026-12-23T17:41:26Z
+updated_at: 2026-12-23T17:51:16Z
+---
+
+Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
+
+- [x] Diagnose the native test session and map app, state and verification boundaries.
+- [x] Recover missing browser accessibility in explicit checks without retargeting a recording. Record the editor ADR and test it.
+- [ ] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
+- [ ] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
+- [ ] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
+- [ ] Verify the complete app, docs and release readiness.
+
+## Scope and proof
+
+The login session was locked with Accessibility granted. Native key-window checks require the user to unlock the console. Keep user settings unchanged.
+
+- ForegroundEditor and TextInsertionService produce focus snapshots. DictationCoordinator can retry an explicit diagnostic only. A check never grants a destination for a later recording.
+- PreferencesController owns channel selection and writes preferences. Microphone supplies levels and health for setup, settings, practice and recording, with one input per utterance.
+- ModelManager is the writer for install, resume, discard and removal from ModelLibrary and ModelTool. ModelStore and its readers continue to see verified installations only. Staging must survive interruption on the same volume.
+- DictationBench writes isolated noise fixtures and measurements for evaluation. Keep shipping recognition unchanged.
+- Verify with make core-test, make integration-test, make bench, targeted CLI and UI checks and make verify.
+
+## Editor
+
+[ADR 0070](../docs/adr/0070-browser-editor-checks.md) confines the new wait to Check Editor. The diagnostic returns no writable target. The 27 selected Swift tests passed with warnings as errors, including changed windows, failed links, late ranges, cancellation and protected targets. All 86 native integration tests passed with no skips. The App Intents service logged a connection error in the test host without failing tests. Live checks need an unlocked desktop.

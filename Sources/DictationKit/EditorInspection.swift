@@ -22,6 +22,11 @@ extension FocusResult where Element == AXUIElement {
 }
 
 extension TextInsertionService {
+    public func inspectEditor(allowPaste: Bool) -> (diagnostic: EditorDiagnostic, application: String?) {
+        let result = Inspection(foreground(), allowPaste: allowPaste)
+        return (result.diagnostic, result.application)
+    }
+
     public struct Inspection {
         public let destination: Destination
         public let diagnostic: EditorDiagnostic
@@ -42,7 +47,45 @@ extension TextInsertionService {
     public func inspectWhenReady(
         allowPaste: Bool, completion: @escaping @MainActor (Inspection) -> Void
     ) -> Task<Void, Never>? {
-        let first = foreground()
+        inspect(foreground(), allowPaste: allowPaste, completion: completion)
+    }
+
+    /// A late browser field is evidence for Check Editor only. Never return a writable target here.
+    public func diagnoseWhenReady(
+        allowPaste: Bool, completion: @escaping @MainActor (EditorDiagnostic, String?) -> Void
+    ) -> Task<Void, Never>? {
+        let first = checkForeground()
+        guard case .unavailable(.focus) = first.focus, let browser = first.browser else {
+            return inspect(first.focus, allowPaste: allowPaste) { completion($0.diagnostic, $0.application) }
+        }
+        return Task {
+            let focus = await recheck(browser)
+            guard !Task.isCancelled else { return }
+            let inspection = Inspection(focus, allowPaste: allowPaste)
+            completion(inspection.diagnostic, inspection.application)
+        }
+    }
+
+    private func recheck(_ browser: BrowserCheck) async -> FocusResult<AXUIElement> {
+        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
+        if let issue = await browser.wait() { return .unavailable(issue) }
+        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
+        let current = checkForeground()
+        if case .unavailable(.focus) = current.focus, let next = current.browser {
+            guard browser.pid == next.pid, browser.window == next.window else { return .unavailable(.changed) }
+            return .unavailable(.browser)
+        }
+        guard let editor = current.focus.identified else { return current.focus }
+        guard editor.state.pid == browser.pid, editor.window == browser.window, browser.isCurrent()
+        else { return .unavailable(.changed) }
+        guard !editor.secureInputActive else { return .unverifiedSecureInput(.signalChanged) }
+        if case .awaitingCaret = current.focus { return await settle(editor) }
+        return current.focus
+    }
+
+    private func inspect(
+        _ first: FocusResult<AXUIElement>, allowPaste: Bool, completion: @escaping @MainActor (Inspection) -> Void
+    ) -> Task<Void, Never>? {
         guard case .awaitingCaret(let pending) = first else {
             completion(Inspection(first, allowPaste: allowPaste))
             return nil
