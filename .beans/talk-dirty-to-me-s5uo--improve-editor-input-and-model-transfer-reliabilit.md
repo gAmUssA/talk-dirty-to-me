@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:30:55Z
+updated_at: 2026-12-23T18:31:10Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -14,7 +14,7 @@ Apply the Skyfall review without changing recognition defaults. Keep all editor 
 - [x] Recover missing browser accessibility in explicit checks without retargeting a recording. Record the editor ADR and test it.
 - [x] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
 - [x] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
-- [ ] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
+- [x] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
 - [ ] Verify the complete app, docs and release readiness.
 
 ## Scope and proof
@@ -48,3 +48,9 @@ All 32 selected model and record tests passed. A fresh installer resumed a real 
 ## Setup and Settings
 
 Pressed the channel 2 and channel 1 buttons in a hosted settings window with controlled levels. Verified the selection on disk for just that device and checked the selected row screenshot. A fresh Setup and Storage pair reported the same GigaAM-Dev partial, with 254 MB remaining. Explicit discard restored the Download action. The cancellation test now waits for a stream event instead of a delay. The native suite passed with 95 stable tests, including the covered delivery window.
+
+## Measurements
+
+[ADR 0073](../docs/adr/0073-delivery-and-noise-benchmarks.md) documents the benchmark boundaries. Rebuilding the two 10 dB controls on the same machine produced 202 identical files. Three passes of 100 clips × three conditions × three decoders agreed on edits and retained terms. The [full results](../docs/BENCHMARKS.md#background-noise-and-delivery) keep synthetic and human results separate. Retained the current pause detector and all defaults.
+
+A covered two-field AppKit window handles the release-to-confirmation trial. The aggregate report separates misses, duplicates, wrong targets and unconfirmed writes. A locked console rejected the run with no measurements. In an isolated source copy, removing the window identity, channel selection, range checking and wrong-target guards made all four regression tests fail. The original sources passed the same four tests. Preview passed 93 native tests and the mounted image checks.

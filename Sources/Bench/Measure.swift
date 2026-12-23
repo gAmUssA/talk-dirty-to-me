@@ -84,10 +84,7 @@ struct Measure {
                 input, settings: options.settings)
             return (result, Self.milliseconds(start.duration(to: .now)))
         }
-        let url = root.appendingPathComponent(sample.file)
-        let metadata = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
-        guard metadata.isSymbolicLink == false, metadata.isRegularFile == true else { throw BenchError.corpus }
-        let clip = try AudioIO.read(url)
+        let clip = try sample.audio(in: root)
         let start = ContinuousClock.now
         do {
             let output = try await engines.recognize(clip, settings: options.settings)

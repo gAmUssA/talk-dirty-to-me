@@ -121,6 +121,24 @@ For text-only measurements, add `um ` to every reference and disable fallback to
 
 On a separate text-only case using the [plan’s bilingual example](APP-PLAN.md) with the same added filler, Qwen approved the bounded deletion and Apple returned the unedited input. Both kept all four marked terms on three passes. Only the local proposed edit can become output. Model-generated prose is never inserted. The disabled, preparing and unsupported Apple states are covered by policy tests. The Mac’s Apple Intelligence setting was left unchanged.
 
+## Background noise and delivery
+
+On 2026-12-23 we ran the Release build from Xcode 27.3 on the same Mac with outbound IP blocked. We used 100 five-second generated clips with a 100 ms language gap. Each pass included 20 English, 20 Russian and 60 mixed clips. The two noisy copies use a 10 dB signal-to-noise ratio across each whole clip, including silent padding. One uses seeded low-pass filtered noise. The other adds a 167 Hz sine wave. The [generator](../Sources/Bench/NoiseFixtures.swift) rejects clipping. Repeating it produced 200 byte-identical audio files and two identical manifests.
+
+Each cell gives **clean / filtered noise / hum**. We ran each condition three times, for 2,700 measured transcriptions. The edit and term counts repeated exactly. The final column gives the median of the three warm p95 values.
+
+| Model | Word edits per 464 words ↓ | Mixed terms retained per 60 ↑ | Recognition p95 (ms) |
+| --- | ---: | ---: | ---: |
+| GigaAM Multilingual v2, Multilingual | 52 / 111 / 58 | 42 / 36 / 42 | 36.44 / 36.48 / 36.45 |
+| GigaAM Multilingual v2, English hint | 9 / 19 / 14 | 54 / 51 / 53 | 36.43 / 36.58 / 36.48 |
+| Parakeet v3, pause detection | 8 / 78 / 75 | 59 / 45 / 45 | 47.92 / 29.14 / 29.19 |
+
+The English hint kept the most marked terms under both noises. Parakeet did best on the clean clips. These are repeated synthetic voices. The timings exclude delivery, and faster recognition on noisy input came with more word errors for Parakeet.
+
+We also tried making extra cuts at quieter boundaries. On the [337 human readings](#public-recordings-and-attribution) with two kinds of noise, this increased Parakeet word error from 26.03% to 27.13%. Six cases improved, 48 got worse and 620 tied. That earlier experiment scaled both signals together when needed to avoid clipping. We kept the production pause detector and the existing model choices.
+
+The [delivery test](adr/0073-delivery-and-noise-benchmarks.md) measures a separate interval. It starts at a simulated shortcut release with the audio already in memory. It runs the warm recognizer and uses direct Accessibility insertion into the benchmark's own AppKit window. Before timing anything, the test changes the focused field and requires both fields to stay empty. The JSON separates recognition, insertion and release through confirmation. Inspect the missed, duplicate, wrong-target and unconfirmed counts alongside the median and p95. Only exact, confirmed single insertions count toward delivery times. The test excludes a physical keyboard, microphone shutdown, paste and the behavior of third-party apps.
+
 ## Feedback and idle use
 
 - `DictationBench feedback` opened the real nonactivating panel in three Release processes. The first committed frame took 24.7, 22.5 and 22.1 ms. The foreground PID and key window stayed the same. This is below the 100 ms panel target. It excludes physical shortcut delivery, Accessibility inspection and microphone startup.
@@ -166,6 +184,24 @@ run_offline_benchmark pipeline qwen17 automatic "$root/filled/manifest.json"
 run_offline_benchmark cleanup apple "$root/paused/manifest.json"
 run_offline_benchmark cleanup qwen "$root/paused/manifest.json"
 "$bench" feedback
+```
+
+For the noise comparison, use the same `root` and `run_offline_benchmark` function. Generate the copies once. Repeat the loop for each pass.
+
+```sh
+run_offline_benchmark noise "$root/paused/manifest.json" "$root/noisy"
+for folder in "$root/paused" "$root/noisy/filtered" "$root/noisy/hum"
+do
+    run_offline_benchmark evaluate gigaam "$folder/manifest.json"
+    run_offline_benchmark probe gigaam "$folder/manifest.json" en
+    run_offline_benchmark phrases parakeet "$folder/manifest.json"
+done
+```
+
+To measure delivery, unlock the Mac and keep the benchmark window focused. Pressing a key or switching away interrupts the test. It uses a private pasteboard and sends no keystrokes.
+
+```sh
+run_offline_benchmark delivery gigaam "$root/paused/manifest.json"
 ```
 
 For personal evaluation, keep the files in a new local directory and follow the [manifest schema](../Sources/DictationKit/STATE.md). Run `"$bench" evaluate gigaam /path/to/manifest.json` for Multilingual. Use `probe gigaam` with the same manifest and a final `en` or `ru` for the two hints. The three GigaAM settings share the long-recording policy. For MLX models, use `phrases` for the app’s automatic pause handling or `evaluate` to disable it and the Qwen bilingual prefix. The measurement commands print aggregate JSON. The single-file `transcribe` command prints the actual words. Avoid saving its output when working with private recordings.
