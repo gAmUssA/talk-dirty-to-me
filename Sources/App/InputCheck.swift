@@ -90,7 +90,7 @@ struct InputCheckView: View {
                         ? "Speak for up to 10 seconds. Choose the channel that responds to your voice."
                         : "Peak levels from this check. Choose the channel you want to dictate with."
                 )
-                channelList(device)
+                InputChannels(preferences: preferences, deviceID: device.id, levels: check.levels)
                 Text("Only levels are measured. Your choice is saved for this microphone.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -116,16 +116,26 @@ struct InputCheckView: View {
         }
         .onDisappear { check.clear() }
     }
+}
 
-    private func channelList(_ device: InputDevice) -> some View {
-        let selected = preferences.value.channel(for: device.id)
-        return ScrollView {
+struct InputChannels: View {
+    let preferences: PreferencesController
+    let deviceID: String
+    let levels: [Float]
+
+    var body: some View {
+        let selected = preferences.value.channel(for: deviceID)
+        if selected > levels.count {
+            Text("Channel \(selected) is unavailable. Choose another channel.")
+                .font(.callout)
+        }
+        ScrollView {
             VStack(spacing: 4) {
-                ForEach(check.levels.indices, id: \.self) { index in
+                ForEach(levels.indices, id: \.self) { index in
                     let number = index + 1
-                    let level = check.levels[index]
+                    let level = levels[index]
                     Button {
-                        preferences.chooseChannel(number, for: device.id)
+                        preferences.chooseChannel(number, for: deviceID)
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: number == selected ? "checkmark.circle.fill" : "circle")
@@ -139,13 +149,14 @@ struct InputCheckView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("input.channel.\(number)")
                     .accessibilityLabel("Channel \(number)")
                     .accessibilityValue(Text(level, format: .percent.precision(.fractionLength(0))))
                     .accessibilityAddTraits(number == selected ? .isSelected : [])
                 }
             }
         }
-        .frame(height: min(190, CGFloat(check.levels.count) * 38))
+        .frame(height: min(190, CGFloat(levels.count) * 38))
         .scrollBounceBehavior(.basedOnSize)
     }
 }

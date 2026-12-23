@@ -163,11 +163,14 @@ private struct DownloadFixture {
     defer { fixture.close() }
     let store = fixture.store
     let started = AsyncStream.makeStream(of: Void.self)
+    let pending = AsyncStream.makeStream(of: Void.self)
+    defer { pending.continuation.finish() }
     let blocked = StubServer { transfer in
         try transfer.reply(200, content: "a")
         started.continuation.yield()
         started.continuation.finish()
-        try await Task.sleep(for: .seconds(30))
+        for await _ in pending.stream { break }
+        try Task.checkCancellation()
     }
     let manager = ModelManager(store: store, transport: blocked)
     let task = Task {

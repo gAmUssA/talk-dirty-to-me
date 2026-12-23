@@ -272,7 +272,7 @@ final class ModelLibrary {
     }
 
     func waitForUnload() async {
-        if transferring != nil { await transfer?.value }
+        if transferring != nil || removing != nil { await transfer?.value }
         await retirement?.value
     }
 }

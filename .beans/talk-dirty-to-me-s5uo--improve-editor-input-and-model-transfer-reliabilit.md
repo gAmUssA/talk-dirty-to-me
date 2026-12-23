@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:10:42Z
+updated_at: 2026-12-23T18:30:55Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -44,3 +44,7 @@ The complete run passed 179 of 191 core tests. The same 12 AppKit tests needed a
 [ADR 0072](../docs/adr/0072-resumable-model-downloads.md) replaces ADR 0039. Setup and Storage share pause and resume. Storage confirms discard and shows obsolete revisions. Both clients use the same directory lock, volume identity and checked HTTPS range response. Test fixtures cover replacement while writing, stale revisions, bad content, partial integrity, cancellation, insufficient space and concurrent installers.
 
 All 32 selected model and record tests passed. A fresh installer resumed a real GigaAM-Dev download twice on a separate external test folder after 20,986,786 and 21,013,499 bytes. Both files reverified at 255,076,352 bytes. Removed only the test copies. Native integration passed 87 tests with no skips.
+
+## Setup and Settings
+
+Pressed the channel 2 and channel 1 buttons in a hosted settings window with controlled levels. Verified the selection on disk for just that device and checked the selected row screenshot. A fresh Setup and Storage pair reported the same GigaAM-Dev partial, with 254 MB remaining. Explicit discard restored the Download action. The cancellation test now waits for a stream event instead of a delay. The native suite passed with 95 stable tests, including the covered delivery window.

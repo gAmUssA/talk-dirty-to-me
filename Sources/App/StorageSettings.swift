@@ -184,6 +184,7 @@ private struct DiscardDownload: View {
 
     var body: some View {
         Button("Discard…") { confirming = true }
+            .accessibilityIdentifier("storage.discard.\(partial.model.rawValue)")
             .accessibilityLabel("Discard unfinished download of \(partial.model.name)")
             .confirmationDialog(
                 "Discard the unfinished download of \(partial.model.name)?",
