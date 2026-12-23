@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0072](0072-resumable-model-downloads.md)
 
 ## Date
 

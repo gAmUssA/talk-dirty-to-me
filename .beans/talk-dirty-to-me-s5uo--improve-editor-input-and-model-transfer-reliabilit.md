@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:10:02Z
+updated_at: 2026-12-23T18:10:42Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -13,7 +13,7 @@ Apply the Skyfall review without changing recognition defaults. Keep all editor 
 - [x] Diagnose the native test session and map app, state and verification boundaries.
 - [x] Recover missing browser accessibility in explicit checks without retargeting a recording. Record the editor ADR and test it.
 - [x] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
-- [ ] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
+- [x] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
 - [ ] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
 - [ ] Verify the complete app, docs and release readiness.
 
@@ -38,3 +38,9 @@ The login session was locked with Accessibility granted. Native key-window check
 ## Locked-session regression
 
 The complete run passed 179 of 191 core tests. The same 12 AppKit tests needed an unlocked session. An isolated application showed AXApplication as both focused elements while the first responder existed in a non-key window. Require a distinct, unprotected AXWindow before starting any readiness wait. The 55 selected focus, model and record tests passed after adding the guard.
+
+## Transfers
+
+[ADR 0072](../docs/adr/0072-resumable-model-downloads.md) replaces ADR 0039. Setup and Storage share pause and resume. Storage confirms discard and shows obsolete revisions. Both clients use the same directory lock, volume identity and checked HTTPS range response. Test fixtures cover replacement while writing, stale revisions, bad content, partial integrity, cancellation, insufficient space and concurrent installers.
+
+All 32 selected model and record tests passed. A fresh installer resumed a real GigaAM-Dev download twice on a separate external test folder after 20,986,786 and 21,013,499 bytes. Both files reverified at 255,076,352 bytes. Removed only the test copies. Native integration passed 87 tests with no skips.

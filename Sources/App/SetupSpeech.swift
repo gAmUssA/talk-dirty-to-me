@@ -125,8 +125,8 @@ struct SetupSpeech: View {
                     Text(library.progress, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
                         .monospacedDigit()
                 }
-                Button("Cancel") { library.cancelDownload() }
-                    .accessibilityIdentifier("setup.cancelDownload")
+                Button("Pause") { library.cancelDownload() }
+                    .accessibilityIdentifier("setup.pauseDownload")
             } else if let transfer = library.appleTransfer {
                 ProgressView().controlSize(.small)
                 Text("Installing \(transfer.name)…")
@@ -156,10 +156,14 @@ struct SetupSpeech: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("setup.checkDrive")
             } else if missing, let bytes = library.manager?.store.catalog.bytes(model) {
-                let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-                Button("Download \(size)") { library.install(model, preferences: settings) }
+                let paused = library.paused(model)
+                let left = bytes - (paused?.bytes ?? 0)
+                let size = ByteCountFormatter.string(fromByteCount: left, countStyle: .file)
+                let label = paused == nil ? "Download \(size)" : (left == 0 ? "Verify" : "Resume \(size)")
+                Button(label) { library.install(model, preferences: settings) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("setup.download")
+                if paused != nil { Button("Storage…") { navigation.inspect(.storage) } }
             } else if !library.checking {
                 Button("Check Again") { coordinator.refresh() }
                 Button("Storage…") { navigation.inspect(.storage) }

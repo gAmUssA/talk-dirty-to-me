@@ -1,29 +1,7 @@
 import CryptoKit
 import Foundation
-import Synchronization
 
 public typealias ModelProgress = @Sendable (_ fraction: Double) -> Void
-
-final class DownloadProgress: NSObject, URLSessionTaskDelegate {
-    private let observation = Mutex<NSKeyValueObservation?>(nil)
-    private let update: @Sendable (Int64) -> Void
-
-    init(_ update: @escaping @Sendable (Int64) -> Void) {
-        self.update = update
-    }
-
-    // Async downloads can finish without any download delegate progress callbacks.
-    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
-        observation.withLock { token in
-            token = task.observe(\.countOfBytesReceived, options: [.old, .new]) { [update] _, change in
-                guard let received = change.newValue, let previous = change.oldValue,
-                    received / 1_048_576 > previous / 1_048_576
-                else { return }
-                update(received)
-            }
-        }
-    }
-}
 
 public struct ModelStore: Sendable {
     public let root: URL
@@ -143,6 +121,12 @@ public struct ModelStore: Sendable {
 
     static func verify(_ url: URL, against file: ModelCatalog.File) throws {
         let handle = try FileHandle(forReadingFrom: url)
+        try verify(handle, against: file)
+        try handle.close()
+    }
+
+    static func verify(_ handle: FileHandle, against file: ModelCatalog.File) throws {
+        try handle.seek(toOffset: 0)
         var hasher = SHA256()
         var bytes: Int64 = 0
         while let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
@@ -150,7 +134,6 @@ public struct ModelStore: Sendable {
             bytes += Int64(data.count)
             hasher.update(data: data)
         }
-        try handle.close()
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
         guard bytes == file.bytes && digest == file.sha256 else { throw StorageError.checksum(file.name) }
     }
@@ -158,65 +141,119 @@ public struct ModelStore: Sendable {
 
 public actor ModelManager {
     public nonisolated let store: ModelStore
+    private let transport: any ModelTransport
+    private let freeSpace: @Sendable (DownloadDirectory) throws -> Int64
     private var active = Set<ModelID>()
 
     public init(store: ModelStore) {
-        self.store = store
+        self.init(store: store, transport: HTTPSModelTransport())
     }
 
-    public func install(_ id: ModelID, progress: @escaping ModelProgress = { _ in }) async throws {
+    init(
+        store: ModelStore, transport: any ModelTransport,
+        freeSpace: @escaping @Sendable (DownloadDirectory) throws -> Int64 = { try $0.availableBytes() }
+    ) {
+        self.store = store
+        self.transport = transport
+        self.freeSpace = freeSpace
+    }
+
+    public func install(
+        _ id: ModelID, resuming partial: PartialDownload? = nil, progress: @escaping ModelProgress = { _ in }
+    ) async throws {
         try Task.checkCancellation()
         guard active.insert(id).inserted else { throw StorageError.conflict }
         defer { active.remove(id) }
-        let fileManager = FileManager.default
-        let root = store.root
-        guard ModelLocation.available(root) else { throw StorageError.offline }
-        let destination = store.directory(id)
-        if fileManager.fileExists(atPath: destination.path) {
+        let root = try DownloadDirectory(store.root, exclusive: true)
+        if FileManager.default.fileExists(atPath: store.directory(id).path) {
+            guard partial == nil else { throw StorageError.conflict }
             _ = try store.verifiedDirectory(id)
             progress(1)
             return
         }
-        let total = Double(store.catalog.bytes(id))
-        let staging = root.appendingPathComponent(".download-\(UUID().uuidString)")
-        try fileManager.createDirectory(
-            at: staging, withIntermediateDirectories: false,
-            attributes: [.posixPermissions: 0o700])
-        let config = URLSessionConfiguration.ephemeral
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        config.urlCredentialStorage = nil
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        do {
-            var downloaded: Int64 = 0
-            for asset in store.catalog.assets[id, default: []] {
-                try Task.checkCancellation()
-                let offset = downloaded
-                let delegate = DownloadProgress { bytes in
-                    progress(min(0.999, Double(offset + bytes) / total))
-                }
-                let (temporary, response) = try await session.download(from: asset.url, delegate: delegate)
-                guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https"
-                else { throw StorageError.transfer }
-                let local = staging.appendingPathComponent(asset.file.name)
-                try fileManager.moveItem(at: temporary, to: local)
-                try ModelStore.verify(local, against: asset.file)
-                downloaded += asset.file.bytes
-                progress(min(0.999, Double(downloaded) / total))
-            }
+        let assets = store.catalog.assets[id, default: []]
+        let name = try PartialDownload.name(id, location: root.locationKey(), assets: assets)
+        if let partial, partial.id != name { throw StorageError.offline }
+        let exists = try root.entries().contains(name)
+        guard partial == nil || exists else { throw StorageError.offline }
+        let total = store.catalog.bytes(id)
+        if !exists { try requireSpace(total, in: root) }
+        try Task.checkCancellation()
+        let folder = try root.subdirectory(name, create: !exists)
+        if let partial, partial.number != folder.number { throw StorageError.conflict }
+        let sizes = try PartialDownload.sizes(in: folder, files: assets.map(\.file))
+        let saved = sizes.values.reduce(0, +)
+        try requireSpace(total - saved, in: root)
+        var done: Int64 = saved
+        progress(min(0.999, Double(done) / Double(total)))
+        for asset in assets {
             try Task.checkCancellation()
-            try fileManager.moveItem(at: staging, to: destination)
-            progress(1)
-        } catch {
-            if fileManager.fileExists(atPath: staging.path) { try fileManager.removeItem(at: staging) }
-            throw error
+            let offset = sizes[asset.file.name, default: 0]
+            let base = done - offset
+            try await receive(asset, into: folder, offset: offset) { bytes in
+                progress(min(0.999, Double(base + bytes) / Double(total)))
+            }
+            done = base + asset.file.bytes
+            progress(min(0.999, Double(done) / Double(total)))
         }
+        try Task.checkCancellation()
+        let final = try PartialDownload.sizes(in: folder, files: assets.map(\.file))
+        guard final.values.reduce(0, +) == total else { throw StorageError.invalidPartial }
+        for asset in assets {
+            try Task.checkCancellation()
+            try verify(asset.file, in: folder)
+        }
+        try Task.checkCancellation()
+        try root.publish(folder, as: store.catalog.folder(id))
+        progress(1)
+    }
+
+    private func requireSpace(_ bytes: Int64, in root: DownloadDirectory) throws {
+        let available = try freeSpace(root)
+        if available < bytes { throw StorageError.space(bytes - available) }
+    }
+
+    private func receive(
+        _ asset: ModelCatalog.Asset, into folder: DownloadDirectory, offset: Int64,
+        report: @escaping @Sendable (Int64) -> Void
+    ) async throws {
+        guard offset < asset.file.bytes else { return }
+        let handle = try folder.file(asset.file.name, size: offset)
+        let transfer = ModelTransfer(asset: asset, handle: handle, offset: offset, report: report)
+        do {
+            try await transport.fetch(transfer)
+        } catch let error as URLError where error.code == .cancelled && Task.isCancelled {
+            throw CancellationError()
+        }
+        try transfer.finish()
+        try handle.close()
+    }
+
+    private func verify(_ file: ModelCatalog.File, in folder: DownloadDirectory) throws {
+        let handle = try folder.file(file.name, size: file.bytes)
+        do {
+            try ModelStore.verify(handle, against: file)
+        } catch StorageError.checksum {
+            try handle.close()
+            try folder.removeFile(file.name)
+            throw StorageError.corruptDownload(file.name)
+        }
+        try handle.close()
+    }
+
+    public func discard(_ download: PartialDownload) throws {
+        guard !active.contains(download.model) else { throw StorageError.conflict }
+        let root = try DownloadDirectory(store.root, exclusive: true)
+        guard try store.partialDownloads().contains(download) else { throw StorageError.conflict }
+        let folder = try root.subdirectory(download.id, create: false)
+        guard folder.number == download.number else { throw StorageError.conflict }
+        try root.discard(folder)
     }
 
     public func remove(_ id: ModelID) throws {
         guard !active.contains(id) else { throw StorageError.conflict }
-        guard ModelLocation.available(store.root) else { throw StorageError.offline }
+        let root = try DownloadDirectory(store.root, exclusive: true)
+        defer { withExtendedLifetime(root) {} }
         let folder = store.directory(id)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])

@@ -35,6 +35,9 @@ public enum ModelID: String, CaseIterable, Codable, Sendable, Identifiable {
 
 public enum StorageError: LocalizedError, Equatable {
     case catalog, location, offline, conflict, transfer
+    case invalidPartial, volume
+    case space(Int64)
+    case corruptDownload(String)
     case checksum(String)
     case missing(ModelID)
     case invalidModel, noAccess
@@ -46,6 +49,13 @@ public enum StorageError: LocalizedError, Equatable {
         case .noAccess: "Select your model folder in Storage to allow access."
         case .conflict: "This model is already being installed. Wait for it to finish."
         case .transfer: "The model server did not return a file. Check your connection and try again."
+        case .invalidPartial:
+            "Check the unfinished files in your model folder. The download couldn’t resume safely."
+        case .volume: "Choose a model folder on a drive that provides a volume ID."
+        case .space(let bytes):
+            "Free \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) more on the model drive."
+        case .corruptDownload(let file):
+            "\(file) failed verification. Retry the download to replace that file."
         case .checksum(let name): "\(name) failed verification. Remove this model and download it again."
         case .missing(let id): "Download \(id.name) in Storage before dictating."
         case .invalidModel:

@@ -63,6 +63,12 @@ The coordinator grants each non-Practice recording one opportunity to save while
 
 `ModelLocation` owns `~/Library/Application Support/Talk Dirty to Me/storage.json`. Its `path` is a standardized absolute local directory other than the filesystem root. Both the app picker and `model-tool location` select through this writer. They require an existing writable folder. A legacy read upgrades the record atomically even if the volume is offline. All readers check actual directory access. A missing record selects the application support Models folder. An explicit selection lasts until changed. Selection leaves existing weights in place.
 
+### Partial downloads
+
+[ModelManager](../../docs/adr/0072-resumable-model-downloads.md) owns hidden staging under the selected root. The directory name is the record. Its fields are `.tdtm-partial-schema_version-1-MODEL-LOCATION-ASSETS`. MODEL is the exact catalog ID. LOCATION is the lowercase SHA-256 of the volume UUID string, a slash and the root directory inode in decimal. ASSETS is the lowercase SHA-256 of the ordered asset lines joined by a newline. Each line contains the pinned URL, decimal length and lowercase digest separated by single spaces. Both hashes use UTF-8.
+
+There is no saved offset, credential, redirect URL or resume blob. Only regular, singly linked catalog files belong in the directory. Recheck their lengths from disk on every attempt. The app also checks the directory inode from its inventory before resuming or discarding. Ignore other schema versions, location keys and legacy random staging names. A different asset digest on this volume identifies an older download available for discard. An explicit install in the app or model tool can resume the current identity. Cancellation and failure keep valid partial bytes until installation or confirmed discard. No installed model is overwritten.
+
 ### Benchmark corpus
 
 `Fixtures` creates manifests. `Corpus` validates them. `Measure` reads them without modifying supplied recordings or manifests. `synthetic` is a required Boolean. `samples` is a nonempty array with unique local filenames. Each sample needs `file`, `language` (`en`, `ru` or `mixed`), `reference` and `switched` (an array of exact reference phrases). Mixed samples require both scripts and at least one switched term. Reject traversal and symbolic links. Keep the corpus outside the checkout until its owner deletes it.
