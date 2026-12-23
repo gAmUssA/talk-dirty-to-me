@@ -113,20 +113,30 @@ final class FocusSamples {
 }
 
 @Test @MainActor func initialReportsAndDeliveryPlansRequireOneRealCaret() async throws {
+    // SwiftPM can register its display name between the two reads. Keep this synthetic owner unnamed.
+    let unassigned = pid_t.max
+    try #require(NSRunningApplication(processIdentifier: unassigned) == nil)
     let session = FocusSamples()
     defer { session.board.releaseGlobally() }
     let initial = session.board.changeCount
     for paste in [true, false] {
-        session.readings = [session.reading(web: true), session.reading(range: CFRange(), web: true)]
+        session.readings = [
+            session.reading(pid: unassigned, web: true),
+            session.reading(range: CFRange(), pid: unassigned, web: true)
+        ]
         let result = try await session.inspect(allowPaste: paste)
         let method: EditorDiagnostic.Method = paste ? .paste : .copy
         #expect(result.diagnostic == .ready(.web, method, rangeOmitted: false, secureInput: false))
-        let plan: DeliveryPlan = paste ? .paste(result.application) : .copyOnly
+        #expect(result.application == nil)
+        let plan: DeliveryPlan = paste ? .paste(nil) : .copyOnly
         #expect(result.destination.plan(allowPaste: paste) == plan)
     }
-    session.readings = [session.reading(range: CFRange())]
+    session.readings = [session.reading(range: CFRange(), pid: unassigned)]
     let ready = try await session.inspect()
     #expect(ready.diagnostic == .ready(.textArea, .insert, rangeOmitted: false, secureInput: false))
+    #expect(ready.application == nil)
+    #expect(ready.destination.plan(allowPaste: true) == .insert(nil))
+    #expect(session.readings.isEmpty)
     #expect(session.waits == 2)
     #expect(session.events == 0)
     #expect(session.board.changeCount == initial)
