@@ -5,7 +5,7 @@ status: completed
 type: bug
 priority: high
 created_at: 2026-12-22T23:19:13Z
-updated_at: 2026-12-23T00:09:54Z
+updated_at: 2026-12-23T00:14:20Z
 ---
 
 Investigate intermittent misses in editable text fields. Compare ZvuKey and similar dictation tools. Preserve secure-field blocking, target identity and Copy.
@@ -46,3 +46,9 @@ The ZvuKey comparison at docs/ZVUKEY.md adds Qwen, Whisper and MLX pause-splitti
 Implemented [ADR 0069](../docs/adr/0069-editor-readiness.md) for Check Editor, recording and delivery. Verified fallback to the window’s own focus link only within the reported container, rejected failed and mismatched links, recovered one busy read and waited once for an identified editor’s missing caret. Protected fields stay blocked. Cancellation and Copy never replay a write. The report now distinguishes an unidentified editor from a missing cursor.
 
 `make lint lint-release`, `make integration-test dmg DISTRIBUTION=preview` and `make verify check-package check-release DISTRIBUTION=stable` passed with 173 core, 85 preview, 87 stable and 187 distribution checks. The 54 isolated live fixture cases passed, including three real transport timeouts. A personal editor and the global shortcut were not used for the fix. The [ZvuKey study](../docs/ZVUKEY.md) records the synthetic speech results and the local punctuation experiment. Follow-ups are talk-dirty-to-me-a7vf for ambiguous native setters and talk-dirty-to-me-kp9v for proposed Russian review.
+
+## Spelling comparison
+
+- [x] Record the same-output comparison between Mac Vocabulary and ZvuKey developer terms
+
+Compared three GigaAM engines on 24 technical recordings each. Natural, Mac Vocabulary and the ZvuKey developer pass retained 12, 13 and 14 Latin terms respectively for 10K. No changes on 199 clean controls, but both spelling passes changed two of three ordinary dockworker sentences. Documented the single-alias sensitivity check and kept this research separate from the editor behavior.

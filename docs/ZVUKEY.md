@@ -46,6 +46,22 @@ All columns except the last count word insertions, deletions and substitutions. 
 
 ZvuKey’s simulator also recorded 5 and 0 switch edits for Multilingual v2. Its Dev results were 22 and 7. The Mac [scorer](../Sources/DictationKit/Evaluation.swift) keeps ё and е distinct and ignores case and punctuation. The simulator folds ё to е. Parakeet TDT v3 on the Mac is a different model from ZvuKey’s Parakeet Ultra.
 
+## Where Vocabulary already helps
+
+If you often get “Test Flight”, open **Settings → Vocabulary**, enter **TestFlight** under **Write as** and **Test Flight** under **Also match**. For Russian dictation, try **тест флайт** if that is how your model renders it. An entry accepts one alias. Use **Test a phrase** to preview the result before saving.
+
+We ran `DictationBench transcribe ENGINE WAV` offline for the 24 technical clips and three GigaAM engines. For each of the 72 transcripts we compared Natural alone with two separate passes on the same text. [Vocabulary](../Sources/DictationKit/Vocabulary.swift) used one alias per spelling where indicated. ZvuKey’s [developer option](https://github.com/gAmUssA/ZvuKey/blob/8d17fcdc51d5a7d466b415f2e2a1afd895702554/ios/HEXShared/QuickFix/RussianDictationReview.swift#L86-L113) can match several forms of one name. No spellings were installed.
+
+| Latin terms kept out of 25 | Natural | Natural + Vocabulary | Natural + ZvuKey review |
+| --- | ---: | ---: | ---: |
+| Multilingual v2, Multilingual | 8 | 10 | 11 |
+| Dev | 9 | 10 | 12 |
+| Dev 10K | 12 | 13 | 14 |
+
+The Mac test list paired GitHub with гитхаб, Docker with докер, Kubernetes with кубернетес, Xcode with икскод, Swift with свифт, Python with пайтон, TestFlight with тестфлайт, Jira with джира and iPhone with айфон. Slack, Zoom, iOS, macOS and API used spelling alone.
+
+Three scoring passes agreed. Neither option changed any of the 199 clean controls. Both changed two of three **additional** dockworker sentences to the software name Docker. This is a reason to preview suggested developer spellings. In a follow-up after seeing the outputs, changing the single TestFlight alias to “Test Flight” brought Multilingual to 11/25. Choosing “тест флайт” brought 10K to 14/25. Those examples show how to tune the existing feature. They are not independent accuracy estimates.
+
 ## Reproduce the speech comparison
 
 1. Use [the pinned ZvuKey synthesizer](https://github.com/gAmUssA/ZvuKey/blob/8d17fcdc51d5a7d466b415f2e2a1afd895702554/ios/benchmark/dictation/synthesize.py) from its `ios` directory. Run `uv run --no-project --python 3.12 benchmark/dictation/synthesize.py "$setA"` and repeat with `"$setB" --alternate`. Use empty output directories. The voices are Milena, Samantha and Daniel.
