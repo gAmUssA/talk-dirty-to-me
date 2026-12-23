@@ -84,11 +84,11 @@ struct FieldState: Equatable {
 @MainActor
 public final class TextInsertionService {
     public struct Target {
-        fileprivate let editor: FocusedEditor<AXUIElement>
+        let editor: FocusedEditor<AXUIElement>
 
         fileprivate var element: AXUIElement { editor.element }
         fileprivate var state: FieldState { editor.state }
-        @MainActor fileprivate var applicationName: String? {
+        @MainActor var applicationName: String? {
             if state.host == .spotlight { return "Spotlight" }
             return NSRunningApplication(processIdentifier: state.pid)?.localizedName
         }
@@ -121,7 +121,8 @@ public final class TextInsertionService {
     }
 
     private let clipboard: ClipboardLease
-    private let foreground: () -> FocusResult<AXUIElement>
+    let foreground: () -> FocusResult<AXUIElement>
+    let waitForCaret: @MainActor () async throws -> Void
     private let post: (CGEvent, pid_t) -> Void
 
     public convenience init(pasteboard: NSPasteboard = .general) {
@@ -131,21 +132,23 @@ public final class TextInsertionService {
 
     init(
         board: NSPasteboard, post: @escaping (CGEvent, pid_t) -> Void = { $0.postToPid($1) },
+        waitForCaret: @escaping @MainActor () async throws -> Void = {
+            try await Task.sleep(for: .milliseconds(60))
+        },
         foreground: @escaping () -> FocusResult<AXUIElement>
     ) {
         clipboard = ClipboardLease(board: board)
         self.post = post
         self.foreground = foreground
+        self.waitForCaret = waitForCaret
     }
 
     public static var authorized: Bool { AXIsProcessTrusted() }
     public var pasteInFlight: Bool { clipboard.inFlight }
 
     public func inspectEditor(allowPaste: Bool) -> (diagnostic: EditorDiagnostic, application: String?) {
-        let focus = foreground()
-        let diagnostic = focus.diagnostic(allowPaste: allowPaste)
-        guard case .found(let editor) = focus else { return (diagnostic, nil) }
-        return (diagnostic, Target(editor: editor).applicationName)
+        let result = Inspection(foreground(), allowPaste: allowPaste)
+        return (result.diagnostic, result.application)
     }
 
     public func editorStatus(allowPaste: Bool, includingApplication: Bool = false) -> EditorCheck {
@@ -157,18 +160,14 @@ public final class TextInsertionService {
             else { return .ready(message) }
             return .ready("\(name) · \(message)")
         case .secure: return .secure
+        case .awaitingCaret: return .unavailable(.selection)
         case .unverifiedSecureInput: return .unverifiedSecureInput
         case .unavailable(let issue): return .unavailable(issue)
         }
     }
 
     public func capture() -> Destination {
-        switch foreground() {
-        case .secure: .secure
-        case .unverifiedSecureInput: .unverifiedSecureInput
-        case .unavailable(let issue): .unavailable(issue)
-        case .found(let editor): .editable(Target(editor: editor))
-        }
+        foreground().destination
     }
 
     private enum Validation {
@@ -176,8 +175,7 @@ public final class TextInsertionService {
         case stop(InsertionResult)
     }
 
-    private func check(_ target: Target) -> Validation {
-        let destination = capture()
+    private func check(_ target: Target, against destination: Destination) -> Validation {
         guard destination.secureInputActive == target.editor.secureInputActive else { return .stop(.blocked) }
         switch destination {
         case .secure, .unverifiedSecureInput: return .stop(.blocked)
@@ -244,9 +242,12 @@ public final class TextInsertionService {
         confirmedPaste: (@MainActor () -> Void)? = nil,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) async -> InsertionResult {
+        guard !Task.isCancelled, destination.recordingBlock == nil else { return .blocked }
+        let current = await beforeDelivery(to: destination)
         guard !Task.isCancelled else { return .blocked }
         let attempt = submit(
-            text, to: destination, allowPaste: allowPaste, confirmedPaste: confirmedPaste, report: report)
+            text, to: destination, current: current, allowPaste: allowPaste,
+            confirmedPaste: confirmedPaste, report: report)
         switch attempt {
         case .resolved(let outcome): return outcome
         case .awaitingCaret(let target):
@@ -275,15 +276,15 @@ public final class TextInsertionService {
         "Insertion could not be confirmed. Check the destination before copying.")
 
     private func submit(
-        _ text: String, to destination: Destination, allowPaste: Bool,
+        _ text: String, to destination: Destination, current: Destination? = nil, allowPaste: Bool,
         confirmedPaste: (@MainActor () -> Void)?, report: @escaping @MainActor (PasteIssue) -> Void
     ) -> Submission {
         if destination.recordingBlock != nil { return .resolved(.blocked) }
         guard case .editable(let original) = destination else {
-            return .resolved(Self.manualResult(for: destination, when: capture()))
+            return .resolved(Self.manualResult(for: destination, when: current ?? capture()))
         }
         let target: Target
-        switch check(original) {
+        switch check(original, against: current ?? capture()) {
         case .ready(let current): target = current
         case .stop(let outcome): return .resolved(outcome)
         }
@@ -323,7 +324,7 @@ public final class TextInsertionService {
         else { return .manual("Could not prepare a paste.") }
         do {
             try clipboard.begin(text)
-            if case .stop(let mismatch) = check(target) {
+            if case .stop(let mismatch) = check(target, against: capture()) {
                 try clipboard.restore()
                 return mismatch
             }

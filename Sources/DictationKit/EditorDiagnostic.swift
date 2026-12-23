@@ -50,6 +50,7 @@ extension FocusResult {
                 secureInput: editor.secureInputActive)
         case .secure: .protectedField
         case .unverifiedSecureInput(let reason): .unverified(reason)
+        case .awaitingCaret: .unavailable(.selection)
         case .unavailable(let issue): .unavailable(issue)
         }
     }

@@ -143,7 +143,7 @@ extension EditorIssue {
     fileprivate var reason: String {
         switch self {
         case .accessibility: "Typing access needed"
-        case .focus: "No editor in focus"
+        case .focus: "Couldn’t identify the editor"
         case .changed: "Focus changed"
         case .readOnly: "Read-only field"
         case .selection: "No single cursor or selection"
@@ -154,7 +154,7 @@ extension EditorIssue {
     fileprivate var guidance: String {
         switch self {
         case .accessibility: "Open Privacy and allow this copy of Talk Dirty to Me to type in other apps."
-        case .focus: "Click in a text field, then check again."
+        case .focus: "If the cursor is visible, choose Check Again. Otherwise, click in the text box first."
         case .changed: "Keep the same field focused and check again."
         case .readOnly: "Choose a field that allows editing."
         case .selection: "Click once to place a single cursor and check again."

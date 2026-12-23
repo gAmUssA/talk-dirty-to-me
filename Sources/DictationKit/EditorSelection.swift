@@ -65,13 +65,14 @@ struct EditorSelection {
         let flags = values[1...2].compactMap { $0 as? Bool }
         let editable = flags.contains(false) ? false : flags.first
         let range = decode(values[3], values[4])
+        let omitted = range == nil && omitsRange(values[3], values[4])
         let selection = writable(element, kAXSelectedTextAttribute)
-        let checkValue = selection != true || (webText && editable == nil)
+        let checkValue = selection != true || ((webText || omitted) && editable == nil)
         let value = checkValue ? writable(element, kAXValueAttribute) : nil
         return Self(
             range: range, enabled: values[0] as? Bool, editable: editable,
             writesSelection: selection, writesValue: value,
-            rangeOmitted: range == nil && omitsRange(values[3], values[4]))
+            rangeOmitted: omitted)
     }
 
     private static func writable(_ element: AXUIElement, _ attribute: String) -> Bool? {

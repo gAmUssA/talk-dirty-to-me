@@ -75,6 +75,11 @@ func webPasteRequiresAnEditablePageControlAndAnIdentifiedWindow(_ bundleID: Stri
     tree.selections["field"] = EditorSelection(
         range: nil, enabled: true, editable: true, writesSelection: true, writesValue: true, rangeOmitted: true)
     #expect(tree.failure() == .selection)
+    #expect(tree.editor() == nil)
+    guard case .awaitingCaret = tree.resolve() else {
+        Issue.record("A verified window with no reported caret needs a fresh selection before paste")
+        return
+    }
     tree.selections["field"] = writable
     tree.add("web", "AXWebArea", parent: nil)
     #expect(tree.failure() == .inaccessible)
@@ -137,7 +142,7 @@ private func webFocus(
     let window = AXUIElementCreateApplication(pid_t.max)
     let reader = EditorFocus<AXUIElement>(
         belongsToApp: { _ in true },
-        link: { _, key in key == kAXFocusedWindowAttribute ? window : app },
+        link: { _, key in .reported(key == kAXFocusedWindowAttribute ? window : app) },
         read: { node in
             if node == web {
                 return ControlSnapshot(role: "AXWebArea", subrole: nil, protected: protected, parent: window)

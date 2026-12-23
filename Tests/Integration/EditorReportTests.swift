@@ -59,6 +59,15 @@ func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName(_ app: String
     #expect(disabled.guidance.contains("Copy after dictating"))
 }
 
+@Test func aVisibleCursorCanOutrunEditorDetection() {
+    let review = EditorReview(.unavailable(.focus), application: privateLabel)
+    #expect(review.title == "Couldn’t identify the editor")
+    #expect(review.guidance.contains("cursor is visible"))
+    #expect(review.announcement.contains("Check Again"))
+    #expect(!review.report.contains(privateLabel))
+    #expect(!review.needsAccess)
+}
+
 @Test func editorReviewExplainsEachRestrictionWithoutSuggestingCopyForBlockedControls() {
     let issues: [EditorIssue] = [.accessibility, .focus, .changed, .readOnly, .selection, .inaccessible]
     var explanations: Set<String> = []
