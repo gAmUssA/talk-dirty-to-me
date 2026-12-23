@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:48:20Z
+updated_at: 2026-12-23T18:50:18Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -68,3 +68,7 @@ One malformed partial used to prevent a different validated partial from being d
 Repeated all nine configurations for the seven open models with outbound IP blocked. The 81 aggregate reports cover 8,100 timed recognition runs. Counts agreed across all three passes. [The benchmark guide](../docs/BENCHMARKS.md#background-noise-and-delivery) includes the p95 ranges, fixture limitations and reproduction commands. Qwen retained all 60 marked terms on clean fixtures. Multilingual v2 with the English hint made 33 edits across the two noisy sets. No model or profile changed.
 
 In isolated macOS fixtures the event observer allowed a reread on a focus notification or timer and returned a changed result for window changes, app activation and cancellation. All 15 single-process and 12 two-process checks matched. These fixtures exercised synthetic notifications without targeting a user session.
+
+## Recording panel
+
+Checked the actual panel with a long input name and the final countdown. The original single line truncated the name to a few letters. The panel now puts the channel on the warning line and the device below it. Both the default and reduced-transparency views expose the full warning. The destination and countdown remain present during recovery. The preview suite passed 94 checks. A fixed monotonic reference now checks the exact three-second stall boundary.

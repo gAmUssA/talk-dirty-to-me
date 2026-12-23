@@ -81,9 +81,13 @@ final class Feedback {
             let detail = signal == .stalled ? "stopped sending audio" : "disconnected"
             return "\(source) \(detail). Check Input in Dictation settings."
         }
-        let warning = signal == .silent ? "No signal · \(source) · Ch \(microphone.channel ?? 1)" : nil
+        let warning = signal == .silent ? Self.silentInput(source, channel: microphone.channel ?? 1) : nil
         update(level: microphone.level, elapsed: elapsed, inputWarning: warning)
         return nil
+    }
+
+    static func silentInput(_ name: String, channel: Int) -> String {
+        "No signal · Channel \(channel)\n\(name)"
     }
 
     func update(level: Float, elapsed: Int, inputWarning: String? = nil) {

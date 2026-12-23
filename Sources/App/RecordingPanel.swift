@@ -159,8 +159,9 @@ struct RecordingCapsule: View {
                 }
                 if let warning = feedback.inputWarning {
                     Label(warning, systemImage: "mic.slash.fill")
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
+                        .font(.caption.weight(.medium))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
                         .truncationMode(.middle)
                         .frame(height: 29)
                         .help(warning)

@@ -1,5 +1,6 @@
 import AppKit
 import DictationKit
+import SwiftUI
 import Testing
 
 @MainActor @Test func recordingPanelDoesNotTakeFocus() throws {
@@ -97,6 +98,42 @@ import Testing
         at: 49, clock: "Recording 49 seconds")
     try check(.delivery(.copyOnly), label: "Copy only", at: 53, clock: "7 seconds left")
     try check(.practice, label: "Practice", at: 50, clock: "10 seconds left")
+}
+
+@MainActor @Test func aSilentChannelKeepsTheDestinationAndCountdownVisible() throws {
+    NSApplication.shared.finishLaunching()
+    let fixture = try GuideFixture()
+    let coordinator = fixture.coordinator
+    let panel = RecordingPanel(coordinator: coordinator) { Issue.record("Unexpected privacy action") }
+    defer {
+        panel.show(.hidden)
+        fixture.close()
+    }
+    let startingWindow = NSApp.keyWindow
+    let host = try #require(panel.contentView)
+    let warning = Feedback.silentInput("Multichannel USB recording interface", channel: 12)
+    #expect(warning == "No signal · Channel 12\nMultichannel USB recording interface")
+    coordinator.feedback.beginRecording(.delivery(.paste("Rex")))
+    coordinator.feedback.update(level: 0, elapsed: 53, inputWarning: warning)
+    panel.show(.recording)
+    try capture(host, name: "silent-channel")
+    let capsule = RecordingCapsule(coordinator: coordinator) { Issue.record("Unexpected privacy action") }
+    let opaque = NSHostingView(rootView: capsule.opaqueContent.padding(14))
+    opaque.frame = host.bounds
+    try capture(opaque, name: "silent-channel-opaque")
+    #expect(recordingValues(opaque).contains(warning))
+    let status = try #require(control("recording.inputWarning", in: host))
+    let destination = try #require(control("recording.destination", in: host))
+    let statusText: String? = status.accessibilityValue?()
+    let destinationText: String? = destination.accessibilityValue?()
+    #expect(statusText == warning)
+    #expect(destinationText == "Rex · Paste")
+    #expect(recordingValues(host).contains("7 seconds left"))
+    #expect(!panel.isKeyWindow && startingWindow == NSApp.keyWindow)
+    coordinator.feedback.update(level: 0.3, elapsed: 54)
+    try capture(host, name: "signal-restored")
+    #expect(control("recording.inputWarning", in: host) == nil)
+    #expect(recordingValues(host).contains("6 seconds left"))
 }
 
 @MainActor private func recordingValues(_ element: AnyObject) -> [String] {

@@ -76,16 +76,17 @@ private func stereo(_ left: [Float], _ right: [Float]) throws -> AVAudioPCMBuffe
 }
 
 @Test func aStalledTapCannotReturnAudioWhenStopBeatsTheNextMeterUpdate() {
-    let lastFrame = ContinuousClock.now.advanced(by: .seconds(-4))
+    let lastFrame = ContinuousClock.now
+    let stop = lastFrame.advanced(by: .seconds(3))
     let buffer = CaptureBuffer(rate: 10, now: lastFrame)
     [Float(0.25)].withUnsafeBufferPointer { buffer.append($0, now: lastFrame) }
-    #expect(buffer.signal() == .stalled)
-    #expect(buffer.finish().isEmpty)
+    #expect(buffer.signal(at: stop) == .stalled)
+    #expect(buffer.finish(at: stop).isEmpty)
 
-    let silent = CaptureBuffer(rate: 10)
-    [Float](repeating: 0, count: 30).withUnsafeBufferPointer { silent.append($0) }
-    #expect(silent.signal() == .silent)
-    #expect(silent.finish().count == 30)
+    let silent = CaptureBuffer(rate: 10, now: lastFrame)
+    [Float](repeating: 0, count: 30).withUnsafeBufferPointer { silent.append($0, now: stop) }
+    #expect(silent.signal(at: stop) == .silent)
+    #expect(silent.finish(at: stop).count == 30)
 }
 
 @Test func changedLayoutsAndInvalidSamplesNeverReturnPartialAudio() throws {

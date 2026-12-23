@@ -6,7 +6,8 @@ import Testing
     let feedback = Feedback()
     var messages: [String] = []
     feedback.announceInput = { messages.append($0) }
-    let warning = "No signal · Test input · Ch 2"
+    let warning = Feedback.silentInput("Test input", channel: 2)
+    #expect(warning == "No signal · Channel 2\nTest input")
     feedback.update(level: 0, elapsed: 3, inputWarning: warning)
     #expect(feedback.inputWarning == nil)
     feedback.beginRecording(.practice)
