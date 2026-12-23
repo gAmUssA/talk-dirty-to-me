@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:50:18Z
+updated_at: 2026-12-23T19:05:01Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -72,3 +72,9 @@ In isolated macOS fixtures the event observer allowed a reread on a focus notifi
 ## Recording panel
 
 Checked the actual panel with a long input name and the final countdown. The original single line truncated the name to a few letters. The panel now puts the channel on the warning line and the device below it. Both the default and reduced-transparency views expose the full warning. The destination and countdown remain present during recovery. The preview suite passed 94 checks. A fixed monotonic reference now checks the exact three-second stall boundary.
+
+## Delivery in an unlocked session
+
+The previous key-window prerequisite rejected command-line runs even when both local fields were accessible. Require the local first responder and a unique Accessibility identifier for each test field. The regression failed with the earlier guard. A second mutation without the identifier wrote to an unrelated fixture in the same process. Restoring the guard kept it empty. No changes to the app's destination selection or paste rules.
+
+The stable verification passed 196 core tests, 96 native tests and 187 script checks. With outbound IP blocked, three passes of 100 generated clips on all seven open models confirmed exactly 2,100 single insertions. All 21 field-switch controls stopped a write. See the [stage timings](../docs/BENCHMARKS.md#confirmed-insertion) and [benchmark boundaries](../docs/adr/0073-delivery-and-noise-benchmarks.md).

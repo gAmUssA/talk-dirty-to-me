@@ -145,6 +145,22 @@ We also tried making extra cuts at quieter boundaries. On the [337 human reading
 
 [Skyfall's staged voice measurements](https://github.com/PycKamil/skyfall/blob/926fe972dab926783cc3f13ca1032b00e2bbbba0/bench/voice/E2E.md#L1-L12) inspired our [delivery test](adr/0073-delivery-and-noise-benchmarks.md). It starts at a simulated shortcut release with the audio already in memory. It runs the warm recognizer and uses direct Accessibility insertion into the benchmark's own AppKit window. Before timing anything, the test changes the focused field and requires both fields to stay empty. The JSON separates recognition, insertion and release through confirmation. Inspect the missed, duplicate, wrong-target and unconfirmed counts alongside the median and p95. Only exact, confirmed single insertions count toward delivery times. The test excludes a physical keyboard, microphone shutdown, paste and the behavior of third-party apps.
 
+### Confirmed insertion
+
+All 2,100 attempts delivered the exact recognizer output once. There were no misses, duplicates, wrong targets or unconfirmed writes. All 21 runs blocked the deliberate field switch. This comparison measures how fast the recognized words reach the test field. See the [noise comparison](#background-noise-and-delivery) for word accuracy.
+
+Each row gives the range across three passes of the 100 clean clips. Times are in milliseconds. The medians for each stage and for the full interval are calculated independently.
+
+| Speech model | Recognition median | Insertion median | Release to confirmation median | Release to confirmation p95 |
+|---|---:|---:|---:|---:|
+| Qwen3-ASR 1.7B | 142.4–153.7 | 0.43–0.45 | 142.8–154.1 | 159.8–174.7 |
+| Qwen3-ASR 0.6B | 120.7–124.2 | 0.41–0.42 | 121.1–124.7 | 141.9–144.8 |
+| Parakeet TDT v3 | 28.5–28.9 | 0.39–0.43 | 28.8–29.3 | 31.1–32.9 |
+| Whisper Large v3 Turbo | 113.9–115.7 | 0.41–0.43 | 114.3–116.1 | 121.3–129.3 |
+| GigaAM Multilingual v2, Multilingual | 35.7–36.7 | 0.34–0.43 | 36.1–37.2 | 37.3–38.2 |
+| GigaAM-Dev | 16.3–17.0 | 0.28–0.38 | 16.5–17.3 | 17.2–18.2 |
+| GigaAM-Dev 10K (Experimental) | 16.0–16.3 | 0.25–0.31 | 16.3–16.6 | 16.9–18.1 |
+
 ## Feedback and idle use
 
 - `DictationBench feedback` opened the real nonactivating panel in three Release processes. The first committed frame took 24.7, 22.5 and 22.1 ms. The foreground PID and key window stayed the same. This is below the 100 ms panel target. It excludes physical shortcut delivery, Accessibility inspection and microphone startup.
@@ -210,10 +226,13 @@ do
 done
 ```
 
-To measure delivery, unlock the Mac and keep the benchmark window focused. Pressing a key or switching away interrupts the test. It uses a private pasteboard and sends no keystrokes.
+To measure delivery, unlock the Mac and leave the covered test window open. You can keep keyboard focus in Terminal and press Control-C there to stop. The benchmark uses a private pasteboard and sends no keystrokes. Repeat the loop for each pass.
 
 ```sh
-run_offline_benchmark delivery gigaam "$root/paused/manifest.json"
+for engine in qwen17 gigaam gigaam-dev gigaam-dev-10k qwen06 parakeet whisper
+do
+    run_offline_benchmark delivery "$engine" "$root/paused/manifest.json"
+done
 ```
 
 For personal evaluation, keep the files in a new local directory and follow the [manifest schema](../Sources/DictationKit/STATE.md). Run `"$bench" evaluate gigaam /path/to/manifest.json` for Multilingual. Use `probe gigaam` with the same manifest and a final `en` or `ru` for the two hints. The three GigaAM settings share the long-recording policy. For MLX models, use `phrases` for the app’s automatic pause handling or `evaluate` to disable it and the Qwen bilingual prefix. The measurement commands print aggregate JSON. The single-file `transcribe` command prints the actual words. Avoid saving its output when working with private recordings.

@@ -13,7 +13,7 @@ import Carbon.HIToolbox
 
         public var errorDescription: String? {
             switch self {
-            case .focus: "An unlocked desktop is required. Keep the benchmark window focused."
+            case .focus: "Unlock the Mac and leave the benchmark window open so it can verify its own fields."
             case .switched: "The changed-field control received a write or a false confirmation."
             case .state: "The benchmark could not complete its simulated shortcut session."
             }
@@ -36,6 +36,10 @@ import Carbon.HIToolbox
         override func setAccessibilitySelectedText(_ selectedText: String?) {
             writes += 1
             super.setAccessibilitySelectedText(selectedText)
+        }
+
+        func matches(_ element: AXUIElement) -> Bool {
+            AXMetadata.read([kAXIdentifierAttribute], from: element)?.first as? String == accessibilityIdentifier()
         }
 
         func reset() {
@@ -66,6 +70,7 @@ import Carbon.HIToolbox
         target = Field(frame: NSRect(x: 0, y: 0, width: 400, height: 96))
         other = Field(frame: NSRect(x: 0, y: 100, width: 400, height: 96))
         for field in [target, other] {
+            field.setAccessibilityIdentifier(UUID().uuidString)
             field.isRichText = false
             field.allowsUndo = false
             field.isContinuousSpellCheckingEnabled = false
@@ -77,7 +82,8 @@ import Carbon.HIToolbox
         cover.boxType = .custom
         cover.borderWidth = 0
         cover.fillColor = .windowBackgroundColor
-        let label = NSTextField(wrappingLabelWithString: "Measuring dictation delivery…\nPress any key to stop.")
+        let label = NSTextField(
+            wrappingLabelWithString: "Measuring dictation delivery…\nStop with Control-C in Terminal.")
         label.alignment = .center
         label.frame = NSRect(x: 16, y: 70, width: 360, height: 44)
         cover.addSubview(label)
@@ -87,7 +93,7 @@ import Carbon.HIToolbox
         service = TextInsertionService(
             board: board, post: { _, _ in assertionFailure("Pasting is disabled during measurements") },
             foreground: { [weak host, weak target, weak other] in
-                guard let host, host.isKeyWindow, let responder = host.firstResponder,
+                guard let host, host.isVisible, let responder = host.firstResponder as? Field,
                     responder === target || responder === other
                 else { return .unavailable(.changed) }
                 return .checkingSecureInput(
@@ -95,10 +101,15 @@ import Carbon.HIToolbox
                     inspect: { changed in
                         let focus = EditorFocus.live(pid: pid).resolve(
                             pid: pid, application: application, system: application)
+                        if let element = focus.identified?.element, !responder.matches(element) {
+                            return .unavailable(.changed)
+                        }
                         return changed() ? .unverifiedSecureInput(.signalChanged) : focus
                     })
             })
-        host.makeKeyAndOrderFront(nil)
+        // A CLI can set its local key window without taking keyboard focus from the user's app.
+        host.orderBack(nil)
+        host.makeKey()
     }
 
     public func close() {
@@ -109,7 +120,7 @@ import Carbon.HIToolbox
     private func focus() throws {
         target.reset()
         other.reset()
-        guard window.isKeyWindow, window.makeFirstResponder(target), window.firstResponder === target else {
+        guard window.isVisible, window.makeFirstResponder(target), window.firstResponder === target else {
             throw Failure.focus
         }
     }
@@ -148,7 +159,7 @@ import Carbon.HIToolbox
             self.destination = nil
             session.cancel()
         }
-        guard window.isKeyWindow else { throw Failure.focus }
+        guard window.isVisible, window.firstResponder === target else { throw Failure.focus }
         guard !text.isEmpty else { return (.missed, .now) }
         let result = try await deliver(text, to: destination)
         let end = ContinuousClock.now

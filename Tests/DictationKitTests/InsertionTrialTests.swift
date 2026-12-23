@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 
 @testable import DictationKit
@@ -16,4 +17,21 @@ import Testing
     #expect(classify("Go 🏔", other: true) == .wrongTarget)
     #expect(classify("", writes: 0) == .missed)
     #expect(classify("Go") == .missed)
+}
+
+@MainActor @Test func deliveryTrialVerifiesItsOwnEditorAndRejectsAnotherWindow() async throws {
+    let fixture = LocalEditor()
+    defer { fixture.close() }
+    let trial = InsertionTrial()
+    defer { trial.close() }
+    try await trial.verifyFieldSwitch()
+    try trial.begin(Preferences())
+    _ = try trial.release()
+    let delivered = try await trial.finish("Готово 🎙️")
+    #expect(delivered.outcome == .confirmed)
+
+    let unrelated = NSTextView(frame: fixture.bounds)
+    fixture.focus(unrelated)
+    await #expect(throws: InsertionTrial.Failure.focus) { try await trial.verifyFieldSwitch() }
+    #expect(unrelated.string.isEmpty)
 }

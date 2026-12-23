@@ -16,7 +16,7 @@ accepted
 
 Use two opt-in commands in DictationBench. The noise command writes deterministic variants of an existing corpus into a new private folder. Keep the clean references, ordering and source provenance. Reject clipping. Compare the same recordings in all conditions and report generated and human results separately.
 
-The delivery command uses a preloaded clip and a warm recognizer. Start the clock at a simulated hold-to-talk release. Measure recognition, direct insertion and the full interval through confirmation. Exercise the production selection checks against two AppKit fields owned by the process. Both focus queries target that process. Disable paste and require a field switch to prevent all writes before running the trials. Check each result against both fields independently.
+The delivery command uses a preloaded clip and a warm recognizer. Start the clock at a simulated hold-to-talk release. Measure recognition, direct insertion and the full interval through confirmation. Exercise the production selection checks against two AppKit fields owned by the process. Both focus queries target that process. Require the window to be visible and the Accessibility identifier to match the local first responder. This lets a command-line run work while Terminal keeps keyboard focus. Disable paste and require a field switch to prevent all writes before running the trials. Check each result against both fields independently.
 
 ## Consequences
 
