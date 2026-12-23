@@ -310,6 +310,16 @@ test("the spelling and recovery guidance remains readable without scripts", asyn
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
+test("both install guides explain microphone selection, browser focus and download recovery", async t => {
+  const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
+  const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  for (const guide of [await page.locator("#install").innerText(), readme.replaceAll("**", "")]) {
+    assert.match(guide, /Settings → Dictation → Check Input….*channel.*voice/);
+    assert.match(guide, /Pause in Setup or Storage.*same drive.*Resume/);
+    assert.match(guide, /supported browser.*waits briefly.*tries once more/i);
+  }
+});
+
 test("the install guide keeps the bilingual setup separate from the optional developer models", async t => {
   const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
   const install = page.locator("#install");
