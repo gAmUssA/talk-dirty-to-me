@@ -98,7 +98,9 @@ The optional list works across speech engines. It matches whole names after Natu
 
 ### Settings
 
-The Models settings screen provides independent selectors and clear availability indicators.
+The Models settings screen provides independent selectors and clear availability indicators. Setup and Storage can [pause and resume](adr/0072-resumable-model-downloads.md) open model downloads on the chosen drive. Storage can discard an unfinished download after confirmation.
+
+In Dictation, [Check Input](adr/0071-microphone-channels.md) shows each channel's level on request. Save one choice per microphone. Warn during recording if the chosen channel sends three seconds of digital silence.
 
 ```text
 AI Models
@@ -185,7 +187,7 @@ Never redirect audio or text to a cloud service.
 
 ### System-wide insertion
 
-- Use **Check Editor** to test focus and permission without recording or reading document text.
+- Use **Check Editor** to test focus and permission without recording or reading document text. [An empty browser window gets one brief recheck](adr/0070-browser-editor-checks.md). A recording can only use its own original destination.
 - Prefer direct Accessibility insertion after verifying the original window, field and selection.
 - Target [Spotlight search](adr/0049-spotlight-focus.md) when it owns focus. If the panel closes, keep the text for Copy.
 - In [Terminal, iTerm2, Ghostty and Rex](adr/0056-terminal-paste-feedback.md), paste one line into the original focused pane. Keep Copy in the menu when the pane redraws. Warn if focus moves. Leave Return to the user.
