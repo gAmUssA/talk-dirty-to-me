@@ -121,6 +121,46 @@ For text-only measurements, add `um ` to every reference and disable fallback to
 
 On a separate text-only case using the [plan’s bilingual example](APP-PLAN.md) with the same added filler, Qwen approved the bounded deletion and Apple returned the unedited input. Both kept all four marked terms on three passes. Only the local proposed edit can become output. Model-generated prose is never inserted. The disabled, preparing and unsupported Apple states are covered by policy tests. The Mac’s Apple Intelligence setting was left unchanged.
 
+## Background noise and delivery
+
+On 2026-12-23 we ran the Release build from Xcode 27.3 on the same Mac with outbound IP blocked. We used 100 five-second generated clips with a 100 ms language gap. Each pass included 20 English, 20 Russian and 60 mixed clips. The two noisy copies use a 10 dB signal-to-noise ratio across each whole clip, including silent padding. One uses seeded low-pass filtered noise. The other adds a 167 Hz sine wave. The [generator](../Sources/Bench/NoiseFixtures.swift) rejects clipping. Repeating it produced 200 byte-identical audio files and two identical manifests.
+
+Each cell gives **clean / filtered noise / hum**. We ran all seven open models, including all three language settings for Multilingual v2. Three passes of those nine configurations across three conditions produced 8,100 measured transcriptions. The edit and term counts repeated exactly. The final column gives the range of warm p95 values across those passes. Qwen, Parakeet and Whisper use the app’s pause detection.
+
+| Model | Word edits per 464 words ↓ | Mixed terms retained per 60 ↑ | Recognition p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Qwen3-ASR 1.7B | 3 / 72 / 82 | 60 / 49 / 49 | 191.7–208.8 / 109.0–119.1 / 106.2–108.3 |
+| Qwen3-ASR 0.6B | 2 / 145 / 123 | 60 / 39 / 42 | 129.8–131.1 / 124.6–131.6 / 135.0–139.3 |
+| Parakeet v3 | 8 / 78 / 75 | 59 / 45 / 45 | 44.7–51.9 / 29.1–30.3 / 29.2–37.2 |
+| Whisper Large v3 Turbo | 8 / 151 / 97 | 57 / 36 / 43 | 125.6–129.8 / 70.9–73.0 / 74.6–74.8 |
+| GigaAM Multilingual v2, Multilingual | 52 / 111 / 58 | 42 / 36 / 42 | 36.1–36.2 / 35.9–36.2 / 36.1–36.3 |
+| GigaAM Multilingual v2, English hint | 9 / 19 / 14 | 54 / 51 / 53 | 36.2–36.6 / 36.3–36.4 / 36.2–36.3 |
+| GigaAM Multilingual v2, Russian hint | 246 / 258 / 254 | 28 / 28 / 28 | 36.0–36.3 / 35.9–36.4 / 36.2–36.3 |
+| GigaAM-Dev | 153 / 156 / 157 | 29 / 28 / 28 | 24.9–25.9 / 22.9–23.8 / 23.6–25.2 |
+| GigaAM-Dev 10K (Experimental) | 131 / 158 / 150 | 33 / 28 / 33 | 23.3–25.9 / 23.3–24.6 / 25.3–25.7 |
+
+Both Qwen sizes retained every marked term on the clean set. With the two noises, GigaAM Multilingual v2 with the English hint made 33 edits across 928 words and kept 104 of 120 marked terms. The default Qwen 1.7B made 154 edits and kept 98 terms. These results favor trying the English hint for this mix of short phrases. They cannot establish an overall winner for spontaneous speech or [Russian developer prompts](GIGAAM-DEV.md). The timings exclude delivery. Faster recognition on noisy input often came with more errors.
+
+We also tried making extra cuts at quieter boundaries. On the [337 human readings](#public-recordings-and-attribution) with two kinds of noise, this increased Parakeet word error from 26.03% to 27.13%. Six cases improved, 48 got worse and 620 tied. That earlier experiment scaled both signals together when needed to avoid clipping. We kept the production pause detector and the existing model choices.
+
+[Skyfall's staged voice measurements](https://github.com/PycKamil/skyfall/blob/926fe972dab926783cc3f13ca1032b00e2bbbba0/bench/voice/E2E.md#L1-L12) inspired our [delivery test](adr/0073-delivery-and-noise-benchmarks.md). It starts at a simulated shortcut release with the audio already in memory. It runs the warm recognizer and uses direct Accessibility insertion into the benchmark's own AppKit window. Before timing anything, the test changes the focused field and requires both fields to stay empty. The JSON separates recognition, insertion and release through confirmation. Inspect the missed, duplicate, wrong-target and unconfirmed counts alongside the median and p95. Only exact, confirmed single insertions count toward delivery times. The test excludes a physical keyboard, microphone shutdown, paste and the behavior of third-party apps.
+
+### Confirmed insertion
+
+All 2,100 attempts delivered the exact recognizer output once. There were no misses, duplicates, wrong targets or unconfirmed writes. All 21 runs blocked the deliberate field switch. This comparison measures how fast the recognized words reach the test field. See the [noise comparison](#background-noise-and-delivery) for word accuracy.
+
+Each row gives the range across three passes of the 100 clean clips. Times are in milliseconds. The medians for each stage and for the full interval are calculated independently.
+
+| Speech model | Recognition median | Insertion median | Release to confirmation median | Release to confirmation p95 |
+|---|---:|---:|---:|---:|
+| Qwen3-ASR 1.7B | 142.4–153.7 | 0.43–0.45 | 142.8–154.1 | 159.8–174.7 |
+| Qwen3-ASR 0.6B | 120.7–124.2 | 0.41–0.42 | 121.1–124.7 | 141.9–144.8 |
+| Parakeet TDT v3 | 28.5–28.9 | 0.39–0.43 | 28.8–29.3 | 31.1–32.9 |
+| Whisper Large v3 Turbo | 113.9–115.7 | 0.41–0.43 | 114.3–116.1 | 121.3–129.3 |
+| GigaAM Multilingual v2, Multilingual | 35.7–36.7 | 0.34–0.43 | 36.1–37.2 | 37.3–38.2 |
+| GigaAM-Dev | 16.3–17.0 | 0.28–0.38 | 16.5–17.3 | 17.2–18.2 |
+| GigaAM-Dev 10K (Experimental) | 16.0–16.3 | 0.25–0.31 | 16.3–16.6 | 16.9–18.1 |
+
 ## Feedback and idle use
 
 - `DictationBench feedback` opened the real nonactivating panel in three Release processes. The first committed frame took 24.7, 22.5 and 22.1 ms. The foreground PID and key window stayed the same. This is below the 100 ms panel target. It excludes physical shortcut delivery, Accessibility inspection and microphone startup.
@@ -166,6 +206,33 @@ run_offline_benchmark pipeline qwen17 automatic "$root/filled/manifest.json"
 run_offline_benchmark cleanup apple "$root/paused/manifest.json"
 run_offline_benchmark cleanup qwen "$root/paused/manifest.json"
 "$bench" feedback
+```
+
+For the noise comparison, use the same `root` and `run_offline_benchmark` function. Generate the copies once. Repeat the loop for each pass.
+
+```sh
+run_offline_benchmark noise "$root/paused/manifest.json" "$root/noisy"
+for folder in "$root/paused" "$root/noisy/filtered" "$root/noisy/hum"
+do
+    run_offline_benchmark evaluate gigaam "$folder/manifest.json"
+    run_offline_benchmark probe gigaam "$folder/manifest.json" en
+    run_offline_benchmark probe gigaam "$folder/manifest.json" ru
+    run_offline_benchmark evaluate gigaam-dev "$folder/manifest.json"
+    run_offline_benchmark evaluate gigaam-dev-10k "$folder/manifest.json"
+    for engine in qwen17 qwen06 parakeet whisper
+    do
+        run_offline_benchmark phrases "$engine" "$folder/manifest.json"
+    done
+done
+```
+
+To measure delivery, unlock the Mac and leave the covered test window open. You can keep keyboard focus in Terminal and press Control-C there to stop. The benchmark uses a private pasteboard and sends no keystrokes. Repeat the loop for each pass.
+
+```sh
+for engine in qwen17 gigaam gigaam-dev gigaam-dev-10k qwen06 parakeet whisper
+do
+    run_offline_benchmark delivery "$engine" "$root/paused/manifest.json"
+done
 ```
 
 For personal evaluation, keep the files in a new local directory and follow the [manifest schema](../Sources/DictationKit/STATE.md). Run `"$bench" evaluate gigaam /path/to/manifest.json` for Multilingual. Use `probe gigaam` with the same manifest and a final `en` or `ru` for the two hints. The three GigaAM settings share the long-recording policy. For MLX models, use `phrases` for the app’s automatic pause handling or `evaluate` to disable it and the Qwen bilingual prefix. The measurement commands print aggregate JSON. The single-file `transcribe` command prints the actual words. Avoid saving its output when working with private recordings.

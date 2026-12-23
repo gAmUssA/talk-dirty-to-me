@@ -2,20 +2,23 @@ import DictationKit
 import Foundation
 
 enum BenchError: LocalizedError {
-    case usage, corpus
+    case usage, corpus, clipping
 
     var errorDescription: String? {
         switch self {
         case .usage:
             """
             Usage: DictationBench status | feedback | install-apple ENGINE | transcribe ENGINE AUDIO
-                   DictationBench evaluate|phrases|context ENGINE MANIFEST
+                   DictationBench evaluate|phrases|context|delivery ENGINE MANIFEST
                    DictationBench probe QWEN_ENGINE MANIFEST LANGUAGE_HINT
                    DictationBench probe gigaam MANIFEST en|ru
                    DictationBench cleanup apple|qwen MANIFEST
                    DictationBench pipeline SPEECH_ENGINE TEXT_ENGINE MANIFEST
                    DictationBench fixtures|disfluencies DIRECTORY [GAP_MS]
+                   DictationBench noise MANIFEST NEW_DIRECTORY
             """
+        case .clipping:
+            "Adding noise would clip a sample. Lower the source level and generate the controls again."
         case .corpus:
             "Invalid benchmark manifest. Check the version, paths, scripts and reference text."
         }
@@ -24,7 +27,7 @@ enum BenchError: LocalizedError {
 
 struct Options {
     enum Operation: String {
-        case evaluate, phrases, context, probe, cleanup, pipeline
+        case evaluate, phrases, context, probe, cleanup, pipeline, delivery
     }
 
     let operation: Operation
@@ -67,7 +70,7 @@ struct Options {
     private static func configureDecoder(
         _ operation: Operation, arguments: [String], preferences: inout Preferences
     ) throws -> String? {
-        preferences.splitAtPauses = operation == .phrases || operation == .pipeline
+        preferences.splitAtPauses = operation == .phrases || operation == .pipeline || operation == .delivery
         if operation == .phrases, preferences.speech.model?.gigaAMVariant != nil { throw BenchError.usage }
         guard operation == .probe || operation == .context else { return nil }
         if preferences.speech == .gigaam, operation == .probe {

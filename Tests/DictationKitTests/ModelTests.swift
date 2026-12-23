@@ -88,9 +88,9 @@ func gigaAMDevPinsSeparateOptionalDownloads(id: String) throws {
     try FileManager.default.removeItem(at: url)
 }
 
-private func fixtureCatalog(
+func fixtureCatalog(
     gigaFiles: [ModelID: [String]] = [:], qwenFiles: [String] = ["config.json", "dummy.safetensors"],
-    digests: [ModelID: String] = [:]
+    digests: [ModelID: String] = [:], revision: String = String(repeating: "a", count: 40)
 ) throws -> ModelCatalog {
     let sources: [[String: Any]] = ModelID.allCases.map { model in
         let names =
@@ -108,7 +108,7 @@ private func fixtureCatalog(
         }
         return [
             "engine": model.rawValue, "repository": "local/fixture",
-            "revision": String(repeating: "a", count: 40), "files": files
+            "revision": revision, "files": files
         ]
     }
     let data = try JSONSerialization.data(withJSONObject: ["version": 1, "sources": sources])

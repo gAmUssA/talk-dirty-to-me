@@ -13,7 +13,31 @@ struct Bench {
         }
     }
 
+    private static func makeFixtures(_ args: [String]) throws {
+        if args.first == "noise" {
+            guard args.count == 3 else { throw BenchError.usage }
+            let output = URL(fileURLWithPath: args[2], isDirectory: true)
+            try NoiseFixtures.make(manifest: URL(fileURLWithPath: args[1]), in: output)
+            for condition in NoiseFixtures.Condition.allCases {
+                print(output.appending(path: condition.rawValue).appending(path: "manifest.json").path)
+            }
+            return
+        }
+        if (2...3).contains(args.count), ["fixtures", "disfluencies"].contains(args[0]) {
+            guard let gap = Int(args.count == 3 ? args[2] : "100") else { throw BenchError.usage }
+            try Fixtures.make(
+                in: URL(fileURLWithPath: args[1], isDirectory: true), gapMS: gap,
+                filled: args[0] == "disfluencies")
+            return
+        }
+        throw BenchError.usage
+    }
+
     static func run(_ args: [String]) async throws {
+        if let command = args.first, ["noise", "fixtures", "disfluencies"].contains(command) {
+            try makeFixtures(args)
+            return
+        }
         if args == ["feedback"] {
             try await MainActor.run { try FeedbackProbe.run() }
             return
@@ -38,13 +62,6 @@ struct Bench {
             print(engine.rawValue, await AppleEngines.speechStatus(engine).rawValue)
             return
         }
-        if (2...3).contains(args.count), ["fixtures", "disfluencies"].contains(args[0]) {
-            guard let gap = Int(args.count == 3 ? args[2] : "100") else { throw BenchError.usage }
-            try Fixtures.make(
-                in: URL(fileURLWithPath: args[1], isDirectory: true), gapMS: gap,
-                filled: args[0] == "disfluencies")
-            return
-        }
         if args.count == 3, args[0] == "transcribe", let engine = SpeechEngine(rawValue: args[1]) {
             let engines = LocalEngines(store: store)
             let clip = try AudioIO.read(URL(fileURLWithPath: args[2]))
@@ -53,7 +70,14 @@ struct Bench {
             return
         }
         let options = try Options(arguments: args)
-        let summary = try await Measure(options: options, store: store).run()
+        if options.operation == .delivery {
+            try await write(DeliveryProbe.run(options: options, store: store))
+        } else {
+            try await write(Measure(options: options, store: store).run())
+        }
+    }
+
+    private static func write(_ summary: some Encodable) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try FileHandle.standardOutput.write(contentsOf: encoder.encode(summary) + Data([10]))

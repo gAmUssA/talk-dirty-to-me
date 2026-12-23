@@ -99,6 +99,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var holdToTalk = false
     public var splitAtPauses = true
     public var microphone: String?
+    private var microphoneChannels: [String: Int]?
     public var sounds = false
     public var autoPaste = true
     public var copyLast: CopyLastShortcut?
@@ -112,7 +113,19 @@ public struct Preferences: Codable, Equatable, Sendable {
         style == .natural || (style == .clean && text != .none)
     }
 
+    public func channel(for device: String) -> Int { microphoneChannels?[device] ?? 1 }
+
+    public mutating func chooseChannel(_ channel: Int, for device: String) throws {
+        guard !device.isEmpty, channel > 0, UInt32(exactly: channel) != nil else {
+            throw DictationError.channelUnavailable
+        }
+        var choices = microphoneChannels ?? [:]
+        choices[device] = channel == 1 ? nil : channel
+        microphoneChannels = choices.isEmpty ? nil : choices
+    }
+
     fileprivate var schema: Int {
+        if microphoneChannels != nil { return 9 }
         var revision = speech.minimumRevision
         if copyLast != nil { revision = max(revision, 5) }
         if vocabulary != nil { revision = max(revision, 6) }
@@ -123,7 +136,13 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate func supports(revision: Int?) -> Bool {
-        switch revision {
+        if let microphoneChannels {
+            return revision == 9 && !microphoneChannels.isEmpty
+                && microphoneChannels.allSatisfy {
+                    !$0.key.isEmpty && $0.value > 1 && UInt32(exactly: $0.value) != nil
+                }
+        }
+        return switch revision {
         case nil, 2, 3: schema == 3
         case 4: schema <= 4
         case 5, 6, 7, 8: revision == schema

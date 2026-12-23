@@ -62,7 +62,7 @@ private final class LateCaretView: NSTextView {
 }
 
 @MainActor
-private final class FocusSamples {
+final class FocusSamples {
     typealias Reading = FocusResult<AXUIElement>
     let field = AXUIElementCreateApplication(getpid())
     let window = AXUIElementCreateSystemWide()

@@ -44,6 +44,7 @@ final class DictationCoordinator {
     var canCheckEditor: Bool { !busy && !insertion.pasteInFlight }
     var readyForUpdate: Bool {
         !busy && !canCopy && !insertion.pasteInFlight && !library.modifying && !history.updating
+            && !preferences.inputCheck.running
     }
 }
 
@@ -64,9 +65,7 @@ extension DictationCoordinator {
         } catch {
             preferences.issue = "Copy Last is available in the waveform menu. " + error.localizedDescription
         }
-        preferences.didChange = { [weak self] old, next in
-            try self?.apply(old: old, next: next)
-        }
+        preferences.didChange = { [weak self] old, next in try self?.apply(old: old, next: next) }
         refresh()
     }
 
@@ -130,6 +129,7 @@ extension DictationCoordinator {
 
     private func begin() {
         guard !busy else { return }
+        preferences.inputCheck.clear()
         editorTask?.cancel()
         guard !insertion.pasteInFlight else {
             feedback.present(.message("Finishing the previous paste. Try the shortcut again."))
@@ -189,7 +189,7 @@ extension DictationCoordinator {
                 return
             }
             do {
-                try microphone.start(device: settings.microphone)
+                try microphone.start(device: settings.microphone, channelFor: settings.channel(for:))
                 guard session.ready(request), phase == .recording else {
                     _ = microphone.stop()
                     complete(request, .hidden)
@@ -208,13 +208,12 @@ extension DictationCoordinator {
         let started = ContinuousClock.now
         meter = Task {
             while session.request == request && phase == .recording && !Task.isCancelled {
-                guard microphone.isRunning else {
+                let seconds = Int(started.duration(to: .now).components.seconds)
+                if let issue = feedback.update(microphone, elapsed: seconds) {
                     _ = microphone.stop()
-                    complete(request, .message("Microphone disconnected. Check your audio input."))
+                    complete(request, .message(issue))
                     return
                 }
-                let seconds = Int(started.duration(to: .now).components.seconds)
-                feedback.update(level: microphone.level, elapsed: seconds)
                 if microphone.full || seconds >= AudioClip.maximumSeconds {
                     finish()
                     return
@@ -309,9 +308,10 @@ extension DictationCoordinator {
         guard canCheckEditor else { return }
         editorTask?.cancel()
         let display = feedback.display
-        editorTask = insertion.inspectWhenReady(allowPaste: preferences.value.autoPaste) { [weak self] check in
+        let paste = preferences.value.autoPaste
+        editorTask = insertion.diagnoseWhenReady(allowPaste: paste) { [weak self] result, app in
             guard let self, canCheckEditor, feedback.display == display else { return }
-            feedback.present(.editor(EditorReview(check.diagnostic, application: check.application)))
+            feedback.present(.editor(EditorReview(result, application: app)))
             preferences.refreshInsertion()
         }
     }
@@ -386,6 +386,7 @@ extension DictationCoordinator {
     }
 
     func close() throws {
+        preferences.inputCheck.clear()
         discard()
         history.stop()
         output.clearSample()

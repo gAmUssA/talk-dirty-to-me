@@ -5,6 +5,9 @@ struct StorageSettings: View {
     let coordinator: DictationCoordinator
     @State private var removing: ModelID?
     private var library: ModelLibrary { coordinator.library }
+    private var leftoverDownloads: [PartialDownload] {
+        library.downloads.filter { !$0.current || library.installed.contains($0.model) }
+    }
     private var settings: Preferences { coordinator.preferences.value }
     private var total: String {
         let size = library.installed.reduce(Int64.zero) { $0 + (library.manager?.store.catalog.bytes($1) ?? 0) }
@@ -53,6 +56,16 @@ struct StorageSettings: View {
                 Section("Open models") {
                     ForEach(ModelID.allCases) { model in modelRow(model) }
                 }
+                if !leftoverDownloads.isEmpty {
+                    Section("Unused downloads") {
+                        ForEach(leftoverDownloads) { partial in
+                            LabeledContent(partial.model.name) {
+                                Text(partial.bytes, format: .byteCount(style: .file))
+                                discard(partial)
+                            }
+                        }
+                    }
+                }
                 Section("Managed by Apple") {
                     appleSpeech(.appleEnglish)
                     appleSpeech(.appleRussian)
@@ -98,7 +111,8 @@ struct StorageSettings: View {
             if library.transferring == model {
                 ProgressView(value: library.progress).frame(width: 100)
                     .accessibilityLabel("Installing \(model.name)")
-                Button("Cancel") { library.cancelDownload() }
+                Button("Pause") { library.cancelDownload() }
+                    .accessibilityLabel("Pause download of \(model.name)")
             } else if library.removing == model {
                 Text("Removing…")
             } else if library.states[model] == .inaccessible {
@@ -114,6 +128,8 @@ struct StorageSettings: View {
                 .disabled(library.modifying)
                 .accessibilityLabel("Remove \(model.name)")
                 .help("Move \(model.name) to Trash")
+            } else if let partial = library.paused(model) {
+                pausedRow(partial, total: bytes)
             } else {
                 Button("Download") { library.install(model, preferences: settings) }
                     .disabled(library.modifying || !library.connected)
@@ -121,6 +137,28 @@ struct StorageSettings: View {
                     .accessibilityIdentifier("storage.download.\(model.rawValue)")
             }
         }
+    }
+
+    private func pausedRow(_ partial: PartialDownload, total: Int64) -> some View {
+        let model = partial.model
+        return VStack(alignment: .trailing, spacing: 4) {
+            Text("\(partial.bytes, format: .byteCount(style: .file)) saved")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button(partial.bytes == total ? "Verify" : "Resume") {
+                    library.install(model, preferences: settings)
+                }
+                .accessibilityIdentifier("storage.resume.\(model.rawValue)")
+                discard(partial)
+            }
+        }
+        .disabled(library.modifying || !library.connected)
+    }
+
+    private func discard(_ partial: PartialDownload) -> some View {
+        DiscardDownload(partial: partial) { library.discard(partial, preferences: settings) }
+            .disabled(library.modifying || !library.connected)
     }
 
     private func appleSpeech(_ engine: SpeechEngine) -> some View {
@@ -136,5 +174,26 @@ struct StorageSettings: View {
                 StatusLabel(title: library.readiness(engine), ready: library.ready(engine))
             }
         }
+    }
+}
+
+private struct DiscardDownload: View {
+    let partial: PartialDownload
+    let discard: () -> Void
+    @State private var confirming = false
+
+    var body: some View {
+        Button("Discard…") { confirming = true }
+            .accessibilityIdentifier("storage.discard.\(partial.model.rawValue)")
+            .accessibilityLabel("Discard unfinished download of \(partial.model.name)")
+            .confirmationDialog(
+                "Discard the unfinished download of \(partial.model.name)?",
+                isPresented: $confirming, titleVisibility: .visible
+            ) {
+                Button("Discard Download", role: .destructive, action: discard)
+                Button("Keep Download", role: .cancel) {}
+            } message: {
+                Text("This permanently removes the unfinished files. Installed models stay in place.")
+            }
     }
 }

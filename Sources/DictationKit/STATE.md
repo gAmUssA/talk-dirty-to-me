@@ -4,7 +4,7 @@ The application stores configuration and model files. It keeps microphone sample
 
 ## Schema compatibility
 
-[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles and revision 8 for a selected or saved GigaAM-Dev model. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model and revision 9 for a nondefault microphone channel. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
 
 ### Preferences
 
@@ -27,6 +27,7 @@ The `preferences` object has these required keys except where marked optional.
 | vocabulary | optional object with enabled and entries | absent (off) |
 | profiles | optional array of named speech, language and style combinations | absent |
 | microphone | optional string containing an audio device UID | system default |
+| microphoneChannels | optional nonempty map of nonempty Core Audio UIDs to one-based UInt32 channel numbers greater than 1 | channel 1 |
 | fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
 | holdToTalk, sounds, onboardingComplete | Boolean | false |
 
@@ -48,6 +49,8 @@ Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` 
 
 Keep the record until reset or removal. Microphone and Accessibility consent, system model status and login item state always come from macOS.
 
+[Check Input](../../docs/adr/0071-microphone-channels.md) saves only an explicit channel choice. A choice applies to the resolved device even when it is the system default. It survives disconnection. Choosing channel 1 removes that entry. Removing the last entry restores the earlier applicable revision. Check the actual channel count when the device opens and refuse a missing saved channel. Reset removes all choices. Older readers reject revision 9. Neither level readings nor device names are persisted.
+
 ### Dictation history
 
 `HistoryStore` owns `~/Library/Application Support/Talk Dirty to Me/History/archive` and its format. The path is independent of model settings. Only an explicit opt-in creates it. Absence means off for new installs and upgrades. A single app holds the writer lock. The private folder uses mode 0700, requests backup exclusion and contains the lock and an atomically replaced 0600 file. A separate non-synchronizing Keychain item supplies a 256-bit key. The archive holds the combined AES-GCM nonce, ciphertext and authentication tag of a binary property list. No plaintext index exists.
@@ -60,9 +63,19 @@ The coordinator grants each non-Practice recording one opportunity to save while
 
 `ModelLocation` owns `~/Library/Application Support/Talk Dirty to Me/storage.json`. Its `path` is a standardized absolute local directory other than the filesystem root. Both the app picker and `model-tool location` select through this writer. They require an existing writable folder. A legacy read upgrades the record atomically even if the volume is offline. All readers check actual directory access. A missing record selects the application support Models folder. An explicit selection lasts until changed. Selection leaves existing weights in place.
 
+### Partial downloads
+
+[ModelManager](../../docs/adr/0072-resumable-model-downloads.md) owns hidden staging under the selected root. The directory name is the record. Its fields are `.tdtm-partial-schema_version-1-MODEL-LOCATION-ASSETS`. MODEL is the exact catalog ID. LOCATION is the lowercase SHA-256 of the volume UUID string, a slash and the root directory inode in decimal. ASSETS is the lowercase SHA-256 of the ordered asset lines joined by a newline. Each line contains the pinned URL, decimal length and lowercase digest separated by single spaces. Both hashes use UTF-8.
+
+There is no saved offset, credential, redirect URL or resume blob. Only regular, singly linked catalog files belong in the directory. Recheck their lengths from disk on every attempt. The app also checks the directory inode from its inventory before resuming or discarding. Ignore other schema versions, location keys and legacy random staging names. Report unsafe entries without resuming or discarding them. Independent, validated downloads remain available. A different asset digest on this volume identifies an older download available for discard. An explicit install in the app or model tool can resume the current identity. Cancellation and failure keep valid partial bytes until installation or confirmed discard. No installed model is overwritten.
+
 ### Benchmark corpus
 
 `Fixtures` creates manifests. `Corpus` validates them. `Measure` reads them without modifying supplied recordings or manifests. `synthetic` is a required Boolean. `samples` is a nonempty array with unique local filenames. Each sample needs `file`, `language` (`en`, `ru` or `mixed`), `reference` and `switched` (an array of exact reference phrases). Mixed samples require both scripts and at least one switched term. Reject traversal and symbolic links. Keep the corpus outside the checkout until its owner deletes it.
+
+The `noise` command writes new `filtered` and `hum` folders under a fresh destination. Each has the same corpus schema, source `synthetic` flag, sample order, language, references and marked terms. Numbered 16 kHz mono CAF files contain the mixed audio. The caller owns these copies and their deletion. They can contain personal recordings and text.
+
+The `delivery` command writes a separate JSON report to standard output. Version 1 requires `schema_version`, `engine`, `synthetic`, `fieldSwitchBlocked` and positive `attempts`. The counts `confirmed`, `missed`, `duplicate`, `wrongTarget` and `unconfirmed` sum to `attempts`. A failed field-switch control aborts the run. `recognition` covers all attempts. `insertion` and `releaseToConfirmation` cover confirmed attempts only and are absent when none succeeded. Each distribution has a count and minimum, median, p95 and maximum in milliseconds. Keep only aggregates. Consumers should reject unknown versions. The app never reads this output.
 
 ## Other data
 

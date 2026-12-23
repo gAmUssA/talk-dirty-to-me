@@ -37,6 +37,14 @@ private let privateLabel = "PRIVATE https://example.invalid/secret\n/Users/Priva
     }
 }
 
+@Test func aMissingBrowserControlExplainsHowToRecheckWithoutIdentifyingThePage() {
+    let review = EditorReview(.unavailable(.browser), application: "PRIVATE")
+    #expect(review.title == "No focused control in this window")
+    #expect(review.guidance.contains("Check Again"))
+    #expect(!review.report.contains("PRIVATE"))
+    #expect(!review.report.contains("Planned delivery"))
+}
+
 @Test(arguments: ["Claude", "Grok Bot", "Visual Studio Code"])
 func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName(_ app: String) {
     let review = EditorReview(.ready(.web, .paste, rangeOmitted: false, secureInput: false), application: app)

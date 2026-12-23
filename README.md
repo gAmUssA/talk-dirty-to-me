@@ -8,6 +8,8 @@
 
 **Apple silicon · macOS 15 or later.** [Version 0.2.2](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.2.2) is signed with Developer ID and notarized by Apple.
 
+The microphone channel meter, resumable downloads and extra browser check described below are available in [source builds](#build-from-source) after 0.2.2.
+
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
@@ -79,6 +81,10 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 
 </details>
 
+### Choose the right microphone channel
+
+Open **Settings → Dictation → Check Input…** and speak for a few seconds. Pick the channel whose meter follows your voice. The app saves that choice for this microphone, even if another channel is louder. The ten-second check keeps only levels. During dictation, **No signal** means the selected channel sent three seconds of digital silence. Check the channel and mute switch.
+
 ## Teach it a name
 
 Open **Settings → Vocabulary → Try an example**. The preview shows what happens when you save **Kubernetes** with **кубернетес** under **Also match**.
@@ -114,6 +120,8 @@ Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for te
 **We recommend GigaAM Multilingual v2 for mixing English and Russian.** Use the bilingual setup button on **Welcome**, or choose **Select GigaAM** in **AI Models** or the guide’s **Speech** step. **Storage** lists the download first. If it is already installed, selecting it loads the local copy. Choosing a model keeps your text editor and permission choices intact.
 
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). In the [mixed-speech benchmark](docs/BENCHMARKS.md#multilingual-recommendation), selecting **English** raised retention of marked English terms from 85.7% to 90.0%. For Russian-only speech, **Multilingual** made fewer errors.
+
+**Need to pause a model download?** Click **Pause** in Setup or Storage. Reconnect the same drive and choose **Resume** to keep going. If all bytes arrived before an interruption, **Verify** checks the files locally. To free the space, choose **Storage → Discard…** on the unfinished download. Installed models stay in place.
 
 **For Russian coding prompts**, download **GigaAM-Dev** in **Settings → Storage**, then select it in **AI Models**. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Each model is an optional 255.1 MB download. [Compare the GigaAM models](docs/GIGAAM-DEV.md) on the same recordings.
 
@@ -155,7 +163,7 @@ swift run model-tool verify gigaam
 
 Audio stays in memory. History is off by default. When enabled, it stores encrypted text on this Mac with a separate key in Keychain. There’s no iCloud sync, account, telemetry or cloud transcription. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. See [what the app stores](Sources/DictationKit/STATE.md).
 
-Put the cursor in a blank document and choose **Check Editor** from the waveform menu. The panel explains how dictation would reach the cursor or why the check failed, without recording or reading document text. After moving the cursor, choose **Check Again**.
+Put the cursor in a blank document and choose **Check Editor** from the waveform menu. The panel explains how dictation would reach the cursor or why the check failed, without recording or reading document text. If a browser shows a caret before macOS can see the field, the check [waits briefly and tries once more](docs/adr/0070-browser-editor-checks.md). After moving the cursor, choose **Check Again**. Starting dictation always checks the field afresh.
 
 If typing access is missing, choose **Privacy…** in the panel or open **Settings → Privacy** in Talk Dirty to Me. Choose **Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 

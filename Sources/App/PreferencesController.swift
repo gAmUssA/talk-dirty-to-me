@@ -11,6 +11,7 @@ final class PreferencesController {
     private(set) var needsReset = false
     private(set) var login = SMAppService.mainApp.status == .enabled
     private(set) var inputs: [InputDevice] = []
+    let inputCheck = InputCheck()
     private(set) var microphonePermission = Microphone.permission
     var allowsRecording: Bool { microphonePermission == .authorized }
     private(set) var allowsInsertion: Bool
@@ -45,6 +46,15 @@ final class PreferencesController {
 
     func reset() {
         save(Preferences())
+    }
+
+    func chooseChannel(_ number: Int, for uid: String) {
+        guard !needsReset else { return }
+        var next = value
+        do {
+            try next.chooseChannel(number, for: uid)
+            save(next)
+        } catch { issue = error.localizedDescription }
     }
 
     @discardableResult

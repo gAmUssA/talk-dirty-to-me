@@ -2,6 +2,28 @@ import AppKit
 import DictationKit
 import Testing
 
+@MainActor @Test func signalWarningIsLocalToTheActiveRecordingAndAnnouncedOnce() {
+    let feedback = Feedback()
+    var messages: [String] = []
+    feedback.announceInput = { messages.append($0) }
+    let warning = Feedback.silentInput("Test input", channel: 2)
+    #expect(warning == "No signal · Channel 2\nTest input")
+    feedback.update(level: 0, elapsed: 3, inputWarning: warning)
+    #expect(feedback.inputWarning == nil)
+    feedback.beginRecording(.practice)
+    feedback.update(level: 0, elapsed: 3, inputWarning: warning)
+    feedback.update(level: 0, elapsed: 4, inputWarning: warning)
+    #expect(feedback.inputWarning == warning)
+    #expect(messages == [warning])
+    #expect(feedback.target == .practice)
+    feedback.update(level: 0.02, elapsed: 5)
+    #expect(feedback.inputWarning == nil)
+    feedback.update(level: 0, elapsed: 8, inputWarning: warning)
+    #expect(messages == [warning, warning])
+    feedback.present(.processing)
+    #expect(feedback.inputWarning == nil)
+}
+
 @MainActor @Test func recordingTargetAndFinalCountdownUseTheCurrentRequest() {
     let feedback = Feedback()
     var output = DictationOutput()

@@ -73,10 +73,19 @@ final class ForegroundEditor {
     private let system = AXUIElementCreateSystemWide()
 
     func capture() -> FocusResult<AXUIElement> {
-        .checkingSecureInput({ IsSecureEventInputEnabled() }, inspect: inspect)
+        .checkingSecureInput({ IsSecureEventInputEnabled() }, inspect: { inspect($0, missing: nil) })
     }
 
-    private func inspect(_ inputChanged: () -> Bool) -> FocusResult<AXUIElement> {
+    func check() -> BrowserCheck.Reading {
+        var browser: BrowserCheck?
+        let focus = FocusResult<AXUIElement>.checkingSecureInput(
+            { IsSecureEventInputEnabled() }, inspect: { changed in inspect(changed) { browser = $0 } })
+        return (focus, browser)
+    }
+
+    private func inspect(
+        _ inputChanged: () -> Bool, missing: ((BrowserCheck?) -> Void)?
+    ) -> FocusResult<AXUIElement> {
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
         // The timeout on the system element applies only to Accessibility calls from this process.
         guard AXUIElementSetMessagingTimeout(system, 0.10) == .success else { return .unavailable(.inaccessible) }
@@ -95,7 +104,10 @@ final class ForegroundEditor {
             result.confirmsFocus(from: focus.element, to: current.element)
         else { return .unavailable(.changed) }
         guard TextInsertionService.authorized else { return .unavailable(.accessibility) }
-        if case .unavailable(.focus) = result, !ready { return .unavailable(.inaccessible) }
+        if case .unavailable(.focus) = result {
+            guard ready else { return .unavailable(.inaccessible) }
+            missing?(.missingControl(process: process, app: app, systemFocus: current.element))
+        }
         return result
     }
 

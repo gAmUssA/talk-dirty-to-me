@@ -16,9 +16,14 @@ private final class TransferProtocol: URLProtocol {
         }
         let chunk = Data(repeating: 0x6B, count: 524_288)
         let count = url.lastPathComponent == "small" ? 1 : 8
-        let response = URLResponse(
-            url: url, mimeType: "application/octet-stream",
-            expectedContentLength: count * chunk.count, textEncodingName: nil)
+        guard
+            let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Length": String(count * chunk.count)])
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         for _ in 0..<count { client?.urlProtocol(self, didLoad: chunk) }
         client?.urlProtocolDidFinishLoading(self)
@@ -28,15 +33,25 @@ private final class TransferProtocol: URLProtocol {
 }
 
 @Test func asyncDownloadReportsReceivedBytesAtMegabyteBoundaries() async throws {
-    let config = URLSessionConfiguration.ephemeral
-    config.protocolClasses = [TransferProtocol.self]
-    let session = URLSession(configuration: config)
-    defer { session.invalidateAndCancel() }
+    let transport = HTTPSModelTransport(protocols: [TransferProtocol.self])
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer {
+        do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
+    }
+    let directory = try DownloadDirectory(root)
     for size in ["small", "large"] {
         let url = try #require(URL(string: "https://model.invalid/\(size)"))
         let counts = Mutex<[Int64]>([])
-        let delegate = DownloadProgress { value in counts.withLock { $0.append(value) } }
-        let (local, _) = try await session.download(from: url, delegate: delegate)
+        let file = ModelCatalog.File(name: size, bytes: size == "small" ? 524_288 : 4_194_304, sha256: "")
+        let local = root.appending(path: size)
+        let handle = try directory.file(size, size: 0)
+        let transfer = ModelTransfer(asset: .init(url: url, file: file), handle: handle, offset: 0) { value in
+            counts.withLock { $0.append(value) }
+        }
+        try await transport.fetch(transfer)
+        try transfer.finish()
+        try handle.close()
         let bytes = try local.resourceValues(forKeys: [.fileSizeKey]).fileSize
         try FileManager.default.removeItem(at: local)
         let events = counts.withLock { $0 }

@@ -122,12 +122,13 @@ public final class TextInsertionService {
 
     private let clipboard: ClipboardLease
     let foreground: () -> FocusResult<AXUIElement>
+    let checkForeground: () -> BrowserCheck.Reading
     let waitForCaret: @MainActor () async throws -> Void
     private let post: (CGEvent, pid_t) -> Void
 
     public convenience init(pasteboard: NSPasteboard = .general) {
         let editor = ForegroundEditor()
-        self.init(board: pasteboard, foreground: editor.capture)
+        self.init(board: pasteboard, checkForeground: editor.check, foreground: editor.capture)
     }
 
     init(
@@ -135,21 +136,18 @@ public final class TextInsertionService {
         waitForCaret: @escaping @MainActor () async throws -> Void = {
             try await Task.sleep(for: .milliseconds(60))
         },
+        checkForeground: (() -> BrowserCheck.Reading)? = nil,
         foreground: @escaping () -> FocusResult<AXUIElement>
     ) {
         clipboard = ClipboardLease(board: board)
         self.post = post
         self.foreground = foreground
+        self.checkForeground = checkForeground ?? { (foreground(), nil) }
         self.waitForCaret = waitForCaret
     }
 
     public static var authorized: Bool { AXIsProcessTrusted() }
     public var pasteInFlight: Bool { clipboard.inFlight }
-
-    public func inspectEditor(allowPaste: Bool) -> (diagnostic: EditorDiagnostic, application: String?) {
-        let result = Inspection(foreground(), allowPaste: allowPaste)
-        return (result.diagnostic, result.application)
-    }
 
     public func editorStatus(allowPaste: Bool, includingApplication: Bool = false) -> EditorCheck {
         switch foreground() {

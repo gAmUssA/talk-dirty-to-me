@@ -144,6 +144,7 @@ extension EditorIssue {
         switch self {
         case .accessibility: "Typing access needed"
         case .focus: "Couldn’t identify the editor"
+        case .browser: "No focused control in this window"
         case .changed: "Focus changed"
         case .readOnly: "Read-only field"
         case .selection: "No single cursor or selection"
@@ -155,6 +156,7 @@ extension EditorIssue {
         switch self {
         case .accessibility: "Open Privacy and allow this copy of Talk Dirty to Me to type in other apps."
         case .focus: "If the cursor is visible, choose Check Again. Otherwise, click in the text box first."
+        case .browser: "Wait for the page to load, click the text box and choose Check Again before dictating."
         case .changed: "Keep the same field focused and check again."
         case .readOnly: "Choose a field that allows editing."
         case .selection: "Click once to place a single cursor and check again."

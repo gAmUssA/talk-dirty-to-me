@@ -1,7 +1,6 @@
 import AVFoundation
 import CoreAudio
 import Foundation
-import Synchronization
 
 public struct InputDevice: Identifiable, Equatable, Sendable {
     public let id: String
@@ -32,48 +31,21 @@ public struct InputDevice: Identifiable, Equatable, Sendable {
         guard status == noErr, result != kAudioObjectUnknown else { throw DictationError.noMic }
         return result
     }
-}
 
-final class CaptureBuffer: Sendable {
-    private struct State {
-        var samples: [Float] = []
-        var peak: Float = 0
-        var closed = false
-    }
-    private let state = Mutex(State())
-    private let capacity: Int
-    let rate: Double
-
-    init(rate: Double) {
-        self.rate = rate
-        let limit = Int(rate) * AudioClip.maximumSeconds
-        capacity = limit
-        state.withLock { $0.samples.reserveCapacity(limit) }
-    }
-
-    func append(_ samples: UnsafeBufferPointer<Float>) {
-        state.withLock { state in
-            guard !state.closed else { return }
-            let count = min(samples.count, capacity - state.samples.count)
-            guard count > 0 else { return }
-            var power: Float = 0
-            for sample in samples.prefix(count) { power += sample * sample }
-            state.peak = min(1, (power / Float(count)).squareRoot() * 8)
-            state.samples.append(contentsOf: samples.prefix(count))
+    static func device(_ audioID: AudioDeviceID) throws -> Self {
+        func property(_ selector: AudioObjectPropertySelector) throws -> String {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain)
+            var value: Unmanaged<CFString>?
+            var size = UInt32(MemoryLayout.size(ofValue: value))
+            let status = AudioObjectGetPropertyData(audioID, &address, 0, nil, &size, &value)
+            guard status == noErr, let value else { throw DictationError.noMic }
+            return value.takeRetainedValue() as String
         }
-    }
-
-    var level: Float { state.withLock { $0.peak } }
-    var full: Bool { state.withLock { $0.samples.count >= capacity } }
-
-    func finish() -> [Float] {
-        state.withLock { state in
-            state.closed = true
-            state.peak = 0
-            let samples = state.samples
-            state.samples = []
-            return samples
-        }
+        let uid = try property(kAudioDevicePropertyDeviceUID)
+        guard !uid.isEmpty else { throw DictationError.noMic }
+        return try Self(id: uid, name: property(kAudioObjectPropertyName))
     }
 }
 
@@ -89,10 +61,26 @@ public struct Recording: Sendable {
 
 @MainActor
 public final class Microphone {
-    private var active: (engine: AVAudioEngine, buffer: CaptureBuffer)?
+    private struct Active {
+        let engine: AVAudioEngine
+        let buffer: CaptureBuffer
+        let id: AudioDeviceID
+        let device: InputDevice
+
+        var connected: Bool { engine.isRunning && engine.inputNode.auAudioUnit.deviceID == id }
+    }
+
+    private var active: Active?
     public var level: Float { active?.buffer.level ?? 0 }
     public var full: Bool { active?.buffer.full ?? false }
-    public var isRunning: Bool { active?.engine.isRunning ?? false }
+    public var isRunning: Bool { active?.connected == true }
+    public var levels: [Float] { active?.buffer.levels ?? [] }
+    public var channel: Int? { active?.buffer.channel }
+    public var device: InputDevice? { active?.device }
+    public var signal: InputSignal {
+        guard let active, active.connected else { return .disconnected }
+        return active.buffer.signal()
+    }
 
     public init() {}
 
@@ -119,7 +107,15 @@ public final class Microphone {
         }
     }
 
-    public func start(device: String?) throws {
+    public func start(device: String?, channelFor: (String) -> Int = { _ in 1 }) throws {
+        try open(device: device) { channelFor($0) }
+    }
+
+    public func check(device: String?) throws {
+        try open(device: device) { _ in nil }
+    }
+
+    private func open(device: String?, selection: (String) -> Int?) throws {
         guard active == nil else { throw DictationError.busy }
         guard Self.permission == .authorized else { throw DictationError.noMic }
         let engine = AVAudioEngine()
@@ -127,18 +123,25 @@ public final class Microphone {
         if let device {
             try node.auAudioUnit.setDeviceID(InputDevice.audioID(for: device))
         }
+        let audioID = node.auAudioUnit.deviceID
+        let source = try InputDevice.device(audioID)
+        guard device == nil || source.id == device else { throw DictationError.noMic }
         let format = node.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.sampleRate <= 384_000, format.channelCount > 0,
             !format.isInterleaved, format.commonFormat == .pcmFormatFloat32
         else {
             throw DictationError.noMic
         }
-        let buffer = CaptureBuffer(rate: format.sampleRate)
+        let count = Int(format.channelCount)
+        let channel = selection(source.id)
+        if let channel, !(1...count).contains(channel) { throw DictationError.channelUnavailable }
+        let buffer = CaptureBuffer(rate: format.sampleRate, count: count, channel: channel)
         try Self.tap(node, format: format, into: buffer)
         do {
             engine.prepare()
             try engine.start()
-            active = (engine, buffer)
+            guard node.auAudioUnit.deviceID == audioID else { throw DictationError.noMic }
+            active = Active(engine: engine, buffer: buffer, id: audioID, device: source)
         } catch {
             node.removeTap(onBus: 0)
             engine.stop()
@@ -153,13 +156,11 @@ public final class Microphone {
     ) throws {
         if #available(macOS 27, *) {
             try node.installAudioTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                guard case .float(let samples) = buffer.channelData(0) else { return }
-                samples.withUnsafeBufferPointer { output.append($0) }
+                output.receive(buffer)
             }
         } else {
             node.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
-                guard let data = buffer.floatChannelData else { return }
-                output.append(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
+                output.receive(buffer)
             }
         }
     }
@@ -167,8 +168,11 @@ public final class Microphone {
     public func stop() -> Recording? {
         guard let active else { return nil }
         self.active = nil
+        let valid = active.connected && active.buffer.channel != nil
+        let samples = active.buffer.finish()
         active.engine.inputNode.removeTap(onBus: 0)
         active.engine.stop()
-        return Recording(samples: active.buffer.finish(), rate: active.buffer.rate)
+        guard valid, !samples.isEmpty else { return nil }
+        return Recording(samples: samples, rate: active.buffer.rate)
     }
 }

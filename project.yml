@@ -115,6 +115,8 @@ targets:
       - Sources/Bench/Options.swift
       - Sources/Bench/Measure.swift
       - Sources/Bench/Fixtures.swift
+      - Sources/Bench/NoiseFixtures.swift
+      - Sources/Bench/DeliveryProbe.swift
       - Sources/Bench/FeedbackProbe.swift
     settings:
       base:

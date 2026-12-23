@@ -8,6 +8,7 @@ final class ModelLibrary {
     private(set) var manager: ModelManager?
     private(set) var engines: LocalEngines?
     private(set) var states: [ModelID: ModelStore.Availability] = [:]
+    private(set) var downloads: [PartialDownload] = []
     private(set) var apple: [SpeechEngine: EngineReadiness] = [:]
     private(set) var intelligence = AppleEngines.intelligence
     private(set) var connected = false
@@ -59,12 +60,12 @@ final class ModelLibrary {
         connected = false
         pendingDrive = nil
         states = [:]
+        downloads = []
         failedLoad = nil
     }
 
-    @concurrent private static func inspect(_ store: ModelStore) async -> [ModelID: ModelStore.Availability]? {
-        guard ModelLocation.available(store.root) else { return nil }
-        return Dictionary(uniqueKeysWithValues: ModelID.allCases.map { ($0, store.availability($0)) })
+    func paused(_ model: ModelID) -> PartialDownload? {
+        downloads.first { $0.model == model && $0.current }
     }
 
     func refreshLocal(checkDrive: Bool = false) async {
@@ -77,10 +78,12 @@ final class ModelLibrary {
         scan?.cancel()
         scan = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            let result = await Self.inspect(store)
+            let result = await Inventory.inspect(store)
             guard let self, !Task.isCancelled else { return }
             connected = result != nil
-            states = result ?? [:]
+            states = result?.states ?? [:]
+            downloads = result?.downloads ?? []
+            if let message = result?.issue { issue = message }
             checking = false
             scan = nil
         }
@@ -118,6 +121,7 @@ final class ModelLibrary {
         case .installed: return "Ready"
         case .inaccessible: return "Folder access required"
         case .damaged: return "Reinstall model"
+        case .missing where paused(model) != nil: return "Download paused"
         default: return "Download required"
         }
     }
@@ -175,12 +179,13 @@ final class ModelLibrary {
         guard !modifying, let manager, connected, states[model] == .missing else { return }
         downloadID += 1
         let token = downloadID
+        let partial = paused(model)
         transferring = model
-        progress = 0
+        progress = min(0.999, Double(partial?.bytes ?? 0) / Double(manager.store.catalog.bytes(model)))
         issue = nil
         transfer = Task {
             do {
-                try await manager.install(model) { [weak owner = self] value in
+                try await manager.install(model, resuming: partial) { [weak owner = self] value in
                     Task { @MainActor [weak owner] in
                         guard let owner, owner.transferring == model, owner.downloadID == token else { return }
                         owner.progress = max(owner.progress, value)
@@ -204,6 +209,16 @@ final class ModelLibrary {
                 if !Task.isCancelled { issue = error.localizedDescription }
             }
             await refreshApple()
+            await finishTransfer(preferences)
+        }
+    }
+
+    func discard(_ partial: PartialDownload, preferences: Preferences) {
+        guard !modifying, let manager, connected, downloads.contains(partial) else { return }
+        removing = partial.model
+        issue = nil
+        transfer = Task {
+            do { try await manager.discard(partial) } catch { issue = error.localizedDescription }
             await finishTransfer(preferences)
         }
     }
@@ -257,7 +272,27 @@ final class ModelLibrary {
     }
 
     func waitForUnload() async {
-        if transferring != nil { await transfer?.value }
+        if transferring != nil || removing != nil { await transfer?.value }
         await retirement?.value
+    }
+}
+
+private struct Inventory: Sendable {
+    let states: [ModelID: ModelStore.Availability]
+    let downloads: [PartialDownload]
+    var issue: String?
+
+    @concurrent static func inspect(_ store: ModelStore) async -> Inventory? {
+        guard ModelLocation.available(store.root) else { return nil }
+        let states = Dictionary(uniqueKeysWithValues: ModelID.allCases.map { ($0, store.availability($0)) })
+        do {
+            var invalid = Set<ModelID>()
+            let downloads = try store.partialDownloads { model, _ in invalid.insert(model) }
+            let names = invalid.map(\.name).sorted().joined(separator: ", ")
+            let issue = invalid.isEmpty ? nil : "Check the unfinished files for \(names) in your model folder."
+            return Inventory(states: states, downloads: downloads, issue: issue)
+        } catch {
+            return Inventory(states: states, downloads: [], issue: error.localizedDescription)
+        }
     }
 }

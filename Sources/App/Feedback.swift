@@ -55,10 +55,12 @@ final class Feedback {
     private(set) var display: Display = .hidden
     private(set) var levels = Array(repeating: Float.zero, count: barCount)
     private(set) var elapsed = 0
+    private(set) var inputWarning: String?
     private(set) var target: RecordingTarget?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored var changed: ((Display) -> Void)?
     @ObservationIgnored var timeWarning: ((Int) -> Void)?
+    @ObservationIgnored var announceInput: ((String) -> Void)?
 
     var timer: String { String(format: "%d:%02d", elapsed / 60, elapsed % 60) }
 
@@ -72,8 +74,28 @@ final class Feedback {
         present(.recording)
     }
 
-    func update(level: Float, elapsed: Int) {
+    func update(_ microphone: Microphone, elapsed: Int) -> String? {
+        let signal = microphone.signal
+        let source = microphone.device?.name ?? "Microphone"
+        if signal == .disconnected || signal == .stalled {
+            let detail = signal == .stalled ? "stopped sending audio" : "disconnected"
+            return "\(source) \(detail). Check Input in Dictation settings."
+        }
+        let warning = signal == .silent ? Self.silentInput(source, channel: microphone.channel ?? 1) : nil
+        update(level: microphone.level, elapsed: elapsed, inputWarning: warning)
+        return nil
+    }
+
+    static func silentInput(_ name: String, channel: Int) -> String {
+        "No signal · Channel \(channel)\n\(name)"
+    }
+
+    func update(level: Float, elapsed: Int, inputWarning: String? = nil) {
         guard display == .recording else { return }
+        if self.inputWarning != inputWarning {
+            self.inputWarning = inputWarning
+            if let inputWarning { announceInput?(inputWarning) }
+        }
         levels.removeFirst()
         levels.append(level.isFinite ? min(1, max(0, level)) : 0)
         let warningVisible = remaining != nil
@@ -130,6 +152,7 @@ final class Feedback {
         expiry = nil
         if value != .recording {
             target = nil
+            inputWarning = nil
             elapsed = 0
             levels = Array(repeating: .zero, count: Self.barCount)
         }

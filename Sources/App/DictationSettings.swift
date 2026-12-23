@@ -43,6 +43,7 @@ struct DictationSettings: View {
 
 struct InputPicker: View {
     let preferences: PreferencesController
+    @State private var checking = false
 
     var body: some View {
         Picker("Microphone", selection: preferences.binding(\.microphone)) {
@@ -54,6 +55,27 @@ struct InputPicker: View {
             ForEach(preferences.inputs) { Text($0.name).tag(Optional($0.id)) }
         }
         .disabled(!preferences.allowsRecording)
+        if preferences.allowsRecording {
+            HStack {
+                Button("Check Input…") {
+                    preferences.inputCheck.begin(device: preferences.value.microphone)
+                    checking = true
+                }
+                .accessibilityIdentifier("input.check")
+                .popover(isPresented: $checking) {
+                    InputCheckView(preferences: preferences)
+                }
+                .onChange(of: checking) { _, visible in
+                    if !visible { preferences.inputCheck.clear() }
+                }
+                .onDisappear { preferences.inputCheck.clear() }
+                if let uid = preferences.value.microphone {
+                    Text("Channel \(preferences.value.channel(for: uid))").foregroundStyle(.secondary)
+                } else {
+                    Text("Check levels and choose a channel").foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }
 

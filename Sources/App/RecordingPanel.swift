@@ -29,6 +29,7 @@ final class RecordingPanel: NSPanel {
         feedback.timeWarning = { [weak self] seconds in
             self?.announce("\(seconds) seconds of recording left.")
         }
+        feedback.announceInput = { [weak self] in self?.announce($0) }
     }
 
     func show(_ display: Feedback.Display) {
@@ -156,7 +157,16 @@ struct RecordingCapsule: View {
                         .help(target.label)
                         .accessibilityIdentifier("recording.destination")
                 }
-                if reduceMotion {
+                if let warning = feedback.inputWarning {
+                    Label(warning, systemImage: "mic.slash.fill")
+                        .font(.caption.weight(.medium))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .frame(height: 29)
+                        .help(warning)
+                        .accessibilityIdentifier("recording.inputWarning")
+                } else if reduceMotion {
                     stationaryMeter
                 } else {
                     meter
