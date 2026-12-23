@@ -1,11 +1,11 @@
 ---
 # talk-dirty-to-me-s5uo
 title: Improve editor, input and model transfer reliability
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T19:08:20Z
+updated_at: 2026-12-23T19:09:22Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -15,7 +15,7 @@ Apply the Skyfall review without changing recognition defaults. Keep all editor 
 - [x] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
 - [x] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
 - [x] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
-- [ ] Verify the complete app, docs and release readiness.
+- [x] Verify the complete app, docs and release readiness.
 
 ## Scope and proof
 
@@ -86,3 +86,14 @@ A disposable browser started directly reported no Launch Services date. The old 
 The isolated launch test failed with the required date restored. A fresh Swift test process also exposed an ordering issue in the test fixture. Reuse the native host’s AppKit setup before resolving its PID. Both identity and delivery regressions then passed in eight separate processes. All 94 native preview tests and the preview disk checks passed. [Browser checks and limitations](../docs/VALIDATION.md#local-checks-on-2026-12-23) include the offline Chrome profile and two aborted repeats.
 
 The release notes preview showed three consecutive Added headings for this work. Combined the unsent entries in one minor change fragment so the installer notes list each feature once.
+
+## Summary of Changes
+
+- Restricted the new browser wait to Check Editor and preserved fresh destination checks for every recording. Recorded the rollout and test matrix in ADR 0070.
+- Added explicit channel selection per input, a ten-second level check, a digital silence warning and stopped-stream detection in ADR 0071.
+- Added validated resumable transfers and discard on the selected drive in ADR 0072. Existing complete models and the default location remain unchanged.
+- Added repeatable noisy fixtures and an isolated delivery benchmark in ADR 0073. The comparisons cover 8,100 recognition attempts and 2,100 confirmed deliveries. Retained the current recognizer choices and pause behavior.
+
+Final local verification on the application sources at aa3750d passed `make integration-test dmg DISTRIBUTION=preview` (94 native tests) and `make verify check-package check-release DISTRIBUTION=stable` (197 core, 96 native, 187 script checks). Both local disk images passed checksum and image verification. `npm test` in Tests/Site passed 14 tests. Release notes assembly found two pending fragments and listed each section once. No skips. Native hosts still logged a nonfatal App Intents service connection message.
+
+Isolated browser tests did not send text. Hardware multichannel capture, drive removal during live I/O, and real-world delivery in additional browsers remain manual checks. No new speech engine, dependency, automatic microphone switch or broader paste permission.
