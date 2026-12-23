@@ -72,6 +72,7 @@ public struct AudioClip: Sendable {
 
 public enum DictationError: LocalizedError, Equatable {
     case invalidAudio, tooLong, silence, unavailable, missingSpeech, languageUnavailable, busy, noMic
+    case channelUnavailable
     public var errorDescription: String? {
         switch self {
         case .invalidAudio: "No usable audio. Check the microphone and try again."
@@ -82,6 +83,7 @@ public enum DictationError: LocalizedError, Equatable {
         case .languageUnavailable: "This language is unavailable on this Mac. Choose a multilingual model."
         case .busy: "The model is still finishing a previous request. Try again."
         case .noMic: "The selected microphone is unavailable. Choose another input."
+        case .channelUnavailable: "The saved channel is unavailable. Choose Check Input in Dictation settings."
         }
     }
 }

@@ -5,14 +5,14 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T17:51:16Z
+updated_at: 2026-12-23T17:59:25Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
 
 - [x] Diagnose the native test session and map app, state and verification boundaries.
 - [x] Recover missing browser accessibility in explicit checks without retargeting a recording. Record the editor ADR and test it.
-- [ ] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
+- [x] Add an input channel check, choice and in-recording silence warnings. Record the audio ADR and test them.
 - [ ] Resume verified model transfers on the chosen volume. Record the transfer ADR and test failure and recovery.
 - [ ] Add repeatable background-noise and delivery measurements. Keep the existing recognition policy.
 - [ ] Verify the complete app, docs and release readiness.
@@ -30,3 +30,7 @@ The login session was locked with Accessibility granted. Native key-window check
 ## Editor
 
 [ADR 0070](../docs/adr/0070-browser-editor-checks.md) confines the new wait to Check Editor. The diagnostic returns no writable target. The 27 selected Swift tests passed with warnings as errors, including changed windows, failed links, late ranges, cancellation and protected targets. All 86 native integration tests passed with no skips. The App Intents service logged a connection error in the test host without failing tests. Live checks need an unlocked desktop.
+
+## Microphone
+
+[ADR 0071](../docs/adr/0071-microphone-channels.md) and the preference contract document the per-device selection. Both AVAudio tap interfaces passed stereo routing and probe-only tests. The 25 focused Swift tests and 87 native integration tests passed. The live Core Audio default input UID resolved back to the same device five times without recording audio. A physical multi-input microphone was not exercised.

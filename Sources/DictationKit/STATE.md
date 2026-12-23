@@ -4,7 +4,7 @@ The application stores configuration and model files. It keeps microphone sample
 
 ## Schema compatibility
 
-[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles and revision 8 for a selected or saved GigaAM-Dev model. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model and revision 9 for a nondefault microphone channel. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
 
 ### Preferences
 
@@ -27,6 +27,7 @@ The `preferences` object has these required keys except where marked optional.
 | vocabulary | optional object with enabled and entries | absent (off) |
 | profiles | optional array of named speech, language and style combinations | absent |
 | microphone | optional string containing an audio device UID | system default |
+| microphoneChannels | optional nonempty map of nonempty Core Audio UIDs to one-based UInt32 channel numbers greater than 1 | channel 1 |
 | fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
 | holdToTalk, sounds, onboardingComplete | Boolean | false |
 
@@ -47,6 +48,8 @@ Before a downgrade remove features unsupported by the older version, starting wi
 Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` to true. It records tour completion independently of permission, drive or model readiness. Closing the window leaves the flag unchanged. Step navigation, the initial drive check, shortcut rehearsal and practice output are transient. See [ADR 0031](../../docs/adr/0031-first-run-guide.md), [ADR 0032](../../docs/adr/0032-practice-destination.md) and [ADR 0033](../../docs/adr/0033-first-volume-check.md).
 
 Keep the record until reset or removal. Microphone and Accessibility consent, system model status and login item state always come from macOS.
+
+[Check Input](../../docs/adr/0071-microphone-channels.md) saves only an explicit channel choice. A choice applies to the resolved device even when it is the system default. It survives disconnection. Choosing channel 1 removes that entry. Removing the last entry restores the earlier applicable revision. Check the actual channel count when the device opens and refuse a missing saved channel. Reset removes all choices. Older readers reject revision 9. Neither level readings nor device names are persisted.
 
 ### Dictation history
 
