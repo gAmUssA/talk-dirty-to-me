@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:31:10Z
+updated_at: 2026-12-23T18:37:08Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -54,3 +54,7 @@ Pressed the channel 2 and channel 1 buttons in a hosted settings window with con
 [ADR 0073](../docs/adr/0073-delivery-and-noise-benchmarks.md) documents the benchmark boundaries. Rebuilding the two 10 dB controls on the same machine produced 202 identical files. Three passes of 100 clips × three conditions × three decoders agreed on edits and retained terms. The [full results](../docs/BENCHMARKS.md#background-noise-and-delivery) keep synthetic and human results separate. Retained the current pause detector and all defaults.
 
 A covered two-field AppKit window handles the release-to-confirmation trial. The aggregate report separates misses, duplicates, wrong targets and unconfirmed writes. A locked console rejected the run with no measurements. In an isolated source copy, removing the window identity, channel selection, range checking and wrong-target guards made all four regression tests fail. The original sources passed the same four tests. Preview passed 93 native tests and the mounted image checks.
+
+## Review and regression tests
+
+A browser diagnostic can wait twice when a field appears late and still needs a caret. Recheck the original process and window after that last wait. The regression failed before the change and passed in the 27-test follow-up run.

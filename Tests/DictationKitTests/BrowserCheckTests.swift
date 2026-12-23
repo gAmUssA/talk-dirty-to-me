@@ -63,6 +63,7 @@ private final class BrowserSamples {
     var cause: EditorIssue?
     var waits = 0
     var afterWait: (() -> Void)?
+    var afterCaret: (() -> Void)?
     var reads = 0
     var browser: BrowserCheck {
         BrowserCheck(
@@ -76,7 +77,10 @@ private final class BrowserSamples {
     lazy var service = TextInsertionService(
         board: samples.board,
         post: { _, _ in Issue.record("Diagnostics must never post events") },
-        waitForCaret: { [unowned self] in samples.waits += 1 },
+        waitForCaret: { [unowned self] in
+            samples.waits += 1
+            afterCaret?()
+        },
         checkForeground: { [unowned self] in
             reads += 1
             return (samples.service.foreground(), browser)
@@ -126,6 +130,18 @@ private final class BrowserSamples {
     #expect(session.service.capture().plan(allowPaste: true) == .copyOnly)
     #expect(session.reads == 2 * (outcomes.count + 1))
     #expect(samples.board.changeCount == initial)
+}
+
+@Test @MainActor func browserChecksRevalidateTheOriginalProcessAfterALateCaret() async throws {
+    let session = BrowserSamples()
+    defer { session.samples.board.releaseGlobally() }
+    session.afterCaret = { [unowned session] in session.sameWindow = false }
+    let outcome = try await session.diagnose([
+        .unavailable(.focus), session.samples.reading(web: true),
+        session.samples.reading(range: CFRange(), web: true)
+    ])
+    #expect(outcome == .unavailable(.changed))
+    #expect(session.samples.waits == 1 && session.waits == 1)
 }
 
 @Test @MainActor func browserReadinessStopsOnChangedWindowsProtectionAndCancellation() async throws {

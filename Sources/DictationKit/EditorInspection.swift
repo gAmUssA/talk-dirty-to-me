@@ -79,8 +79,10 @@ extension TextInsertionService {
         guard editor.state.pid == browser.pid, editor.window == browser.window, browser.isCurrent()
         else { return .unavailable(.changed) }
         guard !editor.secureInputActive else { return .unverifiedSecureInput(.signalChanged) }
-        if case .awaitingCaret = current.focus { return await settle(editor) }
-        return current.focus
+        guard case .awaitingCaret = current.focus else { return current.focus }
+        let resolved = await settle(editor)
+        if case .found = resolved, !browser.isCurrent() { return .unavailable(.changed) }
+        return resolved
     }
 
     private func inspect(
