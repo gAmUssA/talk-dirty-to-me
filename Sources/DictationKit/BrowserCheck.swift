@@ -25,22 +25,31 @@ struct BrowserCheck {
     static func missingControl(
         process: NSRunningApplication, app: AXUIElement, systemFocus: AXUIElement?
     ) -> Self? {
-        guard supports(process.bundleIdentifier), !IsSecureEventInputEnabled(),
-            let launch = process.launchDate, NSWorkspace.shared.frontmostApplication == process
-        else { return nil }
         let pid = process.processIdentifier
+        let launch = process.launchDate
+        func current() -> Bool {
+            sameLaunch(process, pid: pid, date: launch, front: NSWorkspace.shared.frontmostApplication)
+        }
+        guard supports(process.bundleIdentifier), !IsSecureEventInputEnabled(), current() else { return nil }
         let reader = EditorFocus.live(pid: pid)
         guard let window = reader.emptyWindow(application: app, systemFocus: systemFocus) else { return nil }
         return Self(
             pid: pid, window: window,
             isCurrent: {
-                guard TextInsertionService.authorized, !process.isTerminated, process.launchDate == launch,
-                    NSWorkspace.shared.frontmostApplication == process,
+                guard TextInsertionService.authorized, current(),
                     case .reported(window) = reader.link(app, kAXFocusedWindowAttribute)
                 else { return false }
                 return true
             },
             wait: { await BrowserNotifications.wait(pid: pid, app: app) })
+    }
+
+    static func sameLaunch(
+        _ process: NSRunningApplication, pid: pid_t, date: Date?, front: NSRunningApplication?
+    ) -> Bool {
+        // Direct launches lack a Launch Services date. Compare the running applications even when both dates exist.
+        guard let front, front == process, !process.isTerminated, !front.isTerminated else { return false }
+        return pid > 0 && front.processIdentifier == pid && front.launchDate == date
     }
 }
 

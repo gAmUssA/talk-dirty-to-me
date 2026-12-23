@@ -4,6 +4,19 @@ import Testing
 
 @testable import DictationKit
 
+@Test @MainActor func browserIdentityRequiresTheOriginalAppEvenWithoutALaunchDate() throws {
+    let original = LocalEditor.owner
+    let pid = original.processIdentifier
+    let same = try #require(NSRunningApplication(processIdentifier: pid))
+    let date = original.launchDate
+    #expect(BrowserCheck.sameLaunch(original, pid: pid, date: date, front: same))
+    #expect(!BrowserCheck.sameLaunch(original, pid: -1, date: date, front: same))
+    #expect(!BrowserCheck.sameLaunch(original, pid: pid + 1, date: date, front: same))
+    #expect(!BrowserCheck.sameLaunch(original, pid: pid, date: date, front: nil))
+    let changed = date?.addingTimeInterval(1) ?? Date(timeIntervalSince1970: 1)
+    #expect(!BrowserCheck.sameLaunch(original, pid: pid, date: changed, front: same))
+}
+
 @Test @MainActor func browserReadinessHostsDoNotExpandPasteAuthority() {
     for id in ["com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser"] {
         #expect(BrowserCheck.supports(id))

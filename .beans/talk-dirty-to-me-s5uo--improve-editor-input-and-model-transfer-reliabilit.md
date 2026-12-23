@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T19:05:01Z
+updated_at: 2026-12-23T19:06:35Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -78,3 +78,9 @@ Checked the actual panel with a long input name and the final countdown. The ori
 The previous key-window prerequisite rejected command-line runs even when both local fields were accessible. Require the local first responder and a unique Accessibility identifier for each test field. The regression failed with the earlier guard. A second mutation without the identifier wrote to an unrelated fixture in the same process. Restoring the guard kept it empty. No changes to the app's destination selection or paste rules.
 
 The stable verification passed 196 core tests, 96 native tests and 187 script checks. With outbound IP blocked, three passes of 100 generated clips on all seven open models confirmed exactly 2,100 single insertions. All 21 field-switch controls stopped a write. See the [stage timings](../docs/BENCHMARKS.md#confirmed-insertion) and [benchmark boundaries](../docs/adr/0073-delivery-and-noise-benchmarks.md).
+
+## Browser identity on direct launches
+
+A disposable browser started directly reported no Launch Services date. The old prerequisite disabled the explicit diagnostic wait for that process. Require the same running application instance, positive PID, unchanged optional date and original window. Only the diagnostic can use the result. A missing date alone never implies a match.
+
+The isolated launch test failed with the required date restored. A fresh Swift test process also exposed an ordering issue in the test fixture. Reuse the native host’s AppKit setup before resolving its PID. Both identity and delivery regressions then passed in eight separate processes. All 94 native preview tests and the preview disk checks passed. [Browser checks and limitations](../docs/VALIDATION.md#local-checks-on-2026-12-23) include the offline Chrome profile and two aborted repeats.

@@ -12,7 +12,7 @@ private final class UnresponsiveTextView: NSTextView {
 
 @MainActor
 final class LocalEditor {
-    private static let owner: NSRunningApplication = {
+    static let owner: NSRunningApplication = {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
         application.finishLaunching()

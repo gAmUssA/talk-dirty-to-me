@@ -14,7 +14,7 @@ A browser can draw a caret before it publishes a focused control to Accessibilit
 
 ## Decision
 
-Only an explicit Check Editor can wait for a missing control. Require an exact browser or renderer bundle ID, the same running process and launch, the frontmost app and its focused window. All three focus links must be empty or point to the app or window. Failed reads, protected targets and Secure Input cannot initiate this wait.
+Only an explicit Check Editor can wait for a missing control. Require an exact browser or renderer bundle ID, the same running process and launch, the frontmost app and its focused window. Compare [running application instances](https://developer.apple.com/documentation/appkit/nsrunningapplication/processidentifier) and require the original PID. The [launch date](https://developer.apple.com/documentation/appkit/nsrunningapplication/launchdate) must also stay the same, including when it is absent on both reads for a directly launched browser. All three focus links must be empty or point to the app or window. Failed reads, protected targets and Secure Input cannot initiate this wait.
 
 Request the app role and listen to that process for focus or window changes, with one 300 ms timeout for a missing notification. Cancel on activation or window changes. Reread through the full inspection path and check the window and process again. A late field can use the usual bounded caret check. Return only a diagnostic and local app label.
 
