@@ -36,7 +36,9 @@ public struct PartialDownload: Sendable, Identifiable, Equatable {
 }
 
 extension ModelStore {
-    public func partialDownloads() throws -> [PartialDownload] {
+    public func partialDownloads(
+        onInvalid: (ModelID, String) throws -> Void = { _, _ in throw StorageError.invalidPartial }
+    ) throws -> [PartialDownload] {
         let directory = try DownloadDirectory(root)
         let names = try directory.entries().filter { $0.hasPrefix(".tdtm-partial-schema_version-1-") }
         guard !names.isEmpty else { return [] }
@@ -48,14 +50,19 @@ extension ModelStore {
             for name in names where name.hasPrefix(prefix) {
                 guard name.dropFirst(prefix.count).wholeMatch(of: /[a-f0-9]{64}/) != nil else { continue }
                 let current = name == PartialDownload.name(model, location: location, assets: assets)
-                let folder = try directory.subdirectory(name, create: false)
-                let sizes = try PartialDownload.sizes(in: folder, files: current ? assets.map(\.file) : nil)
-                items.append(
-                    .init(
-                        id: name, model: model, bytes: sizes.values.reduce(0, +),
-                        current: current, number: folder.number))
+                do {
+                    let folder = try directory.subdirectory(name, create: false)
+                    let sizes = try PartialDownload.sizes(in: folder, files: current ? assets.map(\.file) : nil)
+                    items.append(
+                        .init(
+                            id: name, model: model, bytes: sizes.values.reduce(0, +),
+                            current: current, number: folder.number))
+                } catch StorageError.invalidPartial {
+                    try onInvalid(model, name)
+                }
             }
         }
+        try directory.requireCurrent()
         return items.sorted { $0.id < $1.id }
     }
 }

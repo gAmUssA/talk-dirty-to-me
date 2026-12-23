@@ -286,7 +286,11 @@ private struct Inventory: Sendable {
         guard ModelLocation.available(store.root) else { return nil }
         let states = Dictionary(uniqueKeysWithValues: ModelID.allCases.map { ($0, store.availability($0)) })
         do {
-            return Inventory(states: states, downloads: try store.partialDownloads())
+            var invalid = Set<ModelID>()
+            let downloads = try store.partialDownloads { model, _ in invalid.insert(model) }
+            let names = invalid.map(\.name).sorted().joined(separator: ", ")
+            let issue = invalid.isEmpty ? nil : "Check the unfinished files for \(names) in your model folder."
+            return Inventory(states: states, downloads: downloads, issue: issue)
         } catch {
             return Inventory(states: states, downloads: [], issue: error.localizedDescription)
         }

@@ -244,7 +244,10 @@ public actor ModelManager {
     public func discard(_ download: PartialDownload) throws {
         guard !active.contains(download.model) else { throw StorageError.conflict }
         let root = try DownloadDirectory(store.root, exclusive: true)
-        guard try store.partialDownloads().contains(download) else { throw StorageError.conflict }
+        let inventory = try store.partialDownloads { _, id in
+            if id == download.id { throw StorageError.invalidPartial }
+        }
+        guard inventory.contains(download) else { throw StorageError.conflict }
         let folder = try root.subdirectory(download.id, create: false)
         guard folder.number == download.number else { throw StorageError.conflict }
         try root.discard(folder)

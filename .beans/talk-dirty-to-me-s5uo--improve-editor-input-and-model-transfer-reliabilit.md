@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T18:37:08Z
+updated_at: 2026-12-23T18:37:09Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -60,3 +60,5 @@ A covered two-field AppKit window handles the release-to-confirmation trial. The
 A browser diagnostic can wait twice when a field appears late and still needs a caret. Recheck the original process and window after that last wait. The regression failed before the change and passed in the 27-test follow-up run.
 
 Stopping capture now rejects stalled input even when the next meter update has not run. A controlled past timestamp reproduced a stale recording before the fix. A connected stream of zero samples still reaches the ordinary speech check.
+
+One malformed partial used to prevent a different validated partial from being discarded. The new test failed on that case. Report the damaged model, preserve its files and allow other validated downloads to resume or be discarded. Rechecked both controls in a hosted Storage window. In a separate two-process test on the external drive, one process saved 21,023,837 bytes. A second found the same offset and reverified all 255,076,352 bytes. Removed only the disposable test folder.

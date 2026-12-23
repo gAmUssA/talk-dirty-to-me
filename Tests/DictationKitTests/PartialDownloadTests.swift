@@ -265,6 +265,28 @@ private struct DownloadFixture {
     #expect(try Data(contentsOf: target) == Data("a".utf8))
 }
 
+@Test func downloadDamageDoesNotPreventDiscardingOtherVerifiedPartials() async throws {
+    let fixture = try DownloadFixture()
+    defer { fixture.close() }
+    let broken = try await fixture.partial()
+    let manager = ModelManager(store: fixture.store, transport: StubServer.interrupt)
+    await #expect(throws: URLError.self) { try await manager.install(.gigaamDev) }
+    let valid = try #require(fixture.store.partialDownloads().first { $0.model == .gigaamDev })
+    let invalid = fixture.file(broken)
+    try Data("unexpected".utf8).write(to: invalid)
+    #expect(throws: StorageError.invalidPartial) { try fixture.store.partialDownloads() }
+    var issues = [ModelID]()
+    let usable = try fixture.store.partialDownloads { model, id in
+        #expect(id == broken.id)
+        issues.append(model)
+    }
+    #expect(issues == [.gigaam] && usable == [valid])
+    await #expect(throws: StorageError.invalidPartial) { try await manager.discard(broken) }
+    try await manager.discard(valid)
+    #expect(!FileManager.default.fileExists(atPath: fixture.file(valid).path))
+    #expect(try Data(contentsOf: invalid) == Data("unexpected".utf8))
+}
+
 @Test func downloadPinsFullRevisionsAndDigestsAndPreservesEarlierInstalls() async throws {
     let fixture = try DownloadFixture()
     defer { fixture.close() }
