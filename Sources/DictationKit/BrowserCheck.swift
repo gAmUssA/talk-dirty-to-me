@@ -46,7 +46,9 @@ struct BrowserCheck {
 
 extension EditorFocus {
     func emptyWindow(application: Element, systemFocus: Element?) -> Element? {
-        guard case .reported(let window?) = link(application, kAXFocusedWindowAttribute), belongsToApp(window)
+        guard case .reported(let window?) = link(application, kAXFocusedWindowAttribute),
+            window != application, belongsToApp(window),
+            let metadata = read(window), metadata.role == kAXWindowRole, !metadata.secure
         else { return nil }
         func empty(_ focus: Element?) -> Bool { focus == nil || focus == application || focus == window }
         guard empty(systemFocus),

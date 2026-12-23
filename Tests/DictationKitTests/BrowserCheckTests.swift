@@ -25,9 +25,10 @@ import Testing
             if key == kAXFocusedWindowAttribute { return active }
             return id == 1 ? app : container
         },
-        read: { _ in
-            Issue.record("No control to inspect")
-            return nil
+        read: { id in
+            if id == 5 { return nil }
+            return ControlSnapshot(
+                role: id == 3 ? kAXApplicationRole : kAXWindowRole, subrole: nil, protected: id == 4, parent: nil)
         },
         selection: { _, _ in
             Issue.record("Unexpected range read")
@@ -47,7 +48,9 @@ import Testing
         #expect(check() == nil)
         container = .reported(nil)
     }
-    for invalid in [FocusLink<Int>.failed, .reported(nil), .reported(10)] {
+    for invalid in [
+        FocusLink<Int>.failed, .reported(nil), .reported(1), .reported(3), .reported(4), .reported(5), .reported(10)
+    ] {
         active = invalid
         #expect(check() == nil)
     }

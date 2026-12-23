@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T17:41:26Z
-updated_at: 2026-12-23T17:59:25Z
+updated_at: 2026-12-23T18:10:02Z
 ---
 
 Apply the Skyfall review without changing recognition defaults. Keep all editor and model safety checks.
@@ -34,3 +34,7 @@ The login session was locked with Accessibility granted. Native key-window check
 ## Microphone
 
 [ADR 0071](../docs/adr/0071-microphone-channels.md) and the preference contract document the per-device selection. Both AVAudio tap interfaces passed stereo routing and probe-only tests. The 25 focused Swift tests and 87 native integration tests passed. The live Core Audio default input UID resolved back to the same device five times without recording audio. A physical multi-input microphone was not exercised.
+
+## Locked-session regression
+
+The complete run passed 179 of 191 core tests. The same 12 AppKit tests needed an unlocked session. An isolated application showed AXApplication as both focused elements while the first responder existed in a non-key window. Require a distinct, unprotected AXWindow before starting any readiness wait. The 55 selected focus, model and record tests passed after adding the guard.
