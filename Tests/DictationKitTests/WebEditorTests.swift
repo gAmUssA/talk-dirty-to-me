@@ -6,12 +6,13 @@ import Testing
 @testable import DictationKit
 
 private let webPasteBundles = ["com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome"]
-private let embeddedEditors = ["com.anysphere.sand", "com.microsoft.VSCode"]
+private let embeddedEditors = ["com.anysphere.sand", "com.microsoft.VSCode", "com.openai.codex"]
 private let pasteEditors = webPasteBundles + embeddedEditors
 
 private func editorClasses(_ bundleID: String) -> [String]? {
     switch bundleID {
     case "com.anysphere.sand": ["tiptap", "ProseMirror"]
+    case "com.openai.codex": ["ProseMirror", "ProseMirror-focused"]
     case "com.microsoft.VSCode": ["native-edit-context"]
     default: nil
     }
@@ -101,7 +102,7 @@ func embeddedWebEditorsRequireTheExpectedHostAndControl(_ bundleID: String) thro
     let classes = try #require(editorClasses(bundleID))
     let other = bundleID == "com.microsoft.VSCode" ? ["ProseMirror", "tiptap"] : ["native-edit-context"]
     for invalid in [
-        nil, [], other, ["ProseMirror"], ["tiptap"], ["xterm-helper-textarea"],
+        nil, [], other, ["ProseMirror"], ["tiptap"], ["ProseMirror-focused"], ["xterm-helper-textarea"],
         classes + ["xterm-helper-textarea"], classes.map { $0 + "-other" }
     ] {
         tree.webClasses = invalid

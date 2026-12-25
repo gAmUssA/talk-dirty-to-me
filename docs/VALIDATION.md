@@ -2,6 +2,16 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## ChatGPT Mac composer
+
+1. Run `swift test -Xswiftc -warnings-as-errors --filter 'chatGPT|embeddedWebEditor|embeddedEditor|webDelivery|webPasteRequires'`. The fixtures cover both observed depths, the 64-parent limit, protected ancestors, incomplete paths, changed focus and clipboard recovery.
+2. In a disposable test session, turn on **Privacy → Allow temporary paste**. Focus the empty message box in the main ChatGPT Mac window. Choose **Check Editor** in the waveform menu. Expect **Temporary paste** and **ChatGPT · Web editor**. Leave the draft untouched.
+3. Turn temporary paste off, return to the same field and repeat. Expect **Copy only** with **Temporary paste is off**. Both checks must leave the draft and clipboard unchanged. Restore the original preference.
+
+On macOS 27.0.1, ChatGPT 26.1215.61830 exposed the window 33 or 35 parents above the focused text area. A read-only comparison on the same 33-parent field reproduced **Editor details unavailable** with 0.3.0 and selected **Temporary paste** with [ADR 0074](adr/0074-chatgpt-composer.md). Both the system and app reported the same field. A standalone probe needed `NSApplication.shared` initialized before querying system focus.
+
+We tested writes only in a disposable offline Chromium editor with matching roles, classes and depths. A direct selected-text write reported success but left the box empty. Six trials using a private pasteboard and simulated browser paste events each produced one insertion, confirmed the caret and restored the test pasteboard. This leaves delivery through the system clipboard into ChatGPT itself untested.
+
 ## Browser readiness, input channels and interrupted downloads
 
 The tests below cover ideas from [Skyfall's focus observer](https://github.com/PycKamil/skyfall/blob/926fe972dab926783cc3f13ca1032b00e2bbbba0/swift/Sources/SkyfallCore/TreeFreshness.swift#L171-L190), [microphone monitor](https://github.com/PycKamil/skyfall/blob/926fe972dab926783cc3f13ca1032b00e2bbbba0/swift/Sources/SkyfallApp/VoiceHealth.swift#L24-L37) and [download manager](https://github.com/PycKamil/skyfall/blob/926fe972dab926783cc3f13ca1032b00e2bbbba0/swift/Sources/SkyfallOnboarding/DownloadManager.swift#L194-L247). Each change uses the Mac app’s existing permission and storage boundaries.

@@ -126,7 +126,7 @@ struct PrivacySettings: View {
                     Toggle("Allow temporary paste", isOn: preferences.binding(\.autoPaste))
                         .accessibilityIdentifier("privacy.autoPaste")
                     Text(
-                        "Dictation briefly uses the clipboard in Grok Bot and Claude Desktop chats, "
+                        "Dictation briefly uses the clipboard in ChatGPT, Grok Bot and Claude Desktop chats, "
                             + "the VS Code editor and web forms in Safari and Chrome. "
                             + "It restores the clipboard unless you copy something else. "
                             + "With temporary paste off, choose Copy after dictating."
