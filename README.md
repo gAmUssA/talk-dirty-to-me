@@ -2,17 +2,17 @@
 
 **Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.3.0/TalkDirtyToMe-0.3.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.3.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.3.0) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.4.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.0) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.3.0/TalkDirtyToMe-0.3.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -27,12 +27,12 @@ In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Aut
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.3.0/TalkDirtyToMe-0.3.0-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.3.0-arm64.dmg"
-  sha256=6279782c8e65155b871d0c540ad8037889069bc7ab39f7a2a0334ea4d0a0c38b
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.4.0-arm64.dmg"
+  sha256=1ca9b06b3cd3ab32a38d593e17017d7ee309343f48994e3581209fa15a18ec03
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -67,7 +67,7 @@ Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Ins
 1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
 2. In **Welcome**, switch between English, Russian and Both to see sample text without a microphone. Choose **Set up English + Russian with GigaAM** to select the multilingual model and hint. **Get Started** keeps your current choice.
 3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download 827.5 MB**. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
-4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice or use manual **Copy** without typing access.
+4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice without typing access. When **Overview** says **Ready to dictate with Copy**, you can dictate and paste each phrase yourself.
 5. In **Controls**, try the shortcut. The keycaps respond without recording. Switch styles to compare the same words. In **Practice**, choose **Record** or use your shortcut. The result stays in the guide. Leaving the step or switching apps clears it.
 6. Click **Finish**. Put the caret in a blank TextEdit document and press **⌥ Space**. Wait for the recording meter, say “Проверь pull request завтра” and press **⌥ Space** again. If you chose a different shortcut or hold mode, use those controls. Check mixed-language terms before using the result.
 
@@ -119,7 +119,11 @@ Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for te
 
 Start with **Multilingual** for the [21 supported languages](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2). In the [mixed-speech benchmark](docs/BENCHMARKS.md#multilingual-recommendation), selecting **English** raised retention of marked English terms from 85.7% to 90.0%. For Russian-only speech, **Multilingual** made fewer errors.
 
-**Need to pause a model download?** Click **Pause** in Setup or Storage. Reconnect the same drive and choose **Resume** to keep going. If all bytes arrived before an interruption, **Verify** checks the files locally. To free the space, choose **Storage → Discard…** on the unfinished download. Installed models stay in place.
+In Setup or **AI Models**, choose **Compare…** to see what each model does. **Download** keeps your current model selected. Click a model’s name to switch.
+
+Click **Pause** in Setup or Storage to finish a download later. Reconnect the same drive and choose **Resume**. If all bytes arrived before an interruption, **Verify** checks the files locally.
+
+**Storage** shows how much space speech models, text cleanup and paused downloads use in the selected folder. To free space, choose **Discard…** on an unfinished download. Installed models stay in place.
 
 **For Russian coding prompts**, download **GigaAM-Dev** in **Settings → Storage**, then select it in **AI Models**. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Each model is an optional 255.1 MB download. [Compare the GigaAM models](docs/GIGAAM-DEV.md) on the same recordings.
 
@@ -173,7 +177,7 @@ If the switch is on but **Check Again** still reports missing access, save any p
 
 For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
 
-For [Grok Bot chats and the main VS Code editor](docs/adr/0068-grok-vscode-insertion.md), [Claude Desktop chats and web forms in Chrome](docs/adr/0066-web-editor-paste.md) or [Safari](docs/adr/0063-safari-page-insertion.md), turn on **Privacy → Allow temporary paste**. Place the cursor in the field and choose **Check Editor**. Look for **Temporary paste**. With the setting off, choose **Copy** after dictating and paste the text yourself. Browser address bars can still use direct insertion.
+For the [ChatGPT Mac message box](docs/adr/0074-chatgpt-composer.md), [Grok Bot chats and the main VS Code editor](docs/adr/0068-grok-vscode-insertion.md), [Claude Desktop chats and web forms in Chrome](docs/adr/0066-web-editor-paste.md) or [Safari](docs/adr/0063-safari-page-insertion.md), turn on **Privacy → Allow temporary paste**. Place the cursor in the field and choose **Check Editor**. Look for **Temporary paste**. With the setting off, choose **Copy** after dictating and paste the text yourself. Browser address bars can still use direct insertion.
 
 If the app can’t confirm a paste, check the destination first. If your words are missing, choose **Copy** and paste once. In VS Code’s integrated terminal, use **Copy** and review the line before pasting.
 
@@ -199,7 +203,7 @@ A read-only field, a missing selection, several cursors, a changed destination o
 
 Open **Settings → History**, choose **1 hour**, **1 day** or **7 days**, then click **Turn On History**. The app saves up to 100 phrases after it confirms an insertion or you copy pending text. Only recordings started while saving was on qualify. Practice, discarded text, protected fields and audio stay out.
 
-Choose **History…** from the waveform menu and press <kbd>⌘ F</kbd>. Search for `pull request` to find “Проверь pull request и пришли мне ссылку.” **Copy** puts the full phrase on the clipboard. You choose where to paste it.
+Choose **History…** from the waveform menu and press <kbd>⌘ F</kbd>. Search for `pull request` to find “Проверь pull request и пришли мне ссылку.” Hover over a timestamp to see when the phrase expires. **Copy** puts the full phrase on the clipboard. You choose where to paste it.
 
 **Pause Saving** keeps existing phrases until they expire. The trash button removes one phrase. **Clear All** includes phrases hidden by your search. **Turn Off** deletes the archive and its key. These actions leave Copy Last, pending text and your clipboard alone. Increasing the time limit applies only to new recordings. Expired entries are removed on the next successful launch if the app was closed.
 

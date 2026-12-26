@@ -320,6 +320,16 @@ test("both install guides explain microphone selection, browser focus and downlo
   }
 });
 
+test("both guides distinguish downloading from switching and explain ChatGPT delivery", async t => {
+  const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
+  const readme = await readFile(new URL("../../README.md", import.meta.url), "utf8");
+  for (const guide of [await page.locator("#install").innerText(), readme.replaceAll("**", "")]) {
+    assert.match(guide, /AI Models.*Compare….*Download.*current model.*name to switch/);
+    assert.match(guide, /Overview.*Ready to dictate with Copy/);
+    assert.match(guide, /ChatGPT Mac message box.*Privacy → Allow temporary paste.*setting off.*Copy after dictating/);
+  }
+});
+
 test("the install guide keeps the bilingual setup separate from the optional developer models", async t => {
   const page = await visit(t, { javaScriptEnabled: false, viewport: { width: 320, height: 850 } });
   const install = page.locator("#install");
