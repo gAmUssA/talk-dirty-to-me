@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import DictationKit
 import SwiftUI
 import Testing
@@ -36,14 +35,8 @@ import Testing
     let coordinator = fixture.coordinator
     let library = coordinator.library
     let store = try #require(library.manager?.store)
-    let volume = try #require(store.root.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString)
-    let attributes = try FileManager.default.attributesOfItem(atPath: store.root.path)
-    let inode = try #require(attributes[.systemFileNumber] as? NSNumber)
-    let location = SHA256.hash(data: Data("\(volume)/\(inode)".utf8)).map { String(format: "%02x", $0) }.joined()
-    let revision = "c29407f70a841ed42d37e2dd7a562b3d757e6ebc1a78644890873ca1816cd25b"
-    let stage = store.root.appending(path: ".tdtm-partial-schema_version-1-gigaam-dev-\(location)-\(revision)")
-    try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false)
-    try Data(repeating: 0x61, count: 1_048_576).write(to: stage.appending(path: "GigaAM-Dev-Q8_0.gguf"))
+    let location = try stagingLocation(store)
+    let stage = try stagedDev(in: store, bytes: 1_048_576, current: true).deletingLastPathComponent()
     let navigation = fixture.settings.navigation
     navigation.openGuide()
     navigation.move(to: .speech)
@@ -51,6 +44,8 @@ import Testing
     let view = try await showTestWindow(fixture)
     let partial = try #require(library.paused(.gigaamDev))
     #expect(partial.bytes == 1_048_576)
+    #expect(library.storage?[.paused] == partial.bytes)
+    #expect(!library.incompleteInventory)
     #expect(!library.ready(.gigaamDev))
     #expect(library.readiness(.gigaamDev) == "Download paused")
     let remaining = ByteCountFormatter.string(fromByteCount: 254_027_776, countStyle: .file)
@@ -70,7 +65,9 @@ import Testing
     await library.refreshLocal()
     #expect(library.issue?.contains(ModelID.gigaam.name) == true)
     #expect(library.downloads == [partial])
+    #expect(library.incompleteInventory)
     try capture(view, name: "storage-invalid-sibling")
+    #expect(control("storage.incomplete", in: view) != nil)
     library.discard(partial, preferences: coordinator.preferences.value)
     await library.waitForUnload()
     await Task.yield()

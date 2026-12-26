@@ -9,21 +9,21 @@ final class ModelLibrary {
     private(set) var engines: LocalEngines?
     private(set) var states: [ModelID: ModelStore.Availability] = [:]
     private(set) var downloads: [PartialDownload] = []
+    private(set) var incompleteInventory = false
     private(set) var apple: [SpeechEngine: EngineReadiness] = [:]
     private(set) var intelligence = AppleEngines.intelligence
     private(set) var connected = false
     private(set) var checking = true
     private(set) var pendingDrive: String?
-    private(set) var transferring: ModelID?
+    private(set) var download: ModelDownload?
+    private(set) var recentInstall: ModelID?
     private(set) var removing: ModelID?
     private(set) var appleTransfer: SpeechEngine?
-    private(set) var progress: Double = 0
     private(set) var warming = false
     private(set) var failedLoad: SpeechEngine?
     var issue: String?
     private let location: ModelLocation
     @ObservationIgnored private var transfer: Task<Void, Never>?
-    @ObservationIgnored private var downloadID = 0
     @ObservationIgnored private var warmingTask: Task<Void, Never>?
     @ObservationIgnored private var retirement: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -38,6 +38,7 @@ final class ModelLibrary {
     }
 
     var path: String { manager?.store.root.path ?? "Select a model folder" }
+    var transferring: ModelID? { download?.model }
     var modifying: Bool { transferring != nil || appleTransfer != nil || removing != nil }
     var needsAccess: Bool { states.values.contains(.inaccessible) }
     var installed: Set<ModelID> { Set(states.compactMap { $0.value == .installed ? $0.key : nil }) }
@@ -61,6 +62,8 @@ final class ModelLibrary {
         pendingDrive = nil
         states = [:]
         downloads = []
+        incompleteInventory = false
+        recentInstall = nil
         failedLoad = nil
     }
 
@@ -83,6 +86,8 @@ final class ModelLibrary {
             connected = result != nil
             states = result?.states ?? [:]
             downloads = result?.downloads ?? []
+            incompleteInventory = result?.issue != nil || states.values.contains(.damaged)
+            if let recentInstall, !installed.contains(recentInstall) { self.recentInstall = nil }
             if let message = result?.issue { issue = message }
             checking = false
             scan = nil
@@ -110,7 +115,7 @@ final class ModelLibrary {
         if pendingDrive != nil { return "Check drive to see installed models" }
         if checking { return "Checking…" }
         if !connected { return "Drive disconnected" }
-        if transferring == model { return "Downloading…" }
+        if let download, download.model == model { return download.verifying ? "Verifying…" : "Downloading…" }
         if removing == model { return "Removing…" }
         if failedLoad == engine { return "Couldn’t load model" }
         return availabilityDescription(model)
@@ -121,6 +126,7 @@ final class ModelLibrary {
         case .installed: return "Ready"
         case .inaccessible: return "Folder access required"
         case .damaged: return "Reinstall model"
+        case .missing where offer(for: model)?.action == .verify: return "Ready to verify"
         case .missing where paused(model) != nil: return "Download paused"
         default: return "Download required"
         }
@@ -174,32 +180,39 @@ final class ModelLibrary {
             }
         } catch { issue = error.localizedDescription }
     }
+}
 
+extension ModelLibrary {
     func install(_ model: ModelID, preferences: Preferences) {
         guard !modifying, let manager, connected, states[model] == .missing else { return }
-        downloadID += 1
-        let token = downloadID
         let partial = paused(model)
-        transferring = model
-        progress = min(0.999, Double(partial?.bytes ?? 0) / Double(manager.store.catalog.bytes(model)))
+        let attempt = ModelDownload(model, saved: partial?.bytes ?? 0, total: manager.store.catalog.bytes(model))
+        download = attempt
+        recentInstall = nil
         issue = nil
         transfer = Task {
+            var installed: ModelID?
             do {
-                try await manager.install(model, resuming: partial) { [weak owner = self] value in
-                    Task { @MainActor [weak owner] in
-                        guard let owner, owner.transferring == model, owner.downloadID == token else { return }
-                        owner.progress = max(owner.progress, value)
-                    }
+                try await manager.install(model, resuming: partial) {
+                    Task { @MainActor in attempt.verify() }
+                } progress: { value in
+                    Task { @MainActor in attempt.advance(value) }
                 }
+                installed = model
             } catch {
                 if !Task.isCancelled { issue = error.localizedDescription }
             }
-            await finishTransfer(preferences)
+            await finishTransfer(preferences, installed: installed)
         }
+    }
+
+    func dismissInstallation() {
+        recentInstall = nil
     }
 
     func installApple(_ engine: SpeechEngine, preferences: Preferences) {
         guard !modifying, apple[engine] == .download else { return }
+        recentInstall = nil
         appleTransfer = engine
         issue = nil
         transfer = Task {
@@ -215,6 +228,7 @@ final class ModelLibrary {
 
     func discard(_ partial: PartialDownload, preferences: Preferences) {
         guard !modifying, let manager, connected, downloads.contains(partial) else { return }
+        recentInstall = nil
         removing = partial.model
         issue = nil
         transfer = Task {
@@ -225,6 +239,7 @@ final class ModelLibrary {
 
     func remove(_ model: ModelID, preferences: Preferences) {
         guard !modifying, let manager, states[model] == .installed || states[model] == .damaged else { return }
+        recentInstall = nil
         removing = model
         warmingTask?.cancel()
         issue = nil
@@ -235,9 +250,12 @@ final class ModelLibrary {
         }
     }
 
-    private func finishTransfer(_ settings: Preferences) async {
+    private func finishTransfer(_ settings: Preferences, installed: ModelID? = nil) async {
         await refreshLocal()
-        transferring = nil
+        if let installed, !Task.isCancelled, manager != nil, states[installed] == .installed {
+            recentInstall = installed
+        }
+        download = nil
         appleTransfer = nil
         removing = nil
         transfer = nil

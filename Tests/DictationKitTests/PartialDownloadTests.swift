@@ -63,6 +63,52 @@ private struct DownloadFixture {
     }
 }
 
+@Test func installReportsVerificationBeforePublishingOrReusingFiles() async throws {
+    let fixture = try DownloadFixture()
+    defer { fixture.close() }
+    let store = fixture.store
+    let events = Mutex([String]())
+    let manager = ModelManager(store: store, transport: StubServer.complete)
+    for existing in [false, true] {
+        try await manager.install(
+            .gigaam,
+            verifying: {
+                #expect(store.installed(.gigaam) == existing)
+                events.withLock { $0.append("checking") }
+            },
+            progress: { value in
+                if value == 1 {
+                    #expect(store.installed(.gigaam))
+                    events.withLock { $0.append("published") }
+                }
+            })
+        #expect(events.withLock { $0 } == ["checking", "published"])
+        events.withLock { $0.removeAll() }
+    }
+}
+
+@Test func incompleteAndCorruptDownloadsNeverAnnounceInstallation() async throws {
+    let fixture = try DownloadFixture()
+    defer { fixture.close() }
+    let events = Mutex([String]())
+    let verify: @Sendable () -> Void = { events.withLock { $0.append("checking") } }
+    let report: ModelProgress = { value in
+        if value == 1 { events.withLock { $0.append("published") } }
+    }
+    let manager = ModelManager(store: fixture.store, transport: StubServer.interrupt)
+    await #expect(throws: URLError.self) {
+        try await manager.install(.gigaam, verifying: verify, progress: report)
+    }
+    #expect(events.withLock { $0.isEmpty })
+    let saved = try #require(fixture.store.partialDownloads().first)
+    try Data("bad".utf8).write(to: fixture.file(saved))
+    await #expect(throws: StorageError.corruptDownload("sample.gguf")) {
+        try await manager.install(.gigaam, resuming: saved, verifying: verify, progress: report)
+    }
+    #expect(events.withLock { $0 } == ["checking"])
+    #expect(!fixture.store.installed(.gigaam))
+}
+
 @Test func downloadResumesOnlyTheUnfinishedFileAndReportsVerifiedCompletion() async throws {
     let fixture = try DownloadFixture()
     defer { fixture.close() }

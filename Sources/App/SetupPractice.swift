@@ -36,10 +36,9 @@ enum PracticeRequirement: Equatable {
 extension DictationCoordinator {
     var practiceRequirement: PracticeRequirement? {
         let settings = preferences.value
-        let input = preferences.inputs.contains { settings.microphone == nil || $0.id == settings.microphone }
         return PracticeRequirement.check(
             transferring: library.modifying, ready: library.ready(settings.speech) && library.engines != nil,
-            warming: library.warming, allowed: preferences.allowsRecording, inputFound: input)
+            warming: library.warming, allowed: preferences.allowsRecording, inputFound: preferences.inputAvailable)
     }
 }
 

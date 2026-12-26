@@ -2,6 +2,7 @@ import AppKit
 import Testing
 
 @MainActor func showTestWindow(_ fixture: GuideFixture) async throws -> NSView {
+    NSApplication.shared.finishLaunching()
     let window = fixture.settings.window
     let view = try #require(window.contentView)
     window.setContentSize(window.contentMinSize)

@@ -5,24 +5,13 @@ struct StorageSettings: View {
     let coordinator: DictationCoordinator
     @State private var removing: ModelID?
     private var library: ModelLibrary { coordinator.library }
-    private var leftoverDownloads: [PartialDownload] {
-        library.downloads.filter { !$0.current || library.installed.contains($0.model) }
-    }
     private var settings: Preferences { coordinator.preferences.value }
-    private var total: String {
-        let size = library.installed.reduce(Int64.zero) { $0 + (library.manager?.store.catalog.bytes($1) ?? 0) }
-        return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-    }
-
-    private var storageSummary: String {
-        if library.pendingDrive != nil { return "Check drive to see installed models" }
-        if library.checking { return "Checking…" }
-        return library.connected ? "\(total) installed" : "Folder unavailable"
-    }
 
     var body: some View {
+        let storage = library.storage
+        let summary = library.needsAccess ? nil : storage
         VStack(spacing: 0) {
-            SettingsHeader(title: "Storage", text: "Keep open models on this Mac or a connected drive.")
+            SettingsHeader(title: "Storage", text: "Keep models on this Mac or a connected drive.")
             Form {
                 Section("Model folder") {
                     HStack {
@@ -31,9 +20,11 @@ struct StorageSettings: View {
                                 .textSelection(.enabled)
                                 .lineLimit(2)
                                 .truncationMode(.middle)
-                            Text(library.needsAccess ? "Folder access required" : storageSummary)
-                                .foregroundStyle(.secondary)
-                                .font(.callout)
+                            if summary == nil {
+                                Text(library.folderStatus)
+                                    .foregroundStyle(.secondary).font(.callout)
+                                    .accessibilityIdentifier("storage.unavailable")
+                            }
                         }
                         Spacer()
                         Button(library.needsAccess ? "Allow Folder…" : "Choose…") {
@@ -48,17 +39,23 @@ struct StorageSettings: View {
                                 Image(systemName: "arrow.clockwise")
                             }
                         }
-                        .accessibilityLabel("Refresh models")
+                        .accessibilityLabel(library.pendingDrive == nil ? "Refresh models" : "Check Drive")
+                        .accessibilityIdentifier("storage.refresh")
                         .help("Refresh models")
                     }
                     .disabled(library.modifying)
+                    if let summary {
+                        StorageBreakdown(
+                            storage: summary, location: library.storageLocation,
+                            incomplete: library.incompleteInventory, downloading: library.download != nil)
+                    }
                 }
                 Section("Open models") {
                     ForEach(ModelID.allCases) { model in modelRow(model) }
                 }
-                if !leftoverDownloads.isEmpty {
+                if let storage, !storage.unused.isEmpty {
                     Section("Unused downloads") {
-                        ForEach(leftoverDownloads) { partial in
+                        ForEach(storage.unused) { partial in
                             LabeledContent(partial.model.name) {
                                 Text(partial.bytes, format: .byteCount(style: .file))
                                 discard(partial)
@@ -89,71 +86,68 @@ struct StorageSettings: View {
     }
 
     private func modelRow(_ model: ModelID) -> some View {
-        let bytes = library.manager?.store.catalog.bytes(model) ?? 0
-        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-        let kind = model == .cleanup ? "Text" : "Speech"
-        let note =
-            switch model {
-            case .gigaam: " · Recommended for multilingual dictation"
-            case .gigaamDev: " · Russian developer prompts"
-            case .gigaamDev10K: " · Russian prompts with rare package names"
-            default: ""
-            }
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.name)
-                Text("\(kind) · \(size)\(note)")
-                    .font(.caption)
+        HStack(spacing: 11) {
+            ModelIcon(cleanup: model == .cleanup)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(model.name).fontWeight(.medium)
+                Text(modelDetail(model))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            if library.transferring == model {
-                ProgressView(value: library.progress).frame(width: 100)
-                    .accessibilityLabel("Installing \(model.name)")
-                Button("Pause") { library.cancelDownload() }
-                    .accessibilityLabel("Pause download of \(model.name)")
-            } else if library.removing == model {
-                Text("Removing…")
-            } else if library.states[model] == .inaccessible {
-                Text("Folder access required").foregroundStyle(.secondary)
-            } else if library.installed.contains(model) || library.states[model] == .damaged {
-                let installed = library.installed.contains(model)
-                StatusLabel(title: installed ? "Installed" : "Reinstall", ready: installed)
-                Button {
-                    removing = model
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .disabled(library.modifying)
-                .accessibilityLabel("Remove \(model.name)")
-                .help("Move \(model.name) to Trash")
-            } else if let partial = library.paused(model) {
-                pausedRow(partial, total: bytes)
-            } else {
-                Button("Download") { library.install(model, preferences: settings) }
-                    .disabled(library.modifying || !library.connected)
-                    .accessibilityLabel("Download \(model.name)")
-                    .accessibilityIdentifier("storage.download.\(model.rawValue)")
-            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            modelActions(model)
         }
+        .padding(.vertical, 3)
     }
 
-    private func pausedRow(_ partial: PartialDownload, total: Int64) -> some View {
-        let model = partial.model
-        return VStack(alignment: .trailing, spacing: 4) {
-            Text("\(partial.bytes, format: .byteCount(style: .file)) saved")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack {
-                Button(partial.bytes == total ? "Verify" : "Resume") {
-                    library.install(model, preferences: settings)
-                }
-                .accessibilityIdentifier("storage.resume.\(model.rawValue)")
-                discard(partial)
-            }
+    private func modelDetail(_ model: ModelID) -> String {
+        let purpose = SpeechEngine(rawValue: model.rawValue)?.purpose ?? "Text cleanup for Clean mode"
+        if let offer = library.offer(for: model), let detail = offer.savedDetail {
+            return offer.action == .resume ? "Paused · \(detail)" : detail
         }
-        .disabled(library.modifying || !library.connected)
+        guard let bytes = library.manager?.store.catalog.bytes(model) else { return purpose }
+        return "\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) · \(purpose)"
+    }
+
+    @ViewBuilder private func modelActions(_ model: ModelID) -> some View {
+        if let download = library.download, download.model == model {
+            TransferProgress(
+                download: download, pauseID: "storage.pause.\(model.rawValue)", pause: library.cancelDownload
+            ).frame(width: 210)
+        } else if library.removing == model {
+            Text("Removing…")
+        } else if library.states[model] == .inaccessible {
+            Text("Folder access required").font(.callout).foregroundStyle(.secondary)
+        } else if library.installed.contains(model) || library.states[model] == .damaged {
+            let installed = library.installed.contains(model)
+            StatusLabel(title: installed ? "Installed" : "Reinstall", ready: installed)
+            Button {
+                removing = model
+            } label: {
+                Image(systemName: "trash")
+            }
+            .disabled(library.modifying)
+            .accessibilityLabel("Remove \(model.name)")
+            .help("Move \(model.name) to Trash")
+        } else if let offer = library.offer(for: model) {
+            let action = offer.action
+            let command = action == .download ? "download" : "resume"
+            HStack {
+                Button {
+                    library.install(model, preferences: settings)
+                } label: {
+                    Label(action.rawValue, systemImage: action.symbol)
+                }
+                .accessibilityLabel("\(action.rawValue) \(model.name)")
+                .accessibilityIdentifier("storage.\(command).\(model.rawValue)")
+                if let partial = library.paused(model) { discard(partial) }
+            }
+            .fixedSize()
+            .disabled(library.modifying)
+        } else {
+            Text(library.checking ? "Checking…" : "Unavailable").font(.callout).foregroundStyle(.secondary)
+        }
     }
 
     private func discard(_ partial: PartialDownload) -> some View {

@@ -14,6 +14,7 @@ final class PreferencesController {
     let inputCheck = InputCheck()
     private(set) var microphonePermission = Microphone.permission
     var allowsRecording: Bool { microphonePermission == .authorized }
+    var inputAvailable: Bool { inputs.contains { value.microphone == nil || $0.id == value.microphone } }
     private(set) var allowsInsertion: Bool
     private let checkInsertion: () -> Bool
     @ObservationIgnored var didGrantInsertion: (() -> Void)?
