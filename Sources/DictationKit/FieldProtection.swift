@@ -15,17 +15,26 @@ enum FieldProtection: Equatable {
 
     static func assess<Element: Equatable>(
         _ first: ControlSnapshot<Element>,
+        windowedComposer: Bool = false,
         visit: (Element, ControlSnapshot<Element>) -> Void = { _, _ in },
         read: (Element) -> ControlSnapshot<Element>?
     ) -> FieldProtection {
         var current = first
         var seen: [Element] = []
-        // Web accessibility trees can be deep or cyclic. Stop at the containing window.
+        let standardLimit = 32
+        let limit = windowedComposer ? 64 : standardLimit
+        var sawWebArea = false
         while true {
             if current.secure { return .secure }
-            if current.role == kAXWindowRole || current.role == kAXApplicationRole { return .clear }
-            guard let parent = current.parent else { return .clear }
-            guard seen.count < 32, !seen.contains(parent), let next = read(parent) else { return .unknown }
+            if current.role == kAXWindowRole {
+                return seen.count <= standardLimit || sawWebArea ? .clear : .unknown
+            }
+            guard current.role != kAXApplicationRole, let parent = current.parent else {
+                // An incomplete composer path could hide the web area and select direct insertion.
+                return windowedComposer ? .unknown : .clear
+            }
+            if current.role == "AXWebArea" { sawWebArea = true }
+            guard seen.count < limit, !seen.contains(parent), let next = read(parent) else { return .unknown }
             seen.append(parent)
             visit(parent, next)
             current = next

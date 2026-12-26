@@ -45,7 +45,7 @@ private let privateLabel = "PRIVATE https://example.invalid/secret\n/Users/Priva
     #expect(!review.report.contains("Planned delivery"))
 }
 
-@Test(arguments: ["Claude", "Grok Bot", "Visual Studio Code"])
+@Test(arguments: ["ChatGPT", "Claude", "Grok Bot", "Visual Studio Code"])
 func webEditorReportExplainsThePasteChoiceWithoutSharingTheAppName(_ app: String) {
     let review = EditorReview(.ready(.web, .paste, rangeOmitted: false, secureInput: false), application: app)
     #expect(review.localEditor == app + " · Web editor")

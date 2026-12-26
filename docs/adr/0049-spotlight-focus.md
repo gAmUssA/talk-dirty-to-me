@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by 0074
 
 ## Date
 

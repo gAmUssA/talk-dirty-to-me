@@ -179,7 +179,8 @@ struct EditorFocus<Element: Equatable> {
         guard let first = read(focused) else { return .unavailable(.inaccessible) }
         var path: [Node] = [(focused, first)]
         let protection = FieldProtection.assess(
-            first, visit: { path.append(($0, $1)) },
+            first, windowedComposer: host.webEditor == .chatGPT && first.role == kAXTextAreaRole,
+            visit: { path.append(($0, $1)) },
             read: { belongsToApp($0) ? read($0) : nil })
         switch protection {
         case .secure: return .secure

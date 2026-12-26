@@ -13,18 +13,19 @@ struct EditorProcess: Equatable {
     }
 
     enum WebEditor: Equatable {
-        case page, grokBot, vsCode
+        case page, chatGPT, grokBot, vsCode
 
         var requiresTextArea: Bool { self != .page }
 
         func matches(role: String, classes: @autoclosure () -> [String]?) -> Bool {
             guard requiresTextArea else { return true }
-            // Both apps can embed a terminal beside a writable web editor.
+            // An embedded terminal can expose a writable text area too.
             guard role == kAXTextAreaRole, let names = classes(), !names.contains("xterm-helper-textarea") else {
                 return false
             }
+            if self == .chatGPT { return names.contains("ProseMirror") && names.contains("ProseMirror-focused") }
             if self == .grokBot { return names.contains("tiptap") && names.contains("ProseMirror") }
-            return names.contains("native-edit-context") || names.contains("inputarea")
+            return self == .vsCode && (names.contains("native-edit-context") || names.contains("inputarea"))
         }
     }
 
@@ -35,6 +36,7 @@ struct EditorProcess: Equatable {
         self.pid = pid
         switch bundleID {
         case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome": host = .webPaste(.page)
+        case "com.openai.codex": host = .webPaste(.chatGPT)
         case "com.anysphere.sand": host = .webPaste(.grokBot)
         case "com.microsoft.VSCode": host = .webPaste(.vsCode)
         case "com.apple.Spotlight": host = .spotlight
