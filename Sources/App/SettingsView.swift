@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import DictationKit
 import SwiftUI
 
@@ -32,6 +33,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     let coordinator: DictationCoordinator
     @Bindable var navigation: SettingsNavigation
+    var volumeEvents = NSWorkspace.shared.notificationCenter
     @FocusState private var focusedPage: SettingsPage?
     private var preferences: PreferencesController { coordinator.preferences }
     private var library: ModelLibrary { coordinator.library }
@@ -46,6 +48,23 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 if let issue = preferences.issue ?? library.issue {
                     issueBanner(issue)
+                } else if showsTransfer {
+                    ActiveTransfer(library: library, pauseID: "settings.pauseDownload")
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(.red.opacity(0.06))
+                } else if let installed = library.recentInstall, !navigation.comparingModels {
+                    InstallationNotice(model: installed, dismiss: library.dismissInstallation) {
+                        if installed == .cleanup {
+                            if navigation.page == .setup {
+                                navigation.inspect(.models)
+                            } else {
+                                navigation.page = .models
+                            }
+                        } else {
+                            navigation.comparingModels = true
+                        }
+                    }
                 }
                 if navigation.returnToGuide && navigation.page != .setup {
                     Button {
@@ -65,6 +84,36 @@ struct SettingsView: View {
         }
         .frame(minWidth: 725, minHeight: 550)
         .onAppear { coordinator.refresh() }
+        .onReceive(
+            volumeEvents.publisher(for: NSWorkspace.didMountNotification)
+                .merge(with: volumeEvents.publisher(for: NSWorkspace.didUnmountNotification))
+        ) { event in
+            guard let volume = event.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL,
+                library.tracksVolume(volume)
+            else { return }
+            coordinator.refresh()
+        }
+        .sheet(isPresented: $navigation.comparingModels) {
+            SpeechModelChooser(coordinator: coordinator, navigation: navigation)
+        }
+        .task(id: library.recentInstall) {
+            guard let installed = library.recentInstall else { return }
+            do {
+                try await Task.sleep(for: .seconds(8))
+            } catch is CancellationError {
+                return
+            } catch {
+                library.dismissInstallation()
+                return
+            }
+            if !Task.isCancelled && library.recentInstall == installed { library.dismissInstallation() }
+        }
+    }
+
+    private var showsTransfer: Bool {
+        guard !navigation.comparingModels, navigation.page != .storage else { return false }
+        if navigation.page == .setup && navigation.step == .speech { return false }
+        return library.download != nil || library.appleTransfer != nil
     }
 
     private var sidebar: some View {

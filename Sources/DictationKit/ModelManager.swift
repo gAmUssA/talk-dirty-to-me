@@ -161,12 +161,20 @@ public actor ModelManager {
     public func install(
         _ id: ModelID, resuming partial: PartialDownload? = nil, progress: @escaping ModelProgress = { _ in }
     ) async throws {
+        try await install(id, resuming: partial, verifying: {}, progress: progress)
+    }
+
+    public func install(
+        _ id: ModelID, resuming partial: PartialDownload? = nil,
+        verifying: @Sendable () -> Void, progress: @escaping ModelProgress
+    ) async throws {
         try Task.checkCancellation()
         guard active.insert(id).inserted else { throw StorageError.conflict }
         defer { active.remove(id) }
         let root = try DownloadDirectory(store.root, exclusive: true)
         if FileManager.default.fileExists(atPath: store.directory(id).path) {
             guard partial == nil else { throw StorageError.conflict }
+            verifying()
             _ = try store.verifiedDirectory(id)
             progress(1)
             return
@@ -199,6 +207,7 @@ public actor ModelManager {
         try Task.checkCancellation()
         let final = try PartialDownload.sizes(in: folder, files: assets.map(\.file))
         guard final.values.reduce(0, +) == total else { throw StorageError.invalidPartial }
+        verifying()
         for asset in assets {
             try Task.checkCancellation()
             try verify(asset.file, in: folder)

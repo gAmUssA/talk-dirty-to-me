@@ -16,12 +16,8 @@ struct EngineSettings: View {
                     if settings.speech != .gigaam {
                         GigaAMRecommendation(preferences: preferences)
                     }
-                    Picker("Engine", selection: preferences.binding(\.speech)) {
-                        ForEach(SpeechEngine.allCases) { engine in
-                            Text(engine.name).tag(engine)
-                                .disabled(library.apple[engine] == .unsupported)
-                        }
-                    }
+                    SpeechModelPicker(engine: settings.speech, navigation: navigation)
+                        .disabled(preferences.needsReset)
                     if settings.speech.model?.gigaAMVariant != nil {
                         Text(settings.speech.setupHint)
                             .foregroundStyle(.secondary)

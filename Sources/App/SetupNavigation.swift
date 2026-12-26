@@ -32,6 +32,7 @@ extension PreferencesController {
 final class SettingsNavigation {
     var page: SettingsPage = .overview {
         didSet {
+            if page != oldValue { comparingModels = false }
             if oldValue == .setup && page != .setup { endPractice() }
         }
     }
@@ -39,6 +40,7 @@ final class SettingsNavigation {
     private(set) var returnToGuide = false
     private(set) var windowSession = UUID()
     var editingSpelling = false
+    var comparingModels = false
     @ObservationIgnored var closeWindow: (() -> Void)?
     @ObservationIgnored var leavePractice: (() -> Void)?
 
@@ -48,6 +50,7 @@ final class SettingsNavigation {
     }
 
     func close() {
+        comparingModels = false
         endPractice()
         if page == .history { page = .overview }
         windowSession = UUID()

@@ -1,12 +1,31 @@
 import DictationKit
 import SwiftUI
 
+struct SetupReadiness {
+    let speech: Bool
+    let microphone: Bool
+    let insertion: Bool
+    var count: Int { (speech ? 1 : 0) + (microphone ? 1 : 0) }
+
+    var title: String {
+        guard speech && microphone else { return "Dictation setup" }
+        return insertion ? "Ready to dictate" : "Ready to dictate with Copy"
+    }
+}
+
 struct OverviewView: View {
     let coordinator: DictationCoordinator
     let navigation: SettingsNavigation
     private var preferences: PreferencesController { coordinator.preferences }
     private var settings: Preferences { preferences.value }
     private var library: ModelLibrary { coordinator.library }
+    private var readiness: SetupReadiness {
+        SetupReadiness(
+            speech: library.ready(settings.speech) && library.engines != nil && !library.warming
+                && !library.modifying,
+            microphone: preferences.allowsRecording && preferences.inputAvailable,
+            insertion: preferences.allowsInsertion)
+    }
 
     var body: some View {
         ScrollView {
@@ -20,33 +39,7 @@ struct OverviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 shortcutCard
-                VStack(spacing: 0) {
-                    setupRow("cpu", settings.speech.name, library.readiness(settings.speech)) {
-                        if library.needsAccess && settings.speech.model != nil {
-                            Button("Allow Folder…") { library.selectFolder(preferences: settings) }
-                        } else {
-                            Button("Manage…") {
-                                navigation.page = library.ready(settings.speech) ? .models : .storage
-                            }
-                        }
-                    }
-                    Divider()
-                    setupRow("mic", "Microphone", "Required to hear your voice.") {
-                        if preferences.allowsRecording {
-                            StatusLabel(title: "Allowed", ready: true)
-                        } else {
-                            Button("Allow…") { preferences.requestMicrophone() }.buttonStyle(.borderedProminent)
-                        }
-                    }
-                    Divider()
-                    setupRow("text.cursor", "Insert into other apps", "Optional. You can always copy manually.") {
-                        if preferences.allowsInsertion {
-                            StatusLabel(title: "Allowed", ready: true)
-                        } else {
-                            Button("Set Up…") { navigation.page = .privacy }
-                        }
-                    }
-                }
+                readinessChecklist
                 HStack {
                     Text("Find the waveform in your menu bar.")
                         .font(.callout)
@@ -60,6 +53,63 @@ struct OverviewView: View {
             }
             .padding(.horizontal, 34)
             .padding(.vertical, 29)
+        }
+    }
+
+    private var readinessChecklist: some View {
+        let state = readiness
+        return VStack(spacing: 0) {
+            HStack {
+                Text(state.title).font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("overview.readiness")
+                Spacer()
+                Text("\(state.count) of 2 ready")
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("overview.count")
+            }
+            .padding(.bottom, 10)
+            VStack(spacing: 0) {
+                speechRow
+                Divider()
+                microphoneRow
+                Divider()
+                setupRow(
+                    state.insertion, "Type into other apps · Optional",
+                    state.insertion ? "Use Check Editor to test the cursor." : "Choose Copy and paste with ⌘V.",
+                    optional: true
+                ) {
+                    Button(state.insertion ? "Privacy…" : "Set Up…") { navigation.page = .privacy }
+                        .accessibilityIdentifier("overview.typing")
+                }
+            }
+            .padding(.horizontal, 15)
+            .background(.background, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.secondary.opacity(0.17)))
+        }
+    }
+
+    private var speechRow: some View {
+        let status = library.modifying ? "Model transfer in progress" : library.readiness(settings.speech)
+        return setupRow(readiness.speech, settings.speech.name, library.warming ? "Loading model…" : status) {
+            if library.needsAccess && settings.speech.model != nil {
+                Button("Allow Folder…") { library.selectFolder(preferences: settings) }
+            } else {
+                Button("Manage…") { navigation.page = library.ready(settings.speech) ? .models : .storage }
+                    .accessibilityIdentifier("overview.speech")
+            }
+        }
+    }
+
+    private var microphoneRow: some View {
+        let detail =
+            preferences.allowsRecording ? "Choose a connected input." : "Allow access to record your voice."
+        return setupRow(readiness.microphone, "Microphone", readiness.microphone ? "Connected" : detail) {
+            if preferences.allowsRecording {
+                Button("Input…") { navigation.page = .dictation }
+            } else {
+                Button("Allow…") { preferences.requestMicrophone() }.buttonStyle(.borderedProminent)
+            }
         }
     }
 
@@ -95,21 +145,25 @@ struct OverviewView: View {
     }
 
     private func setupRow<Action: View>(
-        _ symbol: String, _ title: String, _ detail: String,
+        _ complete: Bool, _ title: String, _ detail: String, optional: Bool = false,
         @ViewBuilder action: () -> Action
     ) -> some View {
         HStack(spacing: 13) {
-            Image(systemName: symbol).font(.title2).frame(width: 25).foregroundStyle(.secondary)
+            Image(systemName: complete ? "checkmark.circle.fill" : optional ? "text.cursor" : "circle")
+                .font(.title2).frame(width: 22)
+                .foregroundStyle(complete ? Color.green : Color.secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.medium)
+                Text(title).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(complete ? "Ready" : optional ? "Off" : "Needs setup")
             Spacer(minLength: 4)
-            action()
+            action().fixedSize()
         }
-        .frame(minHeight: 63)
+        .frame(minHeight: 54)
     }
 }
 

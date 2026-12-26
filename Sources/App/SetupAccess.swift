@@ -21,14 +21,14 @@ struct SetupAccess: View {
     private var insertionHint: String {
         preferences.allowsInsertion
             ? "Put your cursor in another app. Choose Check Editor from the waveform menu to test it."
-            : "Typing access is optional. You can always choose Copy and paste the text yourself."
+            : "Without this permission, choose Copy after dictating and paste with ⌘V."
     }
 
     var body: some View {
         VStack(spacing: 19) {
             GuideTitle(
                 title: "You control access",
-                subtitle: "Use the microphone to dictate. Let the app type for you, or copy the text yourself.")
+                subtitle: "Dictation needs a microphone. You can finish setup without typing access.")
             VStack(alignment: .leading, spacing: 12) {
                 permission(
                     "Microphone", symbol: "mic.fill", detail: preferences.microphonePermission.microphoneHint
@@ -44,8 +44,8 @@ struct SetupAccess: View {
                 }
                 if preferences.allowsRecording {
                     InputPicker(preferences: preferences)
-                    if preferences.inputs.isEmpty {
-                        Text("No input found. Connect a microphone and check again.")
+                    if !preferences.inputAvailable {
+                        Text("Connect your microphone or choose another input.")
                             .foregroundStyle(GuideColor.detail)
                     }
                 }
@@ -53,7 +53,7 @@ struct SetupAccess: View {
             .guideInset()
             VStack(alignment: .leading, spacing: 11) {
                 permission(
-                    "Type into other apps", symbol: "text.cursor", detail: insertionHint
+                    "Type into other apps · Optional", symbol: "text.cursor", detail: insertionHint
                 ) {
                     if preferences.allowsInsertion {
                         StatusLabel(title: "Allowed", ready: true)

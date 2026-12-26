@@ -49,15 +49,8 @@ struct SetupSpeech: View {
                     GigaAMRecommendation(preferences: preferences).disabled(locked)
                     Divider()
                 }
-                Picker("Speech model", selection: preferences.binding(\.speech)) {
-                    ForEach(SpeechEngine.allCases) { engine in
-                        Text(engine == speech ? engine.name : "\(engine.name)  ·  \(library.readiness(engine))")
-                            .tag(engine)
-                            .disabled(library.apple[engine] == .unsupported)
-                    }
-                }
-                .disabled(locked)
-                .accessibilityIdentifier("setup.model")
+                SpeechModelPicker(engine: speech, navigation: navigation)
+                    .disabled(locked || preferences.needsReset)
                 Text(speech.setupHint)
                     .foregroundStyle(GuideColor.detail)
                     .fixedSize(horizontal: false, vertical: true)
@@ -112,27 +105,11 @@ struct SetupSpeech: View {
         }
     }
 
-    private var availability: some View {
-        HStack(spacing: 12) {
-            if let download = library.transferring {
-                Text(download.name)
-                ProgressView(value: library.progress).accessibilityLabel("Download progress")
-                if library.progress == 0 {
-                    Text("Connecting…")
-                } else if library.progress >= 0.999 {
-                    Text("Finishing…")
-                } else {
-                    Text(library.progress, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
-                        .monospacedDigit()
-                }
-                Button("Pause") { library.cancelDownload() }
-                    .accessibilityIdentifier("setup.pauseDownload")
-            } else if let transfer = library.appleTransfer {
-                ProgressView().controlSize(.small)
-                Text("Installing \(transfer.name)…")
-                Spacer()
-                Button("Cancel") { library.cancelDownload() }
-            } else {
+    @ViewBuilder private var availability: some View {
+        if library.download != nil || library.appleTransfer != nil {
+            ActiveTransfer(library: library, pauseID: "setup.pauseDownload")
+        } else {
+            HStack(spacing: 12) {
                 let ready = library.ready(speech)
                 StatusLabel(
                     title: ready && library.warming ? "Loading model…" : library.readiness(speech),
@@ -144,26 +121,21 @@ struct SetupSpeech: View {
                     Button("Storage…") { navigation.inspect(.storage) }
                 }
             }
+            .frame(minHeight: 26)
         }
-        .frame(minHeight: 26)
     }
 
     @ViewBuilder private var installation: some View {
         if let model = speech.model {
-            let missing = !library.checking && library.connected && library.states[model] == .missing
             if library.pendingDrive != nil {
                 Button("Check Drive…") { coordinator.refresh(checkDrive: true) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("setup.checkDrive")
-            } else if missing, let bytes = library.manager?.store.catalog.bytes(model) {
-                let paused = library.paused(model)
-                let left = bytes - (paused?.bytes ?? 0)
-                let size = ByteCountFormatter.string(fromByteCount: left, countStyle: .file)
-                let label = paused == nil ? "Download \(size)" : (left == 0 ? "Verify" : "Resume \(size)")
-                Button(label) { library.install(model, preferences: settings) }
+            } else if let offer = library.offer(for: model) {
+                Button(offer.label) { library.install(model, preferences: settings) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("setup.download")
-                if paused != nil { Button("Storage…") { navigation.inspect(.storage) } }
+                if offer.saved != nil { Button("Storage…") { navigation.inspect(.storage) } }
             } else if !library.checking {
                 Button("Check Again") { coordinator.refresh() }
                 Button("Storage…") { navigation.inspect(.storage) }

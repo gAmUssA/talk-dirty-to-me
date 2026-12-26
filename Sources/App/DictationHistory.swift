@@ -29,6 +29,7 @@ final class DictationHistory {
 
     private let store: HistoryStore
     private let now: () -> Date
+    var referenceDate: Date { now() }
     @ObservationIgnored private var consent: UUID?
     @ObservationIgnored private var operation: UUID?
     @ObservationIgnored private var work: Task<Void, Never>?

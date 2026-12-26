@@ -78,6 +78,7 @@ struct HistoryExcerpt {
 
 struct HistoryRow: View {
     let entry: HistoryEntry
+    let referenceDate: Date
     let query: String
     let copied: Bool
     let copy: () -> Void
@@ -87,11 +88,8 @@ struct HistoryRow: View {
     var body: some View {
         let excerpt = HistoryExcerpt(entry: entry, query: query, expanded: expanded)
         HStack(alignment: .top, spacing: 12) {
+            HistoryTimestamp(entry: entry, referenceDate: referenceDate)
             VStack(alignment: .leading, spacing: 6) {
-                Text(entry.createdAt, format: .dateTime.month().day().hour().minute())
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.primary.opacity(0.72))
-                    .help("Expires \(entry.expiresAt.formatted(date: .abbreviated, time: .shortened))")
                 Text(excerpt.content)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("history.phrase")
@@ -124,5 +122,40 @@ struct HistoryRow: View {
         }
         .padding(.vertical, 13)
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct HistoryTimestamp: View {
+    let entry: HistoryEntry
+    let referenceDate: Date
+
+    private static let formatter: RelativeDateTimeFormatter = {
+        let format = RelativeDateTimeFormatter()
+        format.unitsStyle = .abbreviated
+        return format
+    }()
+
+    var relative: String {
+        let elapsed = referenceDate.timeIntervalSince(entry.createdAt)
+        if (0..<60).contains(elapsed) { return "Just now" }
+        return Self.formatter.localizedString(for: entry.createdAt, relativeTo: referenceDate)
+    }
+
+    var body: some View {
+        let created = entry.createdAt.formatted(date: .abbreviated, time: .shortened)
+        let expires = entry.expiresAt.formatted(date: .abbreviated, time: .shortened)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(relative).font(.callout.weight(.medium))
+            Text(entry.createdAt, format: .dateTime.hour().minute())
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.primary.opacity(0.72))
+        }
+        .frame(width: 77, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .help("Saved \(created)\nExpires \(expires)")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Saved \(created). Expires \(expires).")
+        .accessibilityValue(relative)
+        .accessibilityIdentifier("history.timestamp")
     }
 }

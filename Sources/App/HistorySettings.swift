@@ -97,8 +97,7 @@ struct HistorySettings: View {
     }
 
     private func browser(_ archive: HistoryArchive) -> some View {
-        let matches = history.matching(query)
-        return VStack(spacing: 12) {
+        VStack(spacing: 12) {
             HStack {
                 HistorySearch(query: $query)
                 Button(archive.paused ? "Resume Saving" : "Pause Saving") { history.pause(!archive.paused) }
@@ -108,24 +107,13 @@ struct HistorySettings: View {
             if let notice = history.notice {
                 Label(notice, systemImage: "exclamationmark.circle").font(.callout)
             }
-            Group {
+            TimelineView(.everyMinute) { _ in
+                let date = history.referenceDate
+                let matches = archive.matching(query, at: date)
                 if matches.isEmpty {
                     emptyResults(archive)
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(matches) { entry in
-                                HistoryRow(entry: entry, query: query, copied: copied == entry.id) {
-                                    copied = coordinator.copyHistory(entry.id) ? entry.id : nil
-                                } remove: {
-                                    confirmation = .delete(entry.id)
-                                }
-                                .disabled(history.updating)
-                                if entry.id != matches.last?.id { Divider() }
-                            }
-                        }
-                        .padding(.horizontal, 15)
-                    }
+                    phraseList(matches, at: date)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,6 +126,23 @@ struct HistorySettings: View {
         .disabled(confirmation != nil)
         .padding(.horizontal, 25)
         .padding(.vertical, 17)
+    }
+
+    private func phraseList(_ matches: [HistoryEntry], at date: Date) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(matches) { entry in
+                    HistoryRow(entry: entry, referenceDate: date, query: query, copied: copied == entry.id) {
+                        copied = coordinator.copyHistory(entry.id) ? entry.id : nil
+                    } remove: {
+                        confirmation = .delete(entry.id)
+                    }
+                    .disabled(history.updating)
+                    if entry.id != matches.last?.id { Divider() }
+                }
+            }
+            .padding(.horizontal, 15)
+        }
     }
 
     private func controls(_ archive: HistoryArchive) -> some View {
