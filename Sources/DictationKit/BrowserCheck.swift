@@ -9,7 +9,21 @@ struct BrowserCheck {
     let pid: pid_t
     let window: AXUIElement
     let isCurrent: () -> Bool
-    let wait: () async -> EditorIssue?
+    let secureInput: () -> Bool
+    let wait: (BrowserNotifications) async -> EditorIssue?
+
+    func contains(_ editor: FocusedEditor<AXUIElement>) -> Bool {
+        editor.state.pid == pid && editor.window == window
+    }
+
+    // Count navigation gestures without reading keys or coordinates. A toggle shortcut can still be released.
+    nonisolated static func inputCounts() -> [UInt32] {
+        let events: [CGEventType] = [
+            .keyDown, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+            .otherMouseDown, .otherMouseUp, .scrollWheel
+        ]
+        return events.map { CGEventSource.counterForEventType(.combinedSessionState, eventType: $0) }
+    }
 
     static func supports(_ bundleID: String?) -> Bool {
         switch bundleID {
@@ -41,7 +55,8 @@ struct BrowserCheck {
                 else { return false }
                 return true
             },
-            wait: { await BrowserNotifications.wait(pid: pid, app: app) })
+            secureInput: { IsSecureEventInputEnabled() },
+            wait: { await $0.wait(pid: pid, app: app) })
     }
 
     static func sameLaunch(
@@ -68,42 +83,65 @@ extension EditorFocus {
     }
 }
 
-private final class BrowserNotifications: Sendable {
-    let events = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+@MainActor
+final class BrowserNotifications {
+    private let events = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    private var source: AXObserver?
+    private var activation: NSObjectProtocol?
+    private let deadline: ContinuousClock.Instant
+    private(set) var field: AXUIElement?
+    private(set) var changed = false
 
-    @MainActor static func wait(pid: pid_t, app: AXUIElement) async -> EditorIssue? {
-        let listener = BrowserNotifications()
-        let source = listener.observe(pid: pid, app: app)
+    init(deadline: ContinuousClock.Instant = .now.advanced(by: .milliseconds(300))) {
+        self.deadline = deadline
+    }
+
+    func receive(_ element: AXUIElement?) {
+        // Chromium can announce a group and then another editor when switching tabs in the same window.
+        if let element, field == nil, .now <= deadline {
+            field = element
+        } else {
+            changed = true
+        }
+        events.continuation.yield()
+    }
+
+    func wait(pid: pid_t, app: AXUIElement) async -> EditorIssue? {
+        source = observe(pid: pid, app: app)
         let center = NSWorkspace.shared.notificationCenter
-        let activation = center.addObserver(
+        activation = center.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { _ in listener.events.continuation.yield(false) }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.receive(nil) } }
         let timer = Task {
-            try await Task.sleep(for: .milliseconds(300))
-            listener.events.continuation.yield(true)
+            try await Task.sleep(until: deadline, clock: .continuous)
+            events.continuation.yield()
         }
-        defer {
-            timer.cancel()
-            center.removeObserver(activation)
-            if let source {
-                CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(source), .commonModes)
-            }
-            listener.events.continuation.finish()
-        }
+        defer { timer.cancel() }
         // A role query can wake a renderer. Unsupported notifications still get the single timed reread.
         guard ForegroundEditor.prepareChrome(app: app, focus: nil) else { return .inaccessible }
-        for await permitted in listener.events.stream { return permitted ? nil : .changed }
+        for await _ in events.stream { return nil }
         return .changed
     }
 
-    @MainActor private func observe(pid: pid_t, app: AXUIElement) -> AXObserver? {
+    func stop() {
+        if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
+        if let source {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(source), .commonModes)
+        }
+        events.continuation.finish()
+    }
+
+    private func observe(pid: pid_t, app: AXUIElement) -> AXObserver? {
         var observer: AXObserver?
         let status = AXObserverCreate(
             pid,
-            { _, _, name, pointer in
+            { _, element, name, pointer in
                 guard let pointer else { return }
                 let listener = Unmanaged<BrowserNotifications>.fromOpaque(pointer).takeUnretainedValue()
-                listener.events.continuation.yield(name as String == kAXFocusedUIElementChangedNotification)
+                // The observer source is installed exclusively on the main run loop.
+                MainActor.assumeIsolated {
+                    listener.receive(name as String == kAXFocusedUIElementChangedNotification ? element : nil)
+                }
             }, &observer)
         guard status == .success, let observer else { return nil }
         let pointer = Unmanaged.passUnretained(self).toOpaque()
@@ -111,7 +149,7 @@ private final class BrowserNotifications: Sendable {
         let subscribed = keys.filter {
             AXObserverAddNotification(observer, app, $0 as CFString, pointer) == .success
         }
-        guard !subscribed.isEmpty else { return nil }
+        guard subscribed.count == keys.count else { return nil }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         return observer
     }

@@ -187,11 +187,11 @@ Never redirect audio or text to a cloud service.
 
 ### System-wide insertion
 
-- Use **Check Editor** to test focus and permission without recording or reading document text. [An empty browser window gets one brief recheck](adr/0070-browser-editor-checks.md). A recording can only use its own original destination.
+- Use **Check Editor** to test focus and permission without recording or reading document text. When a supported browser initially reports only a window, [wait briefly for a stable web caret](adr/0076-browser-dictation-readiness.md). Each recording must verify its own destination before microphone start. Never redirect a pending dictation to a different field.
 - Prefer direct Accessibility insertion after verifying the original window, field and selection.
 - Target [Spotlight search](adr/0049-spotlight-focus.md) when it owns focus. If the panel closes, keep the text for Copy.
 - In [Terminal, iTerm2, Ghostty and Rex](adr/0056-terminal-paste-feedback.md), paste one line into the original focused pane. Keep Copy in the menu when the pane redraws. Warn if focus moves. Leave Return to the user.
-- Offer temporary paste with safe clipboard restoration when enabled. Check the resulting caret and never repeat an uncertain write.
+- Offer temporary paste with safe clipboard restoration when enabled, including in [verified Brave web fields](adr/0077-brave-web-fields.md). Check the resulting caret and never repeat an uncertain write.
 - Preserve selections and normal replacement behavior.
 - Reject secure password fields.
 - Offer manual copying if focus changes or insertion fails.
@@ -242,7 +242,7 @@ See [latency, memory and feedback measurements](BENCHMARKS.md#five-second-latenc
 - Benchmark each speech and text engine independently.
 - Test Apple Intelligence enabled, disabled, unavailable and unsupported-language scenarios.
 - Verify automatic fallback preserves the original language and meaning.
-- Test actual insertion in TextEdit, Safari, Chrome, Slack, Messages, VS Code, JetBrains IDEs, Spotlight, Terminal, iTerm2, Ghostty and Rex.
+- Test actual insertion in TextEdit, Safari, Chrome, Brave, Slack, Messages, VS Code, JetBrains IDEs, Spotlight, Terminal, iTerm2, Ghostty and Rex.
 - Verify cancellation, clipboard restoration, permission denial, model failures and offline operation.
 
 ### Defaults

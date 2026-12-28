@@ -18,10 +18,16 @@ import Testing
 }
 
 @Test @MainActor func browserReadinessHostsDoNotExpandPasteAuthority() {
-    for id in ["com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser"] {
+    for id in ["com.google.Chrome", "com.brave.Browser"] {
         #expect(BrowserCheck.supports(id))
-        let expected: EditorProcess.Host = id == "com.google.Chrome" ? .webPaste(.page) : .editor
-        #expect(EditorProcess(pid: 8, bundleID: id).host == expected)
+        #expect(EditorProcess(pid: 8, bundleID: id).host == .webPaste(.page))
+    }
+    for id in [
+        "com.microsoft.edgemac", "company.thebrowser.Browser", "com.vivaldi.Vivaldi",
+        "org.chromium.Chromium", "com.google.Chrome.beta"
+    ] {
+        #expect(BrowserCheck.supports(id))
+        #expect(EditorProcess(pid: 8, bundleID: id).host == .editor)
     }
     for id in [nil, "com.google.Chrome.helper", "com.brave.Browser2", "com.apple.Terminal", "com.apple.Safari"] {
         #expect(!BrowserCheck.supports(id))
@@ -70,10 +76,15 @@ import Testing
 }
 
 @MainActor
-private final class BrowserSamples {
+final class BrowserSamples {
     let samples = FocusSamples()
     var sameWindow = true
     var cause: EditorIssue?
+    var inputCount: UInt32 = 0
+    var secureInput = false
+    var signal: ((BrowserNotifications) -> Void)?
+    weak var observer: BrowserNotifications?
+    var posted: [CGEventType] = []
     var waits = 0
     var afterWait: (() -> Void)?
     var afterCaret: (() -> Void)?
@@ -81,19 +92,26 @@ private final class BrowserSamples {
     var browser: BrowserCheck {
         BrowserCheck(
             pid: getpid(), window: samples.window, isCurrent: { [unowned self] in sameWindow },
-            wait: { [unowned self] in
+            secureInput: { [unowned self] in secureInput },
+            wait: { [unowned self] notifications in
                 waits += 1
+                observer = notifications
+                signal?(notifications)
                 afterWait?()
                 return cause
             })
     }
     lazy var service = TextInsertionService(
         board: samples.board,
-        post: { _, _ in Issue.record("Diagnostics must never post events") },
+        post: { [unowned self] event, pid in
+            #expect(pid == getpid())
+            posted.append(event.type)
+        },
         waitForCaret: { [unowned self] in
             samples.waits += 1
             afterCaret?()
         },
+        inputCounts: { [unowned self] in [inputCount] },
         checkForeground: { [unowned self] in
             reads += 1
             return (samples.service.foreground(), browser)
@@ -108,11 +126,12 @@ private final class BrowserSamples {
         }
         await task?.value
         #expect(samples.readings.isEmpty)
+        #expect(posted.isEmpty)
         return try #require(result)
     }
 }
 
-@Test @MainActor func browserReadinessIsDiagnosticOnlyAndWaitsAtMostOnce() async throws {
+@Test @MainActor func browserTimeoutIsDiagnosticOnlyAndWaitsAtMostOnce() async throws {
     let session = BrowserSamples()
     let samples = session.samples
     defer { samples.board.releaseGlobally() }
@@ -135,13 +154,15 @@ private final class BrowserSamples {
     #expect(late == .ready(.web, .copy, rangeOmitted: false, secureInput: false))
     #expect(samples.waits == 1)
     #expect(session.waits == outcomes.count + 1)
-    samples.readings = [missing, missing]
+    samples.readings = [missing, ready, missing]
     let task = session.service.inspectWhenReady(allowPaste: true) { check in
         #expect(check.diagnostic == .unavailable(.focus))
     }
-    #expect(task == nil)
+    await task?.value
+    #expect(session.waits == outcomes.count + 2)
     #expect(session.service.capture().plan(allowPaste: true) == .copyOnly)
-    #expect(session.reads == 2 * (outcomes.count + 1))
+    #expect(session.reads == 2 * (outcomes.count + 2))
+    #expect(session.posted.isEmpty)
     #expect(samples.board.changeCount == initial)
 }
 

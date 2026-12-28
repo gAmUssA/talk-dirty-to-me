@@ -127,7 +127,7 @@ struct PrivacySettings: View {
                         .accessibilityIdentifier("privacy.autoPaste")
                     Text(
                         "Dictation briefly uses the clipboard in ChatGPT, Grok Bot and Claude Desktop chats, "
-                            + "the VS Code editor and web forms in Safari and Chrome. "
+                            + "the VS Code editor and web forms in Safari, Chrome and Brave. "
                             + "It restores the clipboard unless you copy something else. "
                             + "With temporary paste off, choose Copy after dictating."
                     )
