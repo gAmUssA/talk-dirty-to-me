@@ -68,7 +68,7 @@ test("the two download links identify the same notarized stable build without Ja
     assert.match(guide, /Review Report.*Planned delivery.*will try/);
     assert.match(guide, /same field until your words appear/);
     assert.match(guide, /Grok Bot.*main VS Code editor.*Privacy → Allow temporary paste/);
-    assert.match(guide, /Claude Desktop.*Chrome.*Safari.*Privacy → Allow temporary paste/);
+    assert.match(guide, /Claude Desktop.*Chrome.*Brave.*Safari.*Privacy → Allow temporary paste/);
     assert.match(guide, /[Tt]emporary paste.*setting off.*Copy after dictating/);
     assert.match(guide, /Check for Updates…/);
     assert.match(guide, /Automatically Check for Updates[^.]*off by default/);
@@ -317,6 +317,8 @@ test("both install guides explain microphone selection, browser focus and downlo
     assert.match(guide, /Settings → Dictation → Check Input….*channel.*voice/);
     assert.match(guide, /Pause in Setup or Storage.*same drive.*Resume/);
     assert.match(guide, /supported browser.*waits briefly.*tries once more/i);
+    assert.match(guide, /web editor.*wait for the recording cue before speaking/i);
+    assert.match(guide, /switch (?:fields|tabs).*Copy/);
   }
 });
 
@@ -367,7 +369,7 @@ test("the install guide separates pending text, Copy Last and optional local His
     const pairs = await page.locator("#install kbd + kbd").evaluateAll(keys =>
       keys.map(key => key.previousElementSibling.getBoundingClientRect().top === key.getBoundingClientRect().top)
     );
-    assert.deepEqual(pairs, [true, true], "Shortcut split across lines at " + width + "px");
+    assert.deepEqual(pairs, [true, true, true], "Shortcut split across lines at " + width + "px");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
 });
