@@ -1,18 +1,18 @@
 # [![Talk Dirty to Me · English and Russian dictation for Mac](site/readme.svg)](https://gamov.io/talk-dirty-to-me/)
 
-**Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd>, say “Проверь pull request и пришли мне ссылку,” and press it again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
+**Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd> and wait for the recording meter. Say “Проверь pull request и пришли мне ссылку,” then press the shortcut again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.4.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.0) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.4.1](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.1) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -27,12 +27,12 @@ In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Aut
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.0/TalkDirtyToMe-0.4.0-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.4.0-arm64.dmg"
-  sha256=1ca9b06b3cd3ab32a38d593e17017d7ee309343f48994e3581209fa15a18ec03
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.4.1-arm64.dmg"
+  sha256=6b56eb034b048990abd5469d3d8d7b4186a99d0a021fab6ccbdfd9ed5877a1e2
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -165,23 +165,19 @@ swift run model-tool verify gigaam
 
 Audio stays in memory. History is off by default. When enabled, it stores encrypted text on this Mac with a separate key in Keychain. There’s no iCloud sync, account, telemetry or cloud transcription. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. See [what the app stores](Sources/DictationKit/STATE.md).
 
-Put the cursor in a blank document and choose **Check Editor** from the waveform menu. The panel explains how dictation would reach the cursor or why the check failed, without recording or reading document text. If a supported browser shows a caret before macOS can see the field, the check [waits briefly and tries once more](docs/adr/0070-browser-editor-checks.md). After moving the cursor, choose **Check Again**. Starting dictation always checks the field afresh.
+Put the cursor in a blank document and choose **Check Editor** from the waveform menu. The panel explains how dictation would reach the cursor or why the check failed, without recording or reading document text. If a supported browser shows a caret before macOS can see the field, the check waits briefly and tries once more. After moving the cursor, choose **Check Again**. Starting dictation always checks the field afresh.
 
 If typing access is missing, choose **Privacy…** in the panel or open **Settings → Privacy** in Talk Dirty to Me. Choose **Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 
 In **Review Report**, **Planned delivery** shows what the app will try when you dictate. The [report](docs/adr/0065-editor-diagnostics.md) leaves out the app name, document, field contents and dictation. **Copy Report** replaces this Mac’s clipboard. Nothing is sent automatically.
 
-If a new text box is slow to report its cursor, [the app checks again](docs/adr/0069-editor-readiness.md). Wait for the recording cue before speaking. Stay in the same field until your words appear. If you switch fields, check the original before choosing **Copy**.
+If typing access is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. In System Settings, remove just the old Talk Dirty to Me entry and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
 
-**In source builds**, the shortcut can also [wait for a web editor](docs/adr/0076-browser-dictation-readiness.md) when macOS initially reports only the window. Leave the cursor in place. If you switch tabs or the app can’t verify the field, use **Copy** when offered.
-
-These builds also use [temporary paste in Brave web forms](docs/adr/0077-brave-web-fields.md) when enabled. With it off, choose **Copy** and paste the text yourself.
-
-If the switch is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. Remove just the old Talk Dirty to Me entry in that pane and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
+If a new text box is slow to report its cursor, [the app checks again](docs/adr/0069-editor-readiness.md). The shortcut can [wait briefly for a web editor](docs/adr/0076-browser-dictation-readiness.md) in a supported browser or Electron app. Wait for the recording cue before speaking. Stay in the same field until your words appear. If you switch tabs or fields, check the original before choosing **Copy**.
 
 For a search, open **Spotlight** with <kbd>⌘ Space</kbd> and use <kbd>⌥ Space</kbd> to dictate. Keep the search open until the query appears. Closing the panel during recognition sends the result to **Copy**.
 
-For the [ChatGPT Mac message box](docs/adr/0074-chatgpt-composer.md), [Grok Bot chats and the main VS Code editor](docs/adr/0068-grok-vscode-insertion.md), [Claude Desktop chats and web forms in Chrome](docs/adr/0066-web-editor-paste.md) or [Safari](docs/adr/0063-safari-page-insertion.md), turn on **Privacy → Allow temporary paste**. Place the cursor in the field and choose **Check Editor**. Look for **Temporary paste**. With the setting off, choose **Copy** after dictating and paste the text yourself. Browser address bars can still use direct insertion.
+For the [ChatGPT Mac message box](docs/adr/0074-chatgpt-composer.md), [Grok Bot chats and the main VS Code editor](docs/adr/0068-grok-vscode-insertion.md), [Claude Desktop chats and web forms in Chrome](docs/adr/0066-web-editor-paste.md), [Brave](docs/adr/0077-brave-web-fields.md) or [Safari](docs/adr/0063-safari-page-insertion.md), turn on **Privacy → Allow temporary paste**. Place the cursor in the field and choose **Check Editor**. Look for **Temporary paste**. With the setting off, choose **Copy** after dictating and paste the text yourself. Browser address bars can still use direct insertion.
 
 If the app can’t confirm a paste, check the destination first. If your words are missing, choose **Copy** and paste once. In VS Code’s integrated terminal, use **Copy** and review the line before pasting.
 

@@ -59,6 +59,22 @@ We also ran six cases three times across two test processes. A background app ho
 3. Dictate a short phrase with the cursor in the first box. Confirm exactly one insertion. Repeat and switch boxes during recognition. Both should remain unchanged and Copy should be available when safe.
 4. Repeat with a password field and a read-only control. Verify the password block and that no automatic paste occurs. Press Escape during preparation and check that recording never starts. Keep Secure Input enabled if another application needs it.
 
+## Stable 0.4.1
+
+[Build 94](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.1) shipped from [`1ffd8c2`](https://github.com/gAmUssA/talk-dirty-to-me/commit/1ffd8c2dac6f9f51ffb21ebd3352b72659cc44de). All four jobs in [release run 94](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52331590627) passed.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52331590627/job/161851844421) | 213 core, 112 preview, 114 stable and 187 distribution checks passed. The signed app kept the tested executable UUID. Its Info.plist matched the settings projected from the archive. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52331590627/job/161874267807) | Apple accepted the app and DMG separately. Both stapled tickets validated. Gatekeeper accepted both files and the mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg) | 26,840,157 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg.sha256) `6b56eb034b048990abd5469d3d8d7b4186a99d0a021fab6ccbdfd9ed5877a1e2`. The public download matched the signed artifact byte for byte. The guide’s checksum command accepted that file and rejected a modified copy and a missing file. |
+| [Signed feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/appcast.xml) | The [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) matched the tagged feed at publication. The pinned key verified both the feed and DMG signatures. The release tool rejected build numbers 94 and 93 for a subsequent release. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/20) | The cask matched the version, URL and SHA-256 of the public DMG. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52331590627/job/161891113280) installed it and verified the app, entitlements, update settings and ticket. |
+
+With isolated preferences, the Sparkle frameworks and settings from builds 54, 59, 64, 69, 77, 82 and 89 found build 94. Build 94 reported itself current and rejected the feed with a different public key. These checks covered update discovery without installing an update.
+
+See [Browser focus during dictation](#browser-focus-during-dictation) for the editor checks, Brave paste trials and remaining manual tests.
+
 ## Stable 0.4.0
 
 [Build 89](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.0) shipped from [`065b609`](https://github.com/gAmUssA/talk-dirty-to-me/commit/065b609fde779e8018da6b1621e2e8547921bcc4). All four jobs in [release run 89](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/51892997726) passed.
