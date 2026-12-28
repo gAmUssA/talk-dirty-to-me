@@ -35,7 +35,8 @@ struct EditorProcess: Equatable {
     init(pid: pid_t, bundleID: String?) {
         self.pid = pid
         switch bundleID {
-        case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome": host = .webPaste(.page)
+        case "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome", "com.brave.Browser":
+            host = .webPaste(.page)
         case "com.openai.codex": host = .webPaste(.chatGPT)
         case "com.anysphere.sand": host = .webPaste(.grokBot)
         case "com.microsoft.VSCode": host = .webPaste(.vsCode)

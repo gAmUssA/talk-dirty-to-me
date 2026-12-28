@@ -171,7 +171,11 @@ If typing access is missing, choose **Privacy…** in the panel or open **Settin
 
 In **Review Report**, **Planned delivery** shows what the app will try when you dictate. The [report](docs/adr/0065-editor-diagnostics.md) leaves out the app name, document, field contents and dictation. **Copy Report** replaces this Mac’s clipboard. Nothing is sent automatically.
 
-If a new text box is slow to report its cursor, [the app checks again](docs/adr/0069-editor-readiness.md). Stay in the same field until your words appear. If you switch fields, check the original before choosing **Copy**.
+If a new text box is slow to report its cursor, [the app checks again](docs/adr/0069-editor-readiness.md). Wait for the recording cue before speaking. Stay in the same field until your words appear. If you switch fields, check the original before choosing **Copy**.
+
+**In source builds**, the shortcut can also [wait for a web editor](docs/adr/0076-browser-dictation-readiness.md) when macOS initially reports only the window. Leave the cursor in place. If you switch tabs or the app can’t verify the field, use **Copy** when offered.
+
+These builds also use [temporary paste in Brave web forms](docs/adr/0077-brave-web-fields.md) when enabled. With it off, choose **Copy** and paste the text yourself.
 
 If the switch is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. Remove just the old Talk Dirty to Me entry in that pane and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
 

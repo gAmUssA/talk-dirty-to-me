@@ -18,6 +18,7 @@ private func inspect(_ result: Result, secureInput: Bool) -> Result {
         ("com.apple.Safari", .web),
         ("com.anthropic.claudefordesktop", .web),
         ("com.google.Chrome", .web),
+        ("com.brave.Browser", .web),
         ("ru.keepcoder.Telegram", .textArea),
         ("com.apple.Notes", .textArea)
     ]

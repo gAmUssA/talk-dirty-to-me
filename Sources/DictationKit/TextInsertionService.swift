@@ -123,6 +123,7 @@ public final class TextInsertionService {
     private let clipboard: ClipboardLease
     let foreground: () -> FocusResult<AXUIElement>
     let checkForeground: () -> BrowserCheck.Reading
+    let inputCounts: () -> [UInt32]
     let waitForCaret: @MainActor () async throws -> Void
     private let post: (CGEvent, pid_t) -> Void
 
@@ -136,12 +137,14 @@ public final class TextInsertionService {
         waitForCaret: @escaping @MainActor () async throws -> Void = {
             try await Task.sleep(for: .milliseconds(60))
         },
+        inputCounts: @escaping () -> [UInt32] = BrowserCheck.inputCounts,
         checkForeground: (() -> BrowserCheck.Reading)? = nil,
         foreground: @escaping () -> FocusResult<AXUIElement>
     ) {
         clipboard = ClipboardLease(board: board)
         self.post = post
         self.foreground = foreground
+        self.inputCounts = inputCounts
         self.checkForeground = checkForeground ?? { (foreground(), nil) }
         self.waitForCaret = waitForCaret
     }
@@ -167,7 +170,9 @@ public final class TextInsertionService {
     public func capture() -> Destination {
         foreground().destination
     }
+}
 
+extension TextInsertionService {
     private enum Validation {
         case ready(Target)
         case stop(InsertionResult)

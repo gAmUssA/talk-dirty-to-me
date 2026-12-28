@@ -5,7 +5,9 @@ import Testing
 
 @testable import DictationKit
 
-private let webPasteBundles = ["com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome"]
+private let webPasteBundles = [
+    "com.apple.Safari", "com.anthropic.claudefordesktop", "com.google.Chrome", "com.brave.Browser"
+]
 private let embeddedEditors = ["com.anysphere.sand", "com.microsoft.VSCode", "com.openai.codex"]
 private let pasteEditors = webPasteBundles + embeddedEditors
 
@@ -31,6 +33,7 @@ func webEditorsUsePasteWithoutChangingNativeFieldsOrOtherHosts(_ bundleID: Strin
             tree.add("field", role, parent: "group")
             for bundle in [
                 "com.google.Chrome.beta", "com.apple.Notes", "com.apple.Safari.fake",
+                "com.brave.Browser.helper", "com.brave.Browser.beta", "com.brave.Browser2",
                 "com.microsoft.VSCodeInsiders", "com.microsoft.VSCode.helper",
                 "com.anysphere.sand.helper", "com.anysphere.cursor",
                 "com.anthropic.claudefordesktop.helper", "com.anthropic.ClaudeForDesktop"

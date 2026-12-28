@@ -43,68 +43,127 @@ extension TextInsertionService {
         }
     }
 
-    /// Take the first reading in the initiating event. Only an identified field missing its range can defer.
+    /// Resolve the destination during preparation, before the microphone starts.
     public func inspectWhenReady(
         allowPaste: Bool, completion: @escaping @MainActor (Inspection) -> Void
     ) -> Task<Void, Never>? {
-        inspect(foreground(), allowPaste: allowPaste, completion: completion)
+        inspect(.recording(inputCounts()), allowPaste: allowPaste, completion: completion)
     }
 
-    /// A late browser field is evidence for Check Editor only. Never return a writable target here.
+    /// A diagnostic never supplies a destination for a later recording.
     public func diagnoseWhenReady(
         allowPaste: Bool, completion: @escaping @MainActor (EditorDiagnostic, String?) -> Void
     ) -> Task<Void, Never>? {
-        let first = checkForeground()
-        guard case .unavailable(.focus) = first.focus, let browser = first.browser else {
-            return inspect(first.focus, allowPaste: allowPaste) { completion($0.diagnostic, $0.application) }
-        }
-        return Task {
-            let focus = await recheck(browser)
-            guard !Task.isCancelled else { return }
-            let inspection = Inspection(focus, allowPaste: allowPaste)
-            completion(inspection.diagnostic, inspection.application)
-        }
+        inspect(.diagnostic, allowPaste: allowPaste) { completion($0.diagnostic, $0.application) }
     }
 
-    private func recheck(_ browser: BrowserCheck) async -> FocusResult<AXUIElement> {
-        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
-        if let issue = await browser.wait() { return .unavailable(issue) }
-        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
-        let current = checkForeground()
-        if case .unavailable(.focus) = current.focus, let next = current.browser {
-            guard browser.pid == next.pid, browser.window == next.window else { return .unavailable(.changed) }
-            return .unavailable(.browser)
-        }
-        guard let editor = current.focus.identified else { return current.focus }
-        guard editor.state.pid == browser.pid, editor.window == browser.window, browser.isCurrent()
-        else { return .unavailable(.changed) }
-        guard !editor.secureInputActive else { return .unverifiedSecureInput(.signalChanged) }
-        guard case .awaitingCaret = current.focus else { return current.focus }
-        let resolved = await settle(editor)
-        if case .found = resolved, !browser.isCurrent() { return .unavailable(.changed) }
-        return resolved
+    private enum Purpose {
+        case diagnostic
+        case recording([UInt32])
+        case delivery(FocusedEditor<AXUIElement>)
     }
 
     private func inspect(
-        _ first: FocusResult<AXUIElement>, allowPaste: Bool, completion: @escaping @MainActor (Inspection) -> Void
+        _ purpose: Purpose, allowPaste: Bool, completion: @escaping @MainActor (Inspection) -> Void
     ) -> Task<Void, Never>? {
-        guard case .awaitingCaret(let pending) = first else {
-            completion(Inspection(first, allowPaste: allowPaste))
+        let first = checkForeground()
+        let resolve: @MainActor () async -> FocusResult<AXUIElement>
+        if case .unavailable(.focus) = first.focus, let browser = first.browser {
+            resolve = { await self.recheck(browser, for: purpose) }
+        } else if case .awaitingCaret(let pending) = first.focus {
+            resolve = { await self.settle(pending) }
+        } else {
+            completion(Inspection(first.focus, allowPaste: allowPaste))
             return nil
         }
         return Task {
-            let result = await settle(pending)
+            let result = await resolve()
             guard !Task.isCancelled else { return }
             completion(Inspection(result, allowPaste: allowPaste))
         }
     }
 
     func beforeDelivery(to destination: Destination) async -> Destination {
-        let current = foreground()
-        guard case .editable(let target) = destination, case .awaitingCaret(let pending) = current,
-            pending.matchesIdentity(of: target.editor)
-        else { return current.destination }
+        guard case .editable(let target) = destination else { return foreground().destination }
+        let original = target.editor
+        let canRecover = original.webText && !original.secureInputActive && original.state.selection?.length == 0
+        let reading: BrowserCheck.Reading = canRecover ? checkForeground() : (foreground(), nil)
+        if case .unavailable(.focus) = reading.focus, let browser = reading.browser, browser.contains(original) {
+            return await recheck(browser, for: .delivery(original)).destination
+        }
+        guard case .awaitingCaret(let pending) = reading.focus, pending.matchesIdentity(of: original)
+        else { return reading.focus.destination }
         return await settle(pending).destination
+    }
+
+    private func recheck(_ browser: BrowserCheck, for purpose: Purpose) async -> FocusResult<AXUIElement> {
+        let notifications = BrowserNotifications()
+        defer { notifications.stop() }
+        let result = await resolve(browser, notifications: notifications, for: purpose)
+        if case .secure = result { return result }
+        if case .unverifiedSecureInput = result { return result }
+        guard !browser.secureInput() else { return .unverifiedSecureInput(.signalChanged) }
+        guard !Task.isCancelled else { return .unavailable(.changed) }
+        guard browser.isCurrent() else { return switchedWindow(for: purpose) }
+        guard case .found(let editor) = result else { return result }
+        guard !notifications.changed else { return .unavailable(.changed) }
+        if case .recording(let initial) = purpose, inputCounts() != initial { return .unavailable(.changed) }
+        if case .delivery = purpose, let field = notifications.field, field != editor.element {
+            return .unavailable(.changed)
+        }
+        return result
+    }
+
+    private func switchedWindow(for purpose: Purpose) -> FocusResult<AXUIElement> {
+        guard case .recording = purpose else { return .unavailable(.changed) }
+        // A new window can veto microphone start, but it can never claim this recording.
+        let current = foreground()
+        switch current {
+        case .secure, .unverifiedSecureInput: return current
+        case .found(let editor) where editor.secureInputActive: return .unverifiedSecureInput(.signalChanged)
+        default: return .unavailable(.changed)
+        }
+    }
+
+    private func resolve(
+        _ browser: BrowserCheck, notifications: BrowserNotifications, for purpose: Purpose
+    ) async -> FocusResult<AXUIElement> {
+        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
+        guard !browser.secureInput() else { return .unverifiedSecureInput(.signalChanged) }
+        if let issue = await browser.wait(notifications) { return .unavailable(issue) }
+        guard !browser.secureInput() else { return .unverifiedSecureInput(.signalChanged) }
+        guard !Task.isCancelled, browser.isCurrent() else { return .unavailable(.changed) }
+        let current = checkForeground()
+        if case .diagnostic = purpose, case .unavailable(.focus) = current.focus, let next = current.browser {
+            guard browser.pid == next.pid, browser.window == next.window else { return .unavailable(.changed) }
+            return .unavailable(.browser)
+        }
+        guard let editor = current.focus.identified else { return current.focus }
+        guard !editor.secureInputActive else { return .unverifiedSecureInput(.signalChanged) }
+        guard !notifications.changed, browser.contains(editor), browser.isCurrent()
+        else { return .unavailable(.changed) }
+        return await confirm(current.focus, editor: editor, announced: notifications.field, for: purpose)
+    }
+
+    private func confirm(
+        _ focus: FocusResult<AXUIElement>, editor: FocusedEditor<AXUIElement>, announced: AXUIElement?,
+        for purpose: Purpose
+    ) async -> FocusResult<AXUIElement> {
+        switch purpose {
+        case .diagnostic: break
+        case .delivery(let original):
+            guard editor.matchesIdentity(of: original) else { return .unavailable(.changed) }
+        case .recording(let initial):
+            guard let announced else { return .unavailable(.focus) }
+            guard announced == editor.element, inputCounts() == initial else { return .unavailable(.changed) }
+            guard editor.webText, !editor.state.customEditor, FieldState.textRole(editor.state.role)
+            else { return .unavailable(.focus) }
+            guard editor.state.rangeOmitted || editor.state.selection?.length == 0
+            else { return .unavailable(.selection) }
+            return await settle(editor)
+        }
+        guard case .awaitingCaret = focus else { return focus }
+        return await settle(editor)
     }
 
     private func settle(_ pending: FocusedEditor<AXUIElement>) async -> FocusResult<AXUIElement> {
@@ -121,8 +180,10 @@ extension TextInsertionService {
         guard case .found(let editor) = current else { return current }
         guard !editor.secureInputActive else { return .unverifiedSecureInput(.signalChanged) }
         guard pending.matchesIdentity(of: editor) else { return .unavailable(.changed) }
-        // No original range was reported. Never authorize replacing a newly selected span.
+        // A late field must keep its first reported caret. Never replace a newly selected span.
         guard editor.state.selection?.length == 0 else { return .unavailable(.selection) }
+        let unchanged = pending.state == editor.state && pending.canReplaceSelection == editor.canReplaceSelection
+        guard pending.state.rangeOmitted || unchanged else { return .unavailable(.changed) }
         return current
     }
 }
