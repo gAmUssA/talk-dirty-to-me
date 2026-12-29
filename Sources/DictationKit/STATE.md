@@ -51,6 +51,10 @@ Keep the record until reset or removal. Microphone and Accessibility consent, sy
 
 [Check Input](../../docs/adr/0071-microphone-channels.md) saves only an explicit channel choice. A choice applies to the resolved device even when it is the system default. It survives disconnection. Choosing channel 1 removes that entry. Removing the last entry restores the earlier applicable revision. Check the actual channel count when the device opens and refuse a missing saved channel. Reset removes all choices. Older readers reject revision 9. Neither level readings nor device names are persisted.
 
+### Last dictation report
+
+The [report](../../docs/adr/0078-last-dictation-report.md) has no persisted record. It holds one set of classifications and timing in memory until the next real attempt, explicit clearing or quit. Protected transitions discard it. Copy Report exports only the displayed diagnostic facts and version header. Practice, Check Editor, History and Copy Last have independent lifetimes.
+
 ### Dictation history
 
 `HistoryStore` owns `~/Library/Application Support/Talk Dirty to Me/History/archive` and its format. The path is independent of model settings. Only an explicit opt-in creates it. Absence means off for new installs and upgrades. A single app holds the writer lock. The private folder uses mode 0700, requests backup exclusion and contains the lock and an atomically replaced 0600 file. A separate non-synchronizing Keychain item supplies a 256-bit key. The archive holds the combined AES-GCM nonce, ciphertext and authentication tag of a binary property list. No plaintext index exists.

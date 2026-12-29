@@ -82,6 +82,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func addEditorCommands() {
+        let last = coordinator.reports.current
+        let report = add(
+            "Last Dictation Report…", #selector(reviewDictation), symbol: "doc.text.magnifyingglass",
+            enabled: last != nil)
+        report.representedObject = last?.id
+        report.subtitle = last?.title
+        report.toolTip = "See what happened on the last dictation. No dictated text or app names."
         let enabled = coordinator.canCheckEditor
         let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor", enabled: enabled)
         check.toolTip = "Check the cursor and permissions without recording or typing."
@@ -94,6 +101,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             copy.toolTip = review.copyNotice
         }
         add("Dismiss Editor Check", #selector(dismissEditor), symbol: "xmark").representedObject = review.id
+    }
+
+    @objc private func reviewDictation(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID, coordinator.reports.current?.id == id,
+            !coordinator.busy
+        else { return }
+        openSettings?(.overview)
+        coordinator.reports.present(id)
     }
 
     @objc private func toggleReport(_ sender: NSMenuItem) {

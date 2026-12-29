@@ -7,6 +7,7 @@ final class DictationCoordinator {
     let preferences: PreferencesController
     let library: ModelLibrary
     let last: LastDictation
+    let reports = LastDictationReport()
     let history: DictationHistory
     let feedback = Feedback()
     private let shortcut = GlobalShortcut()
@@ -132,6 +133,7 @@ extension DictationCoordinator {
             guard step == .practice, practiceRequirement == nil else { return }
         }
         session.cancel()
+        if !practice { reports.clear() }
         guard !library.modifying else {
             feedback.present(.message("Wait for the model transfer to finish."))
             return
@@ -167,6 +169,7 @@ extension DictationCoordinator {
             complete(request, .message(message))
             return
         }
+        if !practice { reports.begin(request, field: destination.field, model: settings.speech) }
         startRecording(settings, request: request, target: target)
     }
 
@@ -226,6 +229,7 @@ extension DictationCoordinator {
             return
         }
         guard session.stop() else { return }
+        let started = ContinuousClock.now
         meter?.cancel()
         meter = nil
         guard let recording = microphone.stop(), let engines = library.engines else {
@@ -240,16 +244,18 @@ extension DictationCoordinator {
                 let clip = try await recording.clip()
                 let transcript = try await engines.recognize(clip, settings: settings)
                 try Task.checkCancellation()
-                await deliver(transcript, request: request)
+                await deliver(transcript, request: request, elapsed: started.duration(to: .now))
             } catch is CancellationError {
                 complete(request, .hidden)
             } catch {
+                guard session.request == request, !Task.isCancelled else { return }
+                reports.failed(request, elapsed: started.duration(to: .now), problem: error as? DictationError)
                 complete(request, .message(error.localizedDescription))
             }
         }
     }
 
-    private func deliver(_ result: Transcript, request: UUID) async {
+    private func deliver(_ result: Transcript, request: UUID, elapsed: Duration) async {
         guard session.request == request, phase == .processing else { return }
         let allowsVocabulary = session.preferences.allowsVocabulary
         guard let destination = output.receive(result, for: request, allowsVocabulary: allowsVocabulary) else {
@@ -259,30 +265,38 @@ extension DictationCoordinator {
         let consent = session.preferences.copyLast == nil ? nil : last.consent
         let receipt = output.historyReceipt
         let terminalPane = destination.isTerminalPane
-        let outcome = await insertion.deliverAndVerify(
-            result.text, to: destination, allowPaste: session.preferences.autoPaste,
-            confirmedPaste: { [weak self] in
-                guard let self, session.lastFinished == request else { return }
-                last.remember(result.text, consent: consent)
-                receipt?.confirm(result.text)
-            },
-            report: { [weak self] issue in
-                guard let self else { return }
-                if case .clipboard(let message) = issue { preferences.issue = message }
-                guard session.lastFinished == request else { return }
-                let display = output.reviewPaste(
-                    result, issue: issue, terminalPane: terminalPane, consent: consent, receipt: receipt)
-                if let display { feedback.present(display) }
-            })
+        let delivery = await insertion.deliverWithReceipt(
+            result.text, to: destination, allowPaste: session.preferences.autoPaste
+        ) { [weak self] review in
+            guard let self, session.lastFinished == request else { return }
+            reports.review(request, verification: review.verification, restorationFailed: review.restorationFailed)
+            review.forward(
+                confirmed: { [self] in
+                    last.remember(result.text, consent: consent)
+                    receipt?.confirm(result.text)
+                },
+                report: { issue in
+                    if case .clipboard(let message) = issue { preferences.issue = message }
+                    let display = output.reviewPaste(
+                        result, issue: issue, terminalPane: terminalPane, consent: consent, receipt: receipt)
+                    if let display { feedback.present(display) }
+                })
+        }
         guard session.request == request, !Task.isCancelled else { return }
+        reports.finish(request, elapsed: elapsed, direct: delivery.attemptedDirect, delivery: delivery.outcome)
+        if delivery.outcome == .blockedAndRestoreFailed {
+            preferences.issue = ClipboardFailure.restore.localizedDescription
+            return complete(request, .message("Dictation discarded. The previous clipboard could not be restored."))
+        }
+        let outcome = delivery.result
         if outcome == .inserted { last.remember(result.text, consent: consent) }
-        let display = output.feedback(for: result, outcome: outcome, consent: consent)
-        complete(request, display)
+        complete(request, output.feedback(for: result, outcome: outcome, consent: consent))
         if canCopy { preferences.refreshInsertion() }
     }
 
     private func complete(_ request: UUID, _ display: Feedback.Display) {
         guard session.end(request) else { return }
+        reports.abandon(request)
         meter?.cancel()
         meter = nil
         task = nil
@@ -329,6 +343,7 @@ extension DictationCoordinator {
             feedback.present(.hidden)
             return
         }
+        reports.abandon(request)
         output.end(request, display: .hidden)
         session.cancel()
         meter?.cancel()
@@ -344,6 +359,7 @@ extension DictationCoordinator {
         preferences.inputCheck.clear()
         discard()
         history.stop()
+        reports.clear()
         output.clearSample()
         output.discardPending()
         last.setEnabled(false)

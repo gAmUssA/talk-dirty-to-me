@@ -1,6 +1,11 @@
 import Foundation
 
 extension DictationCoordinator {
+    func copyDictationReport(_ id: UUID) {
+        guard canCheckEditor else { return }
+        reports.copy(id, using: insertion.copy)
+    }
+
     func copyEditorReport(_ id: UUID) {
         guard canCheckEditor else { return }
         feedback.copyReport(id, using: insertion.copy)
