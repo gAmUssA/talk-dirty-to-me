@@ -13,7 +13,7 @@ The [application plan](APP-PLAN.md) describes the product. The decisions below d
 
 ### App selection and delivery evidence
 
-The coordinator resolves an [app profile](adr/0079-application-profiles.md) once, from the verified editor owner. After waiting for model inventory and microphone permission it checks the same field and selection again. The session passes its settings to recognition and formatting. Switching apps cannot retarget the result.
+The coordinator resolves an [app profile](adr/0079-application-profiles.md) once, from the verified editor owner. After waiting for model inventory and microphone permission it checks the same field and selection again. Once recording starts, the library can [prepare the selected local speech model](adr/0080-prepare-speech-during-recording.md). The session passes its settings to recognition and formatting. Switching apps cannot retarget the result.
 
 The [last dictation report](adr/0078-last-dictation-report.md) uses a delivery receipt and, for a posted paste, one later review of the caret and clipboard restoration. A prediction from Check Editor never counts as delivery evidence. A protected transition discards the report. The report holds no reference to the transcript or the History receipt.
 

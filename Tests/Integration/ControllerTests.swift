@@ -139,6 +139,7 @@ func gigaAMFailsBeforeDecodingAnUnavailableOrDamagedModel(engine: SpeechEngine) 
     var settings = Preferences()
     settings.speech = engine
     await #expect(throws: StorageError.offline) { try await provider.prepare(settings) }
+    await #expect(throws: StorageError.offline) { try await provider.prepare(settings, scope: .speechOnly) }
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
     defer {
         do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
@@ -148,6 +149,7 @@ func gigaAMFailsBeforeDecodingAnUnavailableOrDamagedModel(engine: SpeechEngine) 
     }
     try FileManager.default.createDirectory(at: store.directory(id), withIntermediateDirectories: false)
     await #expect(throws: StorageError.invalidModel) { try await provider.prepare(settings) }
+    await #expect(throws: StorageError.invalidModel) { try await provider.prepare(settings, scope: .speechOnly) }
     await #expect(throws: StorageError.invalidModel) {
         try await provider.transcribe(audio, using: engine)
     }
@@ -156,6 +158,40 @@ func gigaAMFailsBeforeDecodingAnUnavailableOrDamagedModel(engine: SpeechEngine) 
         return try await provider.transcribe(audio, using: engine)
     }
     await #expect(throws: CancellationError.self) { try await cancelled.value }
+    await provider.unload()
+}
+
+@Test func speechPreparationLeavesCleanupForTheFullLoad() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let store = ModelStore(root: root, catalog: try ModelCatalog())
+    let folder = store.directory(.cleanup)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer {
+        do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) }
+    }
+    // Sparse files pass inventory but fail the first checksum before any model code can run.
+    let sizes: [String: UInt64] = [
+        "added_tokens.json": 707, "config.json": 937, "merges.txt": 1_671_853,
+        "model.safetensors": 968_080_210, "model.safetensors.index.json": 49_731,
+        "special_tokens_map.json": 613, "tokenizer.json": 11_422_654, "tokenizer_config.json": 9_706,
+        "vocab.json": 2_776_833
+    ]
+    for (name, bytes) in sizes {
+        let file = folder.appending(path: name)
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: bytes)
+        try handle.close()
+    }
+    try #require(store.installed(.cleanup))
+    var settings = Preferences()
+    settings.speech = .appleEnglish
+    settings.style = .clean
+    settings.text = .qwen
+    let provider = LocalEngines(store: store)
+    #expect(try await provider.prepare(settings, scope: .speechOnly) == nil)
+    let notice = try await provider.prepare(settings)
+    #expect(notice?.contains("added_tokens.json") == true)
     await provider.unload()
 }
 

@@ -219,6 +219,7 @@ extension DictationCoordinator {
             feedback.beginRecording(target, profile: session.assignedProfile?.name)
             if settings.sounds { NSSound(named: "Tink")?.play() }
             startMeter(request)
+            library.prepareForRecording(session)
         } catch {
             complete(request, .message(error.localizedDescription))
         }

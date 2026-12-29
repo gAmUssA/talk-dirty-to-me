@@ -132,7 +132,13 @@ final class ModelLibrary {
         }
     }
 
-    func prepare(_ preferences: Preferences) {
+    func prepareForRecording(_ session: DictationSession) {
+        guard let settings = session.profileWarmupSettings, !warming, !modifying, ready(settings.speech)
+        else { return }
+        prepare(settings, scope: .speechOnly)
+    }
+
+    func prepare(_ preferences: Preferences, scope: LocalEngines.Preparation = .full) {
         warmingTask?.cancel()
         generation += 1
         let token = generation
@@ -146,15 +152,16 @@ final class ModelLibrary {
         warmingTask = Task {
             defer { if token == generation { warming = false } }
             do {
-                let notice = try await engines.prepare(preferences)
+                let notice = try await engines.prepare(preferences, scope: scope)
                 guard token == generation else { return }
-                failedLoad = nil
+                if scope == .full { failedLoad = nil }
                 if let notice { issue = notice }
             } catch is CancellationError {
                 return
             } catch {
                 guard token == generation else { return }
-                failedLoad = preferences.speech
+                // Recognition rechecks the store. A speculative load must not block the next recording.
+                if scope == .full { failedLoad = preferences.speech }
                 issue = error.localizedDescription
             }
         }

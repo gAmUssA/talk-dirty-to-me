@@ -22,6 +22,33 @@ The coordinator checks covered a restored clipboard, a newer copy, an unchanged 
 
 A separate two-field Chrome run stopped when desktop input changed during the check. The native two-field test covers the same-selection case in AppKit. These checks leave actual microphone capture, general clipboard restoration and end-to-end writes in the six third-party apps for a consented session.
 
+### First phrase after a change of model
+
+[ADR 0080](adr/0080-prepare-speech-during-recording.md) lets the app load the selected speech model during recording. A disposable Release build alternated GigaAM Multilingual v2 with the English hint and Natural, and GigaAM-Dev 10K with Verbatim. The test used 24 [generated clips](PROFILE-ACCURACY.md#what-an-explicit-spelling-can-fix) from six English voices in a Russian context. Each switch had an immediate repeat with the same file.
+
+The harness allowed 0, 180 or 750 ms between entering the recording state and finishing it. The actual files were 1.86 to 2.93 seconds long. In the control, loading started at recognition. Both paths ran in the same binary with the same delay and the same files. Times below cover recognition and formatting after reading the file. They exclude capture, file reading and delivery.
+
+| Simulated time before release | Model | Normal median | Early median | Normal p95 | Early p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0 ms | Multilingual v2 | 711 ms | 712 ms | 967 ms | 1056 ms |
+| 0 ms | Dev 10K | 222 ms | 227 ms | 289 ms | 306 ms |
+| 180 ms | Multilingual v2 | 917 ms | 616 ms | 1941 ms | 1335 ms |
+| 180 ms | Dev 10K | 264 ms | 46 ms | 383 ms | 165 ms |
+| 750 ms | Multilingual v2 | 787 ms | 58 ms | 1307 ms | 486 ms |
+| 750 ms | Dev 10K | 235 ms | 24 ms | 332 ms | 35 ms |
+
+Each timing summarizes 72 model switches over three rounds with the run order varied. The 95th percentile (p95) is the time by which 95% of requests finished. With a 750 ms lead, the three early-load medians ranged from 56 to 64 ms for Multilingual and 23 to 24 ms for Dev 10K. The slowest request in that group still took 1.63 seconds after release. The immediate release had no consistent advantage. These timings describe this M5 Max and external drive under varying load.
+
+All 864 switches and 864 repeats agreed on the output of each model for each clip. Each of 18 runs also checked pausing automatic selection, returning to the default, and quitting during a load. The private clipboard and saved defaults stayed intact. The harness supplied the file picker responses. It sent no paste events to other apps.
+
+### Channel selection and model choice
+
+We fed a prerecorded phrase through the app’s capture buffer in 1,024-frame packets at 48 kHz. The first channel carried silence. The second carried the phrase. The harness checked every selected sample before conversion to 16 kHz. It used a disposable copy of the installed models, disabled outgoing network connections and kept temporary paste off.
+
+We tried each of the seven open speech models twice with the macOS 27 read-only buffer, twice with the older buffer API and twice with early loading off. Each model returned identical text across its six runs. All 42 reports identified the assigned model and the reason for Copy. This checks routing and consistency on one phrase. It does not measure accuracy or exercise a hardware microphone.
+
+In a separate run we cancelled each model during preparation and supplied a late result from the cancelled request. All seven cancellations left no report or pending text. We switched to another profile immediately after each cancellation. The next 14 recognitions, one pair per model, matched the earlier results.
+
 ### Repeat on a test Mac
 
 1. Run `swift test -Xswiftc -warnings-as-errors --filter 'assignedEditor|appProfile|invalidAppProfile|deliveryReceipt|restorationFailureNever|secureTransitionAfter'`, then `make integration-test`. A protected transition must never offer the discarded phrase for copying.

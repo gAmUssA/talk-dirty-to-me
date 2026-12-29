@@ -284,6 +284,58 @@ private struct ProfileStorage {
     #expect(session.preferences == fixture.settings)
 }
 
+@Test func appProfileWarmsTheResolvedSpeechModelOnlyDuringRecording() throws {
+    var fixture = try ProfileFixture()
+    try fixture.settings.assign(fixture.coding, to: editorID)
+    var session = DictationSession()
+    func start() -> UUID? { session.begin(fixture.settings) }
+    let first = try #require(start())
+    session.resolveProfile(for: editorID, request: first)
+    #expect(session.profileWarmupSettings == nil)
+    let ready = session.ready(first)
+    try #require(ready)
+    #expect(session.profileWarmupSettings == fixture.coding.applying(to: fixture.settings))
+    let stopped = session.stop()
+    try #require(stopped)
+    #expect(session.profileWarmupSettings == nil)
+    let finished = session.end(first)
+    try #require(finished)
+    let next = try #require(start())
+    session.resolveProfile(for: chatID, request: next)
+    let recording = session.ready(next)
+    try #require(recording)
+    #expect(session.assignedProfile == nil)
+    #expect(session.profileWarmupSettings == fixture.settings)
+    session.cancel()
+    #expect(session.profileWarmupSettings == nil)
+}
+
+@Test func appProfileSkipsWarmupForPracticePausedRulesAppleSpeechAndEarlyStops() throws {
+    var fixture = try ProfileFixture()
+    try fixture.settings.assign(fixture.coding, to: editorID)
+    func check(_ settings: Preferences, resolve: Bool = true, stopEarly: Bool = false) throws {
+        var session = DictationSession()
+        let request = session.begin(settings)
+        let id = try #require(request)
+        if resolve { session.resolveProfile(for: chatID, request: id) }
+        if stopEarly {
+            let stopped = session.stop()
+            #expect(!stopped)
+        }
+        let ready = session.ready(id)
+        try #require(ready)
+        #expect(session.phase == (stopEarly ? .processing : .recording))
+        #expect(session.profileWarmupSettings == nil)
+    }
+    try check(fixture.settings, resolve: false)
+    try check(fixture.settings, stopEarly: true)
+    fixture.settings.usesAppProfiles = false
+    try check(fixture.settings)
+    fixture.settings.usesAppProfiles = true
+    fixture.settings.speech = .appleEnglish
+    try check(fixture.settings)
+}
+
 @MainActor @Test func appProfileCannotFollowTheApplicationBehindSpotlightOrAChangedTarget() throws {
     let session = PasteSession()
     defer { session.board.releaseGlobally() }

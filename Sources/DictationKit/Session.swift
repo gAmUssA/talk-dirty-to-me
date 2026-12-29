@@ -15,6 +15,13 @@ public struct DictationSession: Sendable {
 
     public init() {}
 
+    public var profileWarmupSettings: Preferences? {
+        guard phase == .recording, profileResolved, preferences.usesAppProfiles,
+            preferences.speech.model != nil
+        else { return nil }
+        return preferences
+    }
+
     @discardableResult
     public mutating func begin(_ settings: Preferences) -> UUID? {
         guard phase == .idle else { return nil }
