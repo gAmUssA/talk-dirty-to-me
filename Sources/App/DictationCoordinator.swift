@@ -11,7 +11,7 @@ final class DictationCoordinator {
     let feedback = Feedback()
     private let shortcut = GlobalShortcut()
     private let microphone = Microphone()
-    private let insertion: TextInsertionService
+    let insertion: TextInsertionService
     private var session = DictationSession()
     private(set) var output: DictationOutput
     var rehearsal = ShortcutRehearsal.waiting
@@ -87,15 +87,6 @@ extension DictationCoordinator {
         let textChanged = TranscriptRules.candidates(for: old) != TranscriptRules.candidates(for: next)
         if old.speech != next.speech || textChanged {
             library.prepare(next)
-        }
-    }
-
-    func refresh(checkDrive: Bool = false) {
-        preferences.refresh()
-        Task {
-            await library.refreshLocal(checkDrive: checkDrive)
-            await library.refreshApple()
-            if !busy && !library.modifying && !library.warming { library.prepare(preferences.value) }
         }
     }
 }
@@ -316,11 +307,6 @@ extension DictationCoordinator {
         }
     }
 
-    func copyEditorReport(_ id: UUID) {
-        guard canCheckEditor else { return }
-        feedback.copyReport(id, using: insertion.copy)
-    }
-
     func copy() {
         guard canCopy, !insertion.pasteInFlight else { return }
         do {
@@ -328,37 +314,6 @@ extension DictationCoordinator {
             last.remember(copied.text, consent: copied.consent)
             feedback.present(.message("Copied to this Mac’s clipboard."))
         } catch { feedback.present(.copy(error.localizedDescription)) }
-    }
-
-    func copyLatest() {
-        guard !busy, preferences.value.copyLast != nil else { return }
-        guard !insertion.pasteInFlight else {
-            feedback.present(.message("Paste is finishing. Try Copy Last again."))
-            return
-        }
-        if canCopy {
-            copy()
-            return
-        }
-        do {
-            let copied = try last.copy(using: insertion.copy)
-            feedback.present(.message(copied ? "Copied the last dictation." : "No recent dictation to copy."))
-        } catch { feedback.present(.message(error.localizedDescription)) }
-    }
-
-    func copyHistory(_ id: UUID) -> Bool {
-        guard !busy, !insertion.pasteInFlight else {
-            history.notice = "Wait for dictation to finish, then copy again."
-            return false
-        }
-        do {
-            try history.copy(id, using: insertion.copy)
-            history.notice = nil
-            return true
-        } catch {
-            history.notice = error.localizedDescription
-            return false
-        }
     }
 
     func discardText() {

@@ -295,6 +295,17 @@ extension ModelLibrary {
     }
 }
 
+extension DictationCoordinator {
+    func refresh(checkDrive: Bool = false) {
+        preferences.refresh()
+        Task {
+            await library.refreshLocal(checkDrive: checkDrive)
+            await library.refreshApple()
+            if !busy && !library.modifying && !library.warming { library.prepare(preferences.value) }
+        }
+    }
+}
+
 private struct Inventory: Sendable {
     let states: [ModelID: ModelStore.Availability]
     let downloads: [PartialDownload]
