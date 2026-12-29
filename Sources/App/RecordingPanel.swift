@@ -59,7 +59,7 @@ final class RecordingPanel: NSPanel {
             CATransaction.flush()
         }
         if var description = display.announcement {
-            if display == .recording, let target = feedback.target?.label {
+            if display == .recording, let target = feedback.destinationLabel {
                 description = "\(target). " + description
             }
             announce(description)
@@ -149,12 +149,12 @@ struct RecordingCapsule: View {
         Group {
             dismissButton("Cancel dictation")
             VStack(spacing: 2) {
-                if let target = feedback.target {
-                    Label(target.label, systemImage: target.symbol)
+                if let target = feedback.target, let label = feedback.destinationLabel {
+                    Label(label, systemImage: target.symbol)
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .help(target.label)
+                        .help(label)
                         .accessibilityIdentifier("recording.destination")
                 }
                 if let warning = feedback.inputWarning {

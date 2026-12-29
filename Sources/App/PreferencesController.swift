@@ -74,9 +74,33 @@ final class PreferencesController {
             issue = DictationProfiles.Failure.missing.localizedDescription
             return false
         }
-        let next = profile.applying(to: value)
+        var next = profile.applying(to: value)
+        next.usesAppProfiles = false
         save(next)
         return issue == nil && value == next
+    }
+
+    @discardableResult
+    func assign(_ profile: DictationProfile?, to bundleID: String) -> Bool {
+        guard !needsReset else { return false }
+        var next = value
+        do {
+            try next.assign(profile, to: bundleID)
+            save(next)
+            return issue == nil && value == next
+        } catch {
+            issue = error.localizedDescription
+            return false
+        }
+    }
+
+    func removeProfile(_ profile: DictationProfile) {
+        guard !needsReset else { return }
+        var next = value
+        do {
+            try next.removeProfile(profile)
+            save(next)
+        } catch { issue = error.localizedDescription }
     }
 
     private func save(_ next: Preferences) {

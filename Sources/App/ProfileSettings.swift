@@ -27,15 +27,29 @@ extension PreferencesController {
         }
     }
 
-    func removeProfile(_ profile: DictationProfile) {
-        guard let list = value.profiles?.entries, list.contains(profile) else {
-            issue = DictationProfiles.Failure.missing.localizedDescription
-            return
+}
+
+extension ModelLibrary {
+    func refreshForProfile(_ speech: SpeechEngine) async {
+        if speech.model == nil {
+            await refreshApple()
+        } else {
+            await refreshLocal()
         }
-        do {
-            let other = list.filter { $0 != profile }
-            try set(\.profiles, other.isEmpty ? nil : DictationProfiles(other))
-        } catch { issue = error.localizedDescription }
+    }
+
+    func recordingIssue(for speech: SpeechEngine, assigned: Bool = false) -> String? {
+        if modifying { return "Wait for the model transfer to finish." }
+        if speech.model != nil, pendingDrive != nil {
+            return "Choose Check Drive in Setup Guide → Speech to find your models."
+        }
+        guard ready(speech), engines != nil else {
+            if assigned {
+                return "App profile needs \(speech.name). Check Storage or pause app profiles."
+            }
+            return "\(speech.name) needs attention. Check Settings → Storage."
+        }
+        return nil
     }
 }
 
@@ -47,11 +61,7 @@ extension DictationCoordinator {
         guard !busy, !library.modifying, !preferences.needsReset,
             before.profiles?.entries.contains(profile) == true
         else { return .unavailable }
-        if profile.speech.model == nil {
-            await library.refreshApple()
-        } else {
-            await library.refreshLocal()
-        }
+        await library.refreshForProfile(profile.speech)
         guard !busy, !library.modifying, !Task.isCancelled, preferences.value == before,
             library.engines != nil
         else { return .unavailable }
@@ -78,9 +88,9 @@ struct ProfileSettings: View {
         VStack(spacing: 0) {
             SettingsHeader(
                 title: "Profiles",
-                text: "Save a speech model, language and style together. Switch from the waveform menu.")
+                text: "Save a model, language and style. Assign an app or switch from the waveform menu.")
             Form {
-                Section("Current settings") {
+                Section(settings.usesAppProfiles ? "Default settings" : "Current settings") {
                     LabeledContent("Speech model", value: settings.speech.name)
                     LabeledContent("Language", value: settings.speechLanguageLabel)
                     LabeledContent("Style", value: settings.style.name)
@@ -95,6 +105,9 @@ struct ProfileSettings: View {
                     if settings.activeProfile == nil { saveControls }
                 }
                 if let list = settings.profiles {
+                    if let rules = settings.appProfiles {
+                        AppProfileSettings(preferences: preferences, rules: rules, profiles: list)
+                    }
                     Section("Saved profiles · \(list.entries.count) of \(DictationProfiles.limit)") {
                         ForEach(list.entries) { profile in row(profile) }
                     }
@@ -118,7 +131,8 @@ struct ProfileSettings: View {
             Button("Remove Profile", role: .destructive) { preferences.removeProfile(profile) }
             Button("Cancel", role: .cancel) {}
         } message: { profile in
-            Text("Removing “\(profile.name)” leaves your current settings and downloads in place.")
+            Text(
+                "Removing “\(profile.name)” also clears its app assignments. Settings and downloads stay in place.")
         }
     }
 
@@ -155,13 +169,16 @@ struct ProfileSettings: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
+            Button("Assign App…") { AppProfilePicker.assign(profile, using: preferences) }
+                .accessibilityLabel("Assign an app to \(profile.name)")
+                .accessibilityIdentifier("profiles.assign.\(profile.name)")
             if !ready {
                 Button("Manage…") { navigation.page = .storage }
                     .accessibilityIdentifier("profiles.storage")
-            } else if active {
+            } else if active && !settings.usesAppProfiles {
                 Image(systemName: "checkmark").accessibilityLabel("Selected")
             } else {
-                Button("Use") {
+                Button(settings.usesAppProfiles ? "Use for All" : "Use") {
                     selecting = true
                     Task {
                         defer { selecting = false }

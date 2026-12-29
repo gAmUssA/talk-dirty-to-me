@@ -14,9 +14,9 @@ Capture actual delivery results without saving speech or document data. Let peop
 - [x] Report the actual attempt, outcome, timing and model with privacy-safe reasons and tests.
 - [x] Add the report to the menu and review UI with explicit copy and clear controls.
 - [ ] Exercise the delivery changes in disposable editors and document remaining device checks.
-- [ ] Persist and validate opt-in app assignments with upgrade and downgrade coverage.
-- [ ] Freeze the effective profile at recording start and preserve manual selection and delivery safeguards.
-- [ ] Add accessible assignment and override controls and test the real interface.
+- [x] Persist and validate opt-in app assignments with upgrade and downgrade coverage.
+- [x] Freeze the effective profile at recording start and preserve manual selection and delivery safeguards.
+- [x] Add accessible assignment and override controls and test the real interface.
 - [ ] Evaluate paired bilingual examples and document findings and limits.
 - [ ] Run local regression suites, lint, package checks and update release notes.
 
@@ -30,3 +30,11 @@ Capture actual delivery results without saving speech or document data. Let peop
 DeliveryReceipt and PasteReview distinguish direct attempts, actual posting, delayed caret evidence, protected transitions and restoration trouble. Six receipt tests include a local AppKit editor, a refused AX attribute and private pasteboards. The first native run passed 118 tests including six new report lifecycle and redaction checks.
 
 Mounted the report from the menu and Overview. The native screenshots and controls covered both appearances, clearing, preview and explicit copy to a private clipboard. Pending Copy, Copy Last and History stayed independent. make test passed 219 core and 119 native tests.
+
+Revision 10 stores opt-in assignments and pause state with strict app IDs and profile references. Tested legacy revisions, bad records, duplicate IDs, deletion, downgrade, saved channel validation, session freezing and Spotlight separately. The focused Swift suite passed 22 tests.
+
+Resolve against the verified destination before opening audio. The assigned model refreshes its inventory, fails closed if missing and appears in recording feedback. A manual choice pauses assignments only after successful selection. The native suite passed 122 tests, including failure, reset, profile-name redaction and busy behavior.
+
+125 native tests passed. The real sheet and waveform submenu worked in isolated fixtures. Tested pause, resume, replacing the assignment through the SwiftUI menu and removal, including light/dark screenshots. The system app chooser was configured without launching a selected application. The preview benchmark rebuilt against the project lock.
+
+The coordinator must recheck the same assigned editor after model inventory and permission waits, immediately before starting audio. DictationKit produces the decision with its existing focus and security checks. The delivery receipt also needs to preserve a protected transition if restoring the private clipboard fails before posting. The coordinator must suppress the report and recovery text while still surfacing the restoration error. Exercise both in swift test and make integration-test.

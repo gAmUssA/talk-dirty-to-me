@@ -57,6 +57,7 @@ final class Feedback {
     private(set) var elapsed = 0
     private(set) var inputWarning: String?
     private(set) var target: RecordingTarget?
+    private var profileName: String?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored var changed: ((Display) -> Void)?
     @ObservationIgnored var timeWarning: ((Int) -> Void)?
@@ -69,8 +70,14 @@ final class Feedback {
         return display == .recording && seconds <= 10 ? seconds : nil
     }
 
-    func beginRecording(_ target: RecordingTarget) {
+    var destinationLabel: String? {
+        guard let target else { return nil }
+        return [target.label, profileName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    func beginRecording(_ target: RecordingTarget, profile: String? = nil) {
         self.target = target
+        profileName = profile
         present(.recording)
     }
 
@@ -152,6 +159,7 @@ final class Feedback {
         expiry = nil
         if value != .recording {
             target = nil
+            profileName = nil
             inputWarning = nil
             elapsed = 0
             levels = Array(repeating: .zero, count: Self.barCount)

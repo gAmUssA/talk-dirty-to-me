@@ -47,6 +47,16 @@ public final class TextInsertionService {
             return target.state.terminalPane
         }
 
+        @MainActor public var profileBundleID: String? {
+            guard case .editable(let target) = self else { return nil }
+            // Spotlight can own the editor while another app is still frontmost.
+            if target.state.host == .spotlight { return "com.apple.Spotlight" }
+            guard let owner = NSRunningApplication(processIdentifier: target.state.pid), !owner.isTerminated else {
+                return nil
+            }
+            return owner.bundleIdentifier
+        }
+
         @MainActor public func plan(allowPaste: Bool) -> DeliveryPlan {
             switch self {
             case .secure, .unverifiedSecureInput: return .blocked
@@ -130,6 +140,13 @@ extension TextInsertionService {
         case .unavailable(let issue): return .stop(.copy(.editor(issue)))
         default: return .stop(.copy(.editor(.changed)))
         }
+    }
+
+    public func confirmsAssignedEditor(_ original: Destination) async -> Bool {
+        guard case .editable(let target) = original, !Task.isCancelled else { return false }
+        let current = await beforeDelivery(to: original)
+        guard !Task.isCancelled, case .ready = check(target, against: current) else { return false }
+        return true
     }
 
     static func manualResult(for original: Destination = .manual, when current: Destination) -> InsertionResult {

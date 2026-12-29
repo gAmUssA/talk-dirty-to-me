@@ -129,9 +129,11 @@ extension DictationCoordinator {
         }
         let step = focusedSetup?()
         let practice = step == .practice
-        if let step {
-            guard step == .practice, practiceRequirement == nil else { return }
-        }
+        if step != nil && (!practice || practiceRequirement != nil) { return }
+        prepareRecording(practice: practice)
+    }
+
+    private func prepareRecording(practice: Bool) {
         session.cancel()
         if !practice { reports.clear() }
         guard !library.modifying else {
@@ -139,12 +141,8 @@ extension DictationCoordinator {
             return
         }
         let settings = preferences.value
-        if settings.speech.model != nil, library.pendingDrive != nil {
-            feedback.present(.message("Choose Check Drive in Setup Guide → Speech to find your models."))
-            return
-        }
-        guard library.ready(settings.speech), library.engines != nil else {
-            feedback.present(.message("\(settings.speech.name) needs attention. Check Settings → Storage."))
+        if practice || !settings.usesAppProfiles, let issue = library.recordingIssue(for: settings.speech) {
+            feedback.present(.message(issue))
             return
         }
         guard let request = session.begin(settings) else { return }
@@ -161,6 +159,9 @@ extension DictationCoordinator {
     }
 
     private func bind(_ destination: TextInsertionService.Destination, request: UUID, practice: Bool) {
+        if !practice, session.preferences.usesAppProfiles {
+            guard session.resolveProfile(for: destination.profileBundleID, request: request) else { return }
+        }
         let settings = session.preferences
         let accepted = output.start(request, practice: practice, history: history) { destination }
         guard accepted, let target = output.recordingTarget(allowPaste: settings.autoPaste) else {
@@ -170,11 +171,22 @@ extension DictationCoordinator {
             return
         }
         if !practice { reports.begin(request, field: destination.field, model: settings.speech) }
-        startRecording(settings, request: request, target: target)
+        startRecording(request, target: target, destination: destination)
     }
 
-    private func startRecording(_ settings: Preferences, request: UUID, target: RecordingTarget) {
+    private func startRecording(
+        _ request: UUID, target: RecordingTarget, destination: TextInsertionService.Destination
+    ) {
         task = Task {
+            guard session.request == request, !Task.isCancelled else { return }
+            let settings = session.preferences
+            let assigned = session.assignedProfile
+            if let assigned { await library.refreshForProfile(assigned.speech) }
+            guard session.request == request, !Task.isCancelled else { return }
+            if let issue = library.recordingIssue(for: settings.speech, assigned: assigned != nil) {
+                complete(request, .message(issue))
+                return
+            }
             let authorized = await Microphone.authorize()
             guard session.request == request, !Task.isCancelled else { return }
             guard authorized else {
@@ -182,19 +194,33 @@ extension DictationCoordinator {
                 complete(request, .message("Allow microphone access in Privacy & Security to dictate."))
                 return
             }
-            do {
-                try microphone.start(device: settings.microphone, channelFor: settings.channel(for:))
-                guard session.ready(request), phase == .recording else {
-                    _ = microphone.stop()
-                    complete(request, .hidden)
+            if assigned != nil {
+                let confirmed = await insertion.confirmsAssignedEditor(destination)
+                guard session.request == request, !Task.isCancelled else { return }
+                guard confirmed else {
+                    complete(
+                        request, .message("Couldn’t confirm the assigned editor. Check the cursor and try again."))
                     return
                 }
-                feedback.beginRecording(target)
-                if settings.sounds { NSSound(named: "Tink")?.play() }
-                startMeter(request)
-            } catch {
-                complete(request, .message(error.localizedDescription))
             }
+            openMicrophone(request, target: target)
+        }
+    }
+
+    private func openMicrophone(_ request: UUID, target: RecordingTarget) {
+        let settings = session.preferences
+        do {
+            try microphone.start(device: settings.microphone, channelFor: settings.channel(for:))
+            guard session.ready(request), phase == .recording else {
+                _ = microphone.stop()
+                complete(request, .hidden)
+                return
+            }
+            feedback.beginRecording(target, profile: session.assignedProfile?.name)
+            if settings.sounds { NSSound(named: "Tink")?.play() }
+            startMeter(request)
+        } catch {
+            complete(request, .message(error.localizedDescription))
         }
     }
 

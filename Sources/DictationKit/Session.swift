@@ -9,6 +9,8 @@ public struct DictationSession: Sendable {
     public private(set) var request: UUID?
     public private(set) var lastFinished: UUID?
     public private(set) var preferences = Preferences()
+    public private(set) var assignedProfile: DictationProfile?
+    private var profileResolved = false
     private var finishWhenReady = false
 
     public init() {}
@@ -31,6 +33,15 @@ public struct DictationSession: Sendable {
         return true
     }
 
+    @discardableResult
+    public mutating func resolveProfile(for bundleID: String?, request id: UUID) -> Bool {
+        guard request == id, phase == .preparing, !profileResolved else { return false }
+        profileResolved = true
+        assignedProfile = preferences.profile(for: bundleID)
+        if let assignedProfile { preferences = assignedProfile.applying(to: preferences) }
+        return true
+    }
+
     public mutating func stop() -> Bool {
         if phase == .preparing { finishWhenReady = true }
         guard phase == .recording else { return false }
@@ -49,6 +60,8 @@ public struct DictationSession: Sendable {
         request = nil
         lastFinished = nil
         preferences = Preferences()
+        assignedProfile = nil
+        profileResolved = false
         phase = .idle
         finishWhenReady = false
     }
