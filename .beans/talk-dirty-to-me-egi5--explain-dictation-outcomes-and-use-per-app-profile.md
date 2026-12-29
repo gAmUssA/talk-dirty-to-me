@@ -5,7 +5,7 @@ status: completed
 type: feature
 priority: high
 created_at: 2026-12-29T04:31:05Z
-updated_at: 2026-12-29T05:37:02Z
+updated_at: 2026-12-29T05:52:21Z
 ---
 
 Capture actual delivery results without saving speech or document data. Let people assign saved profiles to apps and keep manual control. Exercise live editor paths and compare mixed English and Russian prompts.
@@ -48,3 +48,14 @@ The final make integration-test dmg DISTRIBUTION=preview passed 125 native tests
 ## Summary of Changes
 
 [ADR 0078](../docs/adr/0078-last-dictation-report.md) covers private delivery evidence and [ADR 0079](../docs/adr/0079-application-profiles.md) covers opt-in app selection. The waveform menu and Overview show one clearable report without transcript or app data. Settings assigns a saved profile to the verified editor for one request. Manual choices pause assignments. Documented the paired accuracy study, editor checks and remaining consent-dependent trials. No automatic learning, new default or microphone test.
+
+## Visual and delivery checks
+
+The new report and profile controls rendered supporting text at 3.08 to 3.10 against their light backgrounds. The SwiftUI views own the visual treatment. The report and settings data contract stays unchanged. Reuse the app’s adaptive detail color, inspect mounted controls in both appearances and repeat make integration-test and make verify. Include the 48 additional file-based coordinator checks in the device evidence.
+
+- [x] Bring profile and report text above 4.5 in both appearances and verify the mounted controls.
+- [x] Confirm the coordinator replay and repeat preview and stable verification.
+
+Measured the actual PNGs from the 127 passing integration checks. Supporting text now reaches 4.89 on the light Profiles form and 4.94 on the light report. The same text reaches 6.89 and 7.68 in dark mode. All 20 sampled regions cleared 4.5. Confirmed the earlier 117 cold-build warnings are confined to the pinned MLX Metal headers in talk-dirty-to-me-jbt0.
+
+The disposable adapter ran 48 cases before and after the contrast change. Each verified the real model, typed result, private clipboard, independent recovery and unchanged saved settings. The final build passed all 125 preview tests, 230 core tests, 127 stable native tests and 187 release checks. All 20 sampled text regions cleared 4.5 again. The archived score files reproduced all 88 paired comparisons, excluding new timing values.

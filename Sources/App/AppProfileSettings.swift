@@ -45,6 +45,7 @@ struct AppProfileSettings: View {
             Toggle(isOn: preferences.binding(\.usesAppProfiles)) {
                 Text("Use app profiles")
                 Text("Applies when dictation starts in a verified editor. Choosing a profile manually pauses this.")
+                    .foregroundStyle(GuideColor.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .toggleStyle(.switch)

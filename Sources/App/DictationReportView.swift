@@ -32,7 +32,7 @@ struct DictationReportView: View {
                     Text("Last Dictation Report")
                         .font(.system(.title2, design: .rounded, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
-                    Text(EditorReport.header()).font(.callout).foregroundStyle(.secondary)
+                    Text(EditorReport.header()).font(.callout).foregroundStyle(GuideColor.detail)
                 }
                 summary(report)
                 VStack(alignment: .leading, spacing: 5) {
@@ -43,7 +43,7 @@ struct DictationReportView: View {
                         .accessibilityIdentifier("report.notice")
                 }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(GuideColor.detail)
                 .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Clear Report", role: .destructive) { reports.clear(report.id) }
@@ -76,7 +76,7 @@ struct DictationReportView: View {
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
                 ForEach(report.facts, id: \.label) { fact in
                     GridRow(alignment: .firstTextBaseline) {
-                        Text(fact.label).foregroundStyle(.secondary).fixedSize()
+                        Text(fact.label).foregroundStyle(GuideColor.detail).fixedSize()
                         Text(fact.value).monospacedDigit().fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)

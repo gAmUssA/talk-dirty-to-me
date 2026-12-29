@@ -91,9 +91,9 @@ struct ProfileSettings: View {
                 text: "Save a model, language and style. Assign an app or switch from the waveform menu.")
             Form {
                 Section(settings.usesAppProfiles ? "Default settings" : "Current settings") {
-                    LabeledContent("Speech model", value: settings.speech.name)
-                    LabeledContent("Language", value: settings.speechLanguageLabel)
-                    LabeledContent("Style", value: settings.style.name)
+                    setting("Speech model", settings.speech.name)
+                    setting("Language", settings.speechLanguageLabel)
+                    setting("Style", settings.style.name)
                     HStack {
                         if let active = settings.activeProfile {
                             Label(active.name, systemImage: "checkmark.circle.fill").fontWeight(.medium)
@@ -114,7 +114,7 @@ struct ProfileSettings: View {
                 } else {
                     Section {
                         Label("Try Verbatim for a terminal and Natural for chat.", systemImage: "lightbulb")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(GuideColor.detail)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -133,6 +133,12 @@ struct ProfileSettings: View {
         } message: { profile in
             Text(
                 "Removing “\(profile.name)” also clears its app assignments. Settings and downloads stay in place.")
+        }
+    }
+
+    private func setting(_ label: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent(label) {
+            Text(value).foregroundStyle(GuideColor.detail)
         }
     }
 
@@ -162,9 +168,9 @@ struct ProfileSettings: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(profile.name).fontWeight(.medium)
-                Text(profile.summary).font(.callout).foregroundStyle(.secondary)
+                Text(profile.summary).font(.callout).foregroundStyle(GuideColor.detail)
                 if !ready {
-                    Text(library.readiness(profile.speech)).font(.callout).foregroundStyle(.secondary)
+                    Text(library.readiness(profile.speech)).font(.callout).foregroundStyle(GuideColor.detail)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
