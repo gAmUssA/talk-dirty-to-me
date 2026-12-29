@@ -74,6 +74,7 @@ The overlay preserves keyboard focus.
 | Push-to-talk | Hold a configurable shortcut while speaking |
 | Cancel | Press Escape to discard the active request |
 | Recover pending text | Choose **Copy Text** from the waveform menu. Failed and cancelled attempts preserve it. |
+| Understand a failed insertion | Open [Last Dictation Report](adr/0078-last-dictation-report.md) to see the attempted method, outcome, reason, model and processing time. |
 | Recover a recent result | Enable **Copy Last Dictation** in Privacy and choose the menu or a shortcut. The most recent confirmed or copied phrase expires after ten minutes or when the app quits. |
 
 ### Transcription styles
@@ -86,9 +87,11 @@ The overlay preserves keyboard focus.
 
 Verbatim preserves the recognizer’s output. Natural applies punctuation, capitalization and spacing. In Clean, the selected local editor can approve specific cuts for fillers, repetitions and interrupted words. [Try these three styles](https://gamov.io/talk-dirty-to-me/#hex). They use the same supplied transcript. Recognition errors can survive every style.
 
-### Manual profiles
+### Profiles and app assignments
 
-Choose the speech model, language and style in **AI Models**, then save a name under **Profiles**. Try **Chat** for GigaAM Multilingual with Natural and **Terminal** for the same model with Verbatim. Select a name from the waveform menu. A missing model leads to Storage and keeps your previous choices. [ADR 0055](adr/0055-manual-dictation-profiles.md) covers how switching works.
+Choose the speech model, language and style in **AI Models**, then save a name under **Profiles**. Try **Chat** for GigaAM Multilingual with Natural and **Terminal** for the same model with Verbatim. Choose **Assign App…** on a saved profile to apply it at a verified editor. The recording panel shows the assignment. A missing model stops recording before the microphone opens.
+
+Choosing a saved profile manually pauses assignments. Resume them from the waveform menu. Practice always uses the current manual settings. [ADR 0079](adr/0079-application-profiles.md) covers automatic selection and [ADR 0055](adr/0055-manual-dictation-profiles.md) describes the original manual choices.
 
 ### Personal vocabulary
 
@@ -215,7 +218,7 @@ Never redirect audio or text to a cloud service.
 | --- | --- | --- | --- |
 | 1 | “I closed my draft. Can I get that paragraph back?” | Check [History](adr/0058-encrypted-dictation-history.md) with bilingual search, copy, pause, expiry and deletion across launches. | `qxcj` |
 | 2 | “It keeps spelling our product name differently.” | Check the [spelling pass](adr/0054-personal-vocabulary.md) with consenting bilingual speakers. Keep [decoder prompts](adr/0035-glossary-scope.md) experimental until they can avoid unspoken insertions. | `g2om` |
-| 3 | “My code editor and my chat app need different settings.” | Evaluate [manual profiles](adr/0055-manual-dictation-profiles.md) in real workflows before considering per-app defaults. | `k1k6` |
+| 3 | “My code editor and my chat app need different settings.” | Check [app assignments](adr/0079-application-profiles.md) with code, chat and terminal editors. Compare the [delivery report](adr/0078-last-dictation-report.md) with each result. | `egi5` · `c2hd` |
 | 4 | “Can my second Mac use the same terms?” | Evaluate optional iCloud sync for a chosen word list first. Consider selected history entries only under a separate switch after local deletion and expiry work reliably. [Sync proposal](adr/0047-icloud-sync.md) | `x9nk` |
 
 The [Hex review](HEX-REVIEW.md#features-worth-testing-in-order) explains the inspiration and further experiments. Evaluate each with the same bilingual phrases, including identifiers, names and numbers. Protect the original transcript and keep ordinary dictation available offline.

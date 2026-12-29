@@ -17,7 +17,18 @@ We replayed the [public recordings](BENCHMARKS.md#public-recordings-and-attribut
 
 The English hint retained 99 words the unhinted pass missed and lost 10 the unhinted pass got right. That gives **90.0%** retention. The 95% target needs 1,989 words. Even with the answers in hand, choosing the best whole transcript for each clip from all four rows plus the Russian hint would retain 1,913. Counting a word if it appeared in *any* of those five transcripts gives 1,927. Neither calculation is a deployable recognizer. The app runs one model per request.
 
-The last two columns use [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd). We counted distinct Latin words in 196 Russian train and development readings, then counted word edits in a separate 70-clip Russian test sample. The metadata does not establish how many people read these clips. This control sample differs from the earlier 1,092-word test.
+The last two columns use [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd). We counted distinct Latin words in 196 Russian train and development readings, then counted word edits in a separate 70-clip Russian test sample. This control sample differs from the earlier 1,092-word test.
+
+### Does the hint help different readers?
+
+The [FLEURS dataset card](https://huggingface.co/datasets/google/fleurs#dataset-description) says speakers in the training split are separate from the development and test speakers. We used both splits for evaluation only. The English hint improved retention in both groups, with a small increase in word edits. These files do not give a reliable count of individual speakers.
+
+| Russian readings | Latin words with English hint | Without hint | Word edits with hint | Without hint |
+| --- | ---: | ---: | ---: | ---: |
+| Train, 175 clips | 337 / 409 | 240 / 409 | 332 / 3,893 | 312 / 3,893 |
+| Development, 21 clips | 25 / 32 | 17 / 32 | 37 / 334 | 36 / 334 |
+
+We also compared two readings of the same sentence for 35 prompts among those files. We grouped identical references and took the first recording per distinct gender label in the supplied metadata, ordered by filename hash. All 70 audio hashes differed. Of 82 marked words, the English hint kept 62 in both readings, 12 in just one and missed eight in both. Without a hint, the corresponding counts were 41, 18 and 23. These pairs overlap the table above.
 
 ## What an explicit spelling can fix
 

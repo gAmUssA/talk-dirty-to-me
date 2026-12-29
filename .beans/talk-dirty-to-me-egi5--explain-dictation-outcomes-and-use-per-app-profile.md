@@ -1,7 +1,7 @@
 ---
 # talk-dirty-to-me-egi5
 title: Explain dictation outcomes and use per-app profiles
-status: in-progress
+status: completed
 type: feature
 priority: high
 created_at: 2026-12-29T04:31:05Z
@@ -13,12 +13,12 @@ Capture actual delivery results without saving speech or document data. Let peop
 - [x] Map capture, recognition, delivery, recovery and preference contracts and define ADRs.
 - [x] Report the actual attempt, outcome, timing and model with privacy-safe reasons and tests.
 - [x] Add the report to the menu and review UI with explicit copy and clear controls.
-- [ ] Exercise the delivery changes in disposable editors and document remaining device checks.
+- [x] Exercise the delivery changes in disposable editors and document remaining device checks.
 - [x] Persist and validate opt-in app assignments with upgrade and downgrade coverage.
 - [x] Freeze the effective profile at recording start and preserve manual selection and delivery safeguards.
 - [x] Add accessible assignment and override controls and test the real interface.
 - [x] Evaluate paired bilingual examples and document findings and limits.
-- [ ] Run local regression suites, lint, package checks and update release notes.
+- [x] Run local regression suites, lint, package checks and update release notes.
 
 ## Contracts and verification
 
@@ -40,3 +40,11 @@ Resolve against the verified destination before opening audio. The assigned mode
 The coordinator must recheck the same assigned editor after model inventory and permission waits, immediately before starting audio. DictationKit produces the decision with its existing focus and security checks. The delivery receipt also needs to preserve a protected transition if restoring the private clipboard fails before posting. The coordinator must suppress the report and recovery text while still surfacing the restoration error. Exercise both in swift test and make integration-test.
 
 The Release benchmark reproduced 1,883/2,093 mixed words with GigaAM and the English hint. Even picking a word from any of five GigaAM outputs reached only 1,927. On three additional synthetic voices the fixed list raised exact case-sensitive spellings from 103 to 143 of 192. Thirteen ambiguous names slipped into the unhinted Russian controls. See docs/PROFILE-ACCURACY.md for the paired results and weaknesses.
+
+With the microphone off, DictationBench delivery confirmed all 384 real model outputs in the isolated AppKit editor. Twelve targeted private paste trials inserted once, restored or retained a newer copy, and rejected protection and focus changes. Live app ownership and intercepted key pairs matched Chrome, Brave, VS Code and Rex. ChatGPT focus metadata matched read-only. Claude had no open foreground window. An extra two-field Chrome run stopped for user input. Confirmed the same-selection switch in real AppKit controls. See docs/VALIDATION.md for remaining device limitations.
+
+The final make integration-test dmg DISTRIBUTION=preview passed 125 native tests with a mounted image. make verify check-package check-release DISTRIBUTION=stable passed 230 core, 127 native and 187 release checks. A disposable copy with seven checks reverted failed the targeted tests as intended. The restored copy passed all 17. Tests/Site npm test passed 16 and the local link check resolved all 29 new destinations. Release notes use a minor fragment. The additional FLEURS split comparison found gains in both speaker groups, from 240 to 337 of 409 marked words and 17 to 25 of 32. Neither measures spontaneous bilingual speech.
+
+## Summary of Changes
+
+[ADR 0078](../docs/adr/0078-last-dictation-report.md) covers private delivery evidence and [ADR 0079](../docs/adr/0079-application-profiles.md) covers opt-in app selection. The waveform menu and Overview show one clearable report without transcript or app data. Settings assigns a saved profile to the verified editor for one request. Manual choices pause assignments. Documented the paired accuracy study, editor checks and remaining consent-dependent trials. No automatic learning, new default or microphone test.

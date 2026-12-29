@@ -2,6 +2,31 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## App assignments and the last delivery
+
+### Local checks on 2026-12-29
+
+We used prerecorded clips with the microphone off on macOS 27.0.1. The general clipboard stayed outside these tests.
+
+| Check | Observed result |
+| --- | --- |
+| `DictationBench delivery gigaam /path/to/tech.json` with the [384 generated prompts](PROFILE-ACCURACY.md#what-an-explicit-spelling-can-fix) | The real recognizer and the benchmark’s own AppKit editors confirmed 384 insertions. Zero misses, duplicates, unconfirmed writes or wrong targets. The changed-field control blocked delivery. |
+| Chrome 159 and Brave 155 in disposable profiles, VS Code 1.151.1 in a scratch text file, Rex 1.0.2 in a temporary tab | The live focused field resolved to the expected app and profile. The probe intercepted one Command-V pair per app before posting to the OS. The private clipboard returned to its previous value. With no caret change, the web checks reported unconfirmed paste and Rex reported check paste. |
+| ChatGPT 26.1218.102019 | Read-only focus metadata identified the web editor and its owner while the app was active. The background check had no verified field. Claude had no open window for the foreground check. |
+| Twelve isolated paste cases using all six apps’ editor rules | Each sent one Command-V pair to a private AppKit receiver and inserted the expected phrase once. Six restored the test clipboard. Six preserved a newer copy. A changed window, disabled paste and a protected ancestor prevented posting. |
+| Two blank AppKit text areas with the same selection in one window | The new preparation check and the delivery check both rejected the second field. Both fields stayed empty. Moving the caret and changing Secure Input also failed the preparation checks. |
+| Settings, Overview and waveform menu | The native tests changed a profile assignment, paused, resumed and removed it, reviewed and cleared a report, and checked explicit copy against the preview. The fixtures use disposable preferences and a named pasteboard. |
+
+A separate two-field Chrome run stopped when desktop input changed during the check. The native two-field test covers the same-selection case in AppKit. These checks leave actual microphone capture, general clipboard restoration and end-to-end writes in the six third-party apps for a consented session.
+
+### Repeat on a test Mac
+
+1. Run `swift test -Xswiftc -warnings-as-errors --filter 'assignedEditor|appProfile|invalidAppProfile|deliveryReceipt|restorationFailureNever|secureTransitionAfter'`, then `make integration-test`. A protected transition must never offer the discarded phrase for copying.
+2. Save two profiles with different styles and installed models. Assign one to a scratch editor using **Assign App…**. Verify the profile on the recording panel and the model in **Last Dictation Report…**. Unassigned editors and Practice should use the default. A missing assigned model should stop before recording.
+3. In the waveform menu, choose a saved profile manually. Check that automatic selection pauses. Resume it and restart the app. Remove one profile and confirm only its assignments disappear. Remove the final assignment before returning to 0.4.1.
+4. In a disposable field, compare **Check Editor** before recording with **Last Dictation Report…** after delivery. Try a changed selection, a paste with a newer copy and a paste with no measurable caret. Verify the attempted method and reason. Never replay an uncertain write.
+5. Inspect the report in Overview before copying it. Verify that its text contains no dictation, app name, profile name, field values, paths or clipboard data. **Clear Report** must leave pending text, Copy Last and History alone. Verify that Practice creates no report and quitting clears it.
+
 ## ChatGPT Mac composer
 
 1. Run `swift test -Xswiftc -warnings-as-errors --filter 'chatGPT|embeddedWebEditor|embeddedEditor|webDelivery|webPasteRequires'`. The fixtures cover both observed depths, the 64-parent limit, protected ancestors, incomplete paths, changed focus and clipboard recovery.
