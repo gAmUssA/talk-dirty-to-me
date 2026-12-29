@@ -22,65 +22,6 @@ public enum DeliveryPlan: Equatable, Sendable {
     case blocked
 }
 
-struct FieldState: Equatable {
-    let pid: pid_t
-    let role: String
-    let subrole: String?
-    let selection: CFRange?
-    let protected: Bool
-    var customEditor = false
-    var host: EditorProcess.Host = .editor
-    var rangeOmitted = false
-
-    var secure: Bool { protected || role == kAXSecureTextFieldSubrole || subrole == kAXSecureTextFieldSubrole }
-    static func textRole(_ role: String) -> Bool {
-        [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXSearchFieldSubrole].contains(role)
-    }
-    var editable: Bool { Self.textRole(role) || (customEditor && [kAXGroupRole, "AXWebArea"].contains(role)) }
-    var terminalPane: Bool { host == .terminal && role == kAXTextAreaRole }
-
-    func rejectsInput(_ text: String) -> Bool {
-        guard host == .terminal || host == .spotlight else { return false }
-        let disallowed = CharacterSet.controlCharacters.union(.newlines)
-        return text.isEmpty || text.rangeOfCharacter(from: disallowed) != nil
-    }
-
-    var hasValidSelection: Bool {
-        guard let selection, selection.location >= 0, selection.length >= 0 else { return false }
-        return selection.length < NSNotFound - selection.location
-    }
-
-    var acceptsSelection: Bool {
-        if rangeOmitted { return selection == nil && (terminalPane || host == .spotlight) }
-        return hasValidSelection && (!terminalPane || selection?.length == 0)
-    }
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.pid == rhs.pid && lhs.role == rhs.role && lhs.subrole == rhs.subrole
-            && lhs.selection?.location == rhs.selection?.location
-            && lhs.selection?.length == rhs.selection?.length && lhs.protected == rhs.protected
-            && lhs.customEditor == rhs.customEditor && lhs.host == rhs.host && lhs.rangeOmitted == rhs.rangeOmitted
-    }
-
-    func allows(_ current: Self, sameElement: Bool) -> Bool {
-        sameElement && !secure && !current.secure && editable && acceptsSelection && self == current
-    }
-
-    func sameField(as current: Self, sameElement: Bool) -> Bool {
-        sameElement && !secure && !current.secure && editable && current.editable && pid == current.pid
-            && host == current.host && role == current.role && subrole == current.subrole
-    }
-
-    func confirmsInsertion(in current: Self, sameElement: Bool, utf16Count: Int) -> Bool {
-        guard sameField(as: current, sameElement: sameElement), !rangeOmitted, !current.rangeOmitted,
-            hasValidSelection, current.hasValidSelection, let before = selection,
-            let after = current.selection, utf16Count > 0, after.length == 0
-        else { return false }
-        let (expected, overflow) = before.location.addingReportingOverflow(utf16Count)
-        return !overflow && after.location == expected
-    }
-}
-
 @MainActor
 public final class TextInsertionService {
     public struct Target {
@@ -104,6 +45,16 @@ public final class TextInsertionService {
         public var isTerminalPane: Bool {
             guard case .editable(let target) = self else { return false }
             return target.state.terminalPane
+        }
+
+        @MainActor public var profileBundleID: String? {
+            guard case .editable(let target) = self else { return nil }
+            // Spotlight can own the editor while another app is still frontmost.
+            if target.state.host == .spotlight { return "com.apple.Spotlight" }
+            guard let owner = NSRunningApplication(processIdentifier: target.state.pid), !owner.isTerminated else {
+                return nil
+            }
+            return owner.bundleIdentifier
         }
 
         @MainActor public func plan(allowPaste: Bool) -> DeliveryPlan {
@@ -175,7 +126,7 @@ public final class TextInsertionService {
 extension TextInsertionService {
     private enum Validation {
         case ready(Target)
-        case stop(InsertionResult)
+        case stop(DeliveryReceipt.Outcome)
     }
 
     private func check(_ target: Target, against destination: Destination) -> Validation {
@@ -186,22 +137,34 @@ extension TextInsertionService {
         where target.state.allows(
             current.state, sameElement: target.editor.sameControl(as: current.editor)
         ): return .ready(current)
-        case .unavailable(.accessibility): return .stop(.accessRequired)
-        case .unavailable(let issue): return .stop(.manual(issue.message))
-        default: return .stop(.manual(EditorIssue.changed.message))
+        case .unavailable(let issue): return .stop(.copy(.editor(issue)))
+        default: return .stop(.copy(.editor(.changed)))
         }
     }
 
+    public func confirmsAssignedEditor(_ original: Destination) async -> Bool {
+        guard case .editable(let target) = original, !Task.isCancelled else { return false }
+        let current = await beforeDelivery(to: original)
+        guard !Task.isCancelled, case .ready = check(target, against: current) else { return false }
+        return true
+    }
+
     static func manualResult(for original: Destination = .manual, when current: Destination) -> InsertionResult {
+        DeliveryReceipt(manualOutcome(for: original, when: current)).result
+    }
+
+    private static func manualOutcome(
+        for original: Destination, when current: Destination
+    ) -> DeliveryReceipt.Outcome {
         guard original.recordingBlock == nil, current.recordingBlock == nil,
             original.secureInputActive == current.secureInputActive
         else { return .blocked }
-        if case .unavailable(.accessibility) = current { return .accessRequired }
+        if case .unavailable(.accessibility) = current { return .copy(.editor(.accessibility)) }
         if case .unavailable(.accessibility) = original {
-            return .manual("Typing access changed. Copy this result and start again at your cursor.")
+            return .copy(.accessChanged)
         }
-        if case .unavailable(let issue) = original { return .manual(issue.message) }
-        return .manual("No editable field was available. Copy the text manually.")
+        if case .unavailable(let issue) = original { return .copy(.editor(issue)) }
+        return .copy(.noEditor)
     }
 
     private enum Confirmation { case inserted, secure, checkPaste, unchanged, uncertain }
@@ -232,11 +195,12 @@ extension TextInsertionService {
         confirmedPaste: (@MainActor () -> Void)? = nil,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) -> InsertionResult {
-        let attempt = submit(
-            text, to: destination, allowPaste: allowPaste, confirmedPaste: confirmedPaste, report: report)
+        let attempt = submit(text, to: destination, allowPaste: allowPaste) {
+            $0.forward(confirmed: confirmedPaste, report: report)
+        }
         switch attempt {
-        case .resolved(let outcome): return outcome
-        case .awaitingCaret: return Self.unconfirmedInsertion
+        case .resolved(let receipt): return receipt.result
+        case .awaitingCaret: return Self.unconfirmedInsertion.result
         }
     }
 
@@ -245,95 +209,97 @@ extension TextInsertionService {
         confirmedPaste: (@MainActor () -> Void)? = nil,
         report: @escaping @MainActor (PasteIssue) -> Void
     ) async -> InsertionResult {
-        guard !Task.isCancelled, destination.recordingBlock == nil else { return .blocked }
+        await deliverWithReceipt(text, to: destination, allowPaste: allowPaste) {
+            $0.forward(confirmed: confirmedPaste, report: report)
+        }.result
+    }
+
+    public func deliverWithReceipt(
+        _ text: String, to destination: Destination, allowPaste: Bool,
+        review: @escaping @MainActor (PasteReview) -> Void
+    ) async -> DeliveryReceipt {
+        guard !Task.isCancelled, destination.recordingBlock == nil else { return DeliveryReceipt(.blocked) }
         let current = await beforeDelivery(to: destination)
-        guard !Task.isCancelled else { return .blocked }
-        let attempt = submit(
-            text, to: destination, current: current, allowPaste: allowPaste,
-            confirmedPaste: confirmedPaste, report: report)
-        switch attempt {
-        case .resolved(let outcome): return outcome
+        guard !Task.isCancelled else { return DeliveryReceipt(.blocked) }
+        switch submit(text, to: destination, current: current, allowPaste: allowPaste, review: review) {
+        case .resolved(let receipt): return receipt
         case .awaitingCaret(let target):
             // Some renderers acknowledge a write before publishing the new range. Only re-read the caret.
             do {
                 try await Task.sleep(for: .milliseconds(100))
             } catch is CancellationError {
-                return .blocked
+                return DeliveryReceipt(.blocked, attemptedDirect: true)
             } catch {
                 return Self.unconfirmedInsertion
             }
             switch confirmation(target, utf16Count: text.utf16.count) {
-            case .inserted: return .inserted
-            case .secure: return .blocked
+            case .inserted: return DeliveryReceipt(.inserted, attemptedDirect: true)
+            case .secure: return DeliveryReceipt(.blocked, attemptedDirect: true)
             default: return Self.unconfirmedInsertion
             }
         }
     }
 
     private enum Submission {
-        case resolved(InsertionResult)
+        case resolved(DeliveryReceipt)
         case awaitingCaret(Target)
     }
 
-    private static let unconfirmedInsertion = InsertionResult.manual(
-        "Insertion could not be confirmed. Check the destination before copying.")
+    private static let unconfirmedInsertion = DeliveryReceipt(.copy(.unconfirmed), attemptedDirect: true)
 
     private func submit(
         _ text: String, to destination: Destination, current: Destination? = nil, allowPaste: Bool,
-        confirmedPaste: (@MainActor () -> Void)?, report: @escaping @MainActor (PasteIssue) -> Void
+        review: @escaping @MainActor (PasteReview) -> Void
     ) -> Submission {
-        if destination.recordingBlock != nil { return .resolved(.blocked) }
+        if destination.recordingBlock != nil { return .resolved(DeliveryReceipt(.blocked)) }
         guard case .editable(let original) = destination else {
-            return .resolved(Self.manualResult(for: destination, when: current ?? capture()))
+            return .resolved(DeliveryReceipt(Self.manualOutcome(for: destination, when: current ?? capture())))
         }
         let target: Target
         switch check(original, against: current ?? capture()) {
         case .ready(let current): target = current
-        case .stop(let outcome): return .resolved(outcome)
+        case .stop(let outcome): return .resolved(DeliveryReceipt(outcome))
         }
         guard !target.state.rejectsInput(text) else {
-            return .resolved(.manual("Terminal and Spotlight input needs one line without control characters."))
+            return .resolved(DeliveryReceipt(.copy(.singleLine)))
         }
-        if let result = replaceSelection(text, in: target) { return result }
-        guard allowPaste else { return .resolved(.manual("This field requires paste. Clipboard fallback is off.")) }
-        return .resolved(paste(text, into: target, confirmed: confirmedPaste, report: report))
+        let direct = target.editor.method(allowPaste: allowPaste) == .insert
+        if direct, let result = replaceSelection(text, in: target) { return result }
+        let outcome = allowPaste ? paste(text, into: target, review: review) : .copy(.pasteDisabled)
+        return .resolved(DeliveryReceipt(outcome, attemptedDirect: direct))
     }
 
     private func replaceSelection(_ text: String, in target: Target) -> Submission? {
-        guard target.editor.canReplaceSelection, !target.state.terminalPane else { return nil }
         let key = kAXSelectedTextAttribute as CFString
         let result = AXUIElementSetAttributeValue(target.element, key, text as CFString)
         if result == .attributeUnsupported || result == .notImplemented { return nil }
-        if result == .success {
-            switch confirmation(target, utf16Count: text.utf16.count) {
-            case .inserted: return .resolved(.inserted)
-            case .secure: return .resolved(.blocked)
-            case .unchanged: return .awaitingCaret(target)
-            case .checkPaste, .uncertain: break
-            }
+        guard result == .success else {
+            return .resolved(DeliveryReceipt(.copy(.writeFailed), attemptedDirect: true))
         }
-        return .resolved(Self.unconfirmedInsertion)
+        switch confirmation(target, utf16Count: text.utf16.count) {
+        case .inserted: return .resolved(DeliveryReceipt(.inserted, attemptedDirect: true))
+        case .secure: return .resolved(DeliveryReceipt(.blocked, attemptedDirect: true))
+        case .unchanged: return .awaitingCaret(target)
+        case .checkPaste, .uncertain: return .resolved(Self.unconfirmedInsertion)
+        }
     }
 
     private func paste(
-        _ text: String, into target: Target,
-        confirmed: (@MainActor () -> Void)?,
-        report: @escaping @MainActor (PasteIssue) -> Void
-    ) -> InsertionResult {
+        _ text: String, into target: Target, review: @escaping @MainActor (PasteReview) -> Void
+    ) -> DeliveryReceipt.Outcome {
         guard let source = CGEventSource(stateID: .privateState),
             let keyDown = CGEvent(
                 keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
             let keyUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
-        else { return .manual("Could not prepare a paste.") }
+        else { return .copy(.pasteSetup) }
         do {
             try clipboard.begin(text)
             if case .stop(let mismatch) = check(target, against: capture()) {
-                try clipboard.restore()
-                return mismatch
+                return mismatch.restoringClipboard(using: clipboard.restore)
             }
             guard clipboard.ownsContents else {
                 try clipboard.restore()
-                return .manual("The clipboard changed before paste. Copy the text when ready.")
+                return .copy(.clipboardChanged)
             }
             for event in [keyDown, keyUp] {
                 event.flags = .maskCommand
@@ -341,27 +307,23 @@ extension TextInsertionService {
             }
             let count = text.utf16.count
             clipboard.finishAfterPaste { [weak self] error in
-                if let error { report(.clipboard(error)) }
-                self?.review(target, count: count, confirmed: confirmed, report: report)
+                guard let self else { return }
+                let verification: PasteReview.Verification =
+                    switch confirmation(target, utf16Count: count) {
+                    case .inserted: .confirmed
+                    case .secure: .blocked
+                    case .checkPaste: .checkPaste
+                    case .uncertain, .unchanged: .unconfirmed
+                    }
+                review(PasteReview(verification: verification, restorationFailed: error != nil))
             }
             return .pastePosted
         } catch {
-            return .manual(error.localizedDescription)
+            return .copy(.clipboard(error))
         }
     }
 
-    private func review(
-        _ target: Target, count: Int, confirmed: (@MainActor () -> Void)?, report: @MainActor (PasteIssue) -> Void
-    ) {
-        switch confirmation(target, utf16Count: count) {
-        case .inserted: confirmed?()
-        case .secure: break
-        case .checkPaste: report(.checkPaste)
-        case .uncertain, .unchanged: report(.unconfirmed)
-        }
-    }
-
-    public func copy(_ text: String) throws { try clipboard.copy(text) }
+    public func copy(_ text: String) throws(ClipboardFailure) { try clipboard.copy(text) }
     public func restore() throws { try clipboard.restore() }
 }
 

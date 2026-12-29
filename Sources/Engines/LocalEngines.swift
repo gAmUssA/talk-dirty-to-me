@@ -46,7 +46,9 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
         MLX.Memory.clearCache()
     }
 
-    func prepare(_ settings: Preferences) async throws -> String? {
+    enum Preparation { case speechOnly, full }
+
+    func prepare(_ settings: Preferences, scope: Preparation = .full) async throws -> String? {
         await acquire()
         defer { release() }
         try Task.checkCancellation()
@@ -56,6 +58,7 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
         } else {
             recognizer = nil
         }
+        guard scope == .full else { return nil }
         if TranscriptRules.candidates(for: settings).contains(.qwen), store.installed(.cleanup) {
             do {
                 _ = try await textModel()

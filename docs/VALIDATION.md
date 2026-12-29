@@ -2,6 +2,61 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## App assignments and the last delivery
+
+### Local checks on 2026-12-29
+
+We used prerecorded clips with the microphone off on macOS 27.0.1. The general clipboard stayed outside these tests.
+
+| Check | Observed result |
+| --- | --- |
+| `DictationBench delivery gigaam /path/to/tech.json` with the [384 generated prompts](PROFILE-ACCURACY.md#what-an-explicit-spelling-can-fix) | The real recognizer and the benchmark’s own AppKit editors confirmed 384 insertions. Zero misses, duplicates, unconfirmed writes or wrong targets. The changed-field control blocked delivery. |
+| Chrome 159 and Brave 155 in disposable profiles, VS Code 1.151.1 in a scratch text file, Rex 1.0.2 in a temporary tab | The live focused field resolved to the expected app and profile. The probe intercepted one Command-V pair per app before posting to the OS. The private clipboard returned to its previous value. With no caret change, the web checks reported unconfirmed paste and Rex reported check paste. |
+| ChatGPT 26.1218.102019 | Read-only focus metadata identified the web editor and its owner while the app was active. The background check had no verified field. Claude had no open window for the foreground check. |
+| Twelve isolated paste cases using all six apps’ editor rules | Each sent one Command-V pair to a private AppKit receiver and inserted the expected phrase once. Six restored the test clipboard. Six preserved a newer copy. A changed window, disabled paste and a protected ancestor prevented posting. |
+| 48 prerecorded coordinator checks in a disposable build | An adapter supplied an app identifier and an audio file for each case. The real model, coordinator and private AppKit receiver exercised eight outcomes per editor configuration. The report matched the effective model and delivery. Pending Copy stayed separate from confirmed text. |
+| Two blank AppKit text areas with the same selection in one window | The new preparation check and the delivery check both rejected the second field. Both fields stayed empty. Moving the caret and changing Secure Input also failed the preparation checks. |
+| Settings, Overview and waveform menu | The native tests changed a profile assignment, paused, resumed and removed it, reviewed and cleared a report, and checked explicit copy against the preview. The fixtures use disposable preferences and a named pasteboard. |
+
+The coordinator checks covered a restored clipboard, a newer copy, an unchanged caret, a window switch, protection before delivery, protection after posting, clearing during paste and disabled paste. They used GigaAM-Dev 10K with Verbatim for VS Code and Rex and GigaAM Multilingual v2 with the English hint and Natural for the other four. A protected transition left no report or new recovery text. Clearing the report during paste kept the confirmed result available to Copy Last.
+
+A separate two-field Chrome run stopped when desktop input changed during the check. The native two-field test covers the same-selection case in AppKit. These checks leave actual microphone capture, general clipboard restoration and end-to-end writes in the six third-party apps for a consented session.
+
+### First phrase after a change of model
+
+[ADR 0080](adr/0080-prepare-speech-during-recording.md) lets the app load the selected speech model during recording. A disposable Release build alternated GigaAM Multilingual v2 with the English hint and Natural, and GigaAM-Dev 10K with Verbatim. The test used 24 [generated clips](PROFILE-ACCURACY.md#what-an-explicit-spelling-can-fix) from six English voices in a Russian context. Each switch had an immediate repeat with the same file.
+
+The harness allowed 0, 180 or 750 ms between entering the recording state and finishing it. The actual files were 1.86 to 2.93 seconds long. In the control, loading started at recognition. Both paths ran in the same binary with the same delay and the same files. Times below cover recognition and formatting after reading the file. They exclude capture, file reading and delivery.
+
+| Simulated time before release | Model | Normal median | Early median | Normal p95 | Early p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0 ms | Multilingual v2 | 711 ms | 712 ms | 967 ms | 1056 ms |
+| 0 ms | Dev 10K | 222 ms | 227 ms | 289 ms | 306 ms |
+| 180 ms | Multilingual v2 | 917 ms | 616 ms | 1941 ms | 1335 ms |
+| 180 ms | Dev 10K | 264 ms | 46 ms | 383 ms | 165 ms |
+| 750 ms | Multilingual v2 | 787 ms | 58 ms | 1307 ms | 486 ms |
+| 750 ms | Dev 10K | 235 ms | 24 ms | 332 ms | 35 ms |
+
+Each timing summarizes 72 model switches over three rounds with the run order varied. The 95th percentile (p95) is the time by which 95% of requests finished. With a 750 ms lead, the three early-load medians ranged from 56 to 64 ms for Multilingual and 23 to 24 ms for Dev 10K. The slowest request in that group still took 1.63 seconds after release. The immediate release had no consistent advantage. These timings describe this M5 Max and external drive under varying load.
+
+All 864 switches and 864 repeats agreed on the output of each model for each clip. Each of 18 runs also checked pausing automatic selection, returning to the default, and quitting during a load. The private clipboard and saved defaults stayed intact. The harness supplied the file picker responses. It sent no paste events to other apps.
+
+### Channel selection and model choice
+
+We fed a prerecorded phrase through the app’s capture buffer in 1,024-frame packets at 48 kHz. The first channel carried silence. The second carried the phrase. The harness checked every selected sample before conversion to 16 kHz. It used a disposable copy of the installed models, disabled outgoing network connections and kept temporary paste off.
+
+We tried each of the seven open speech models twice with the macOS 27 read-only buffer, twice with the older buffer API and twice with early loading off. Each model returned identical text across its six runs. All 42 reports identified the assigned model and the reason for Copy. This checks routing and consistency on one phrase. It does not measure accuracy or exercise a hardware microphone.
+
+In a separate run we cancelled each model during preparation and supplied a late result from the cancelled request. All seven cancellations left no report or pending text. We switched to another profile immediately after each cancellation. The next 14 recognitions, one pair per model, matched the earlier results.
+
+### Repeat on a test Mac
+
+1. Run `swift test -Xswiftc -warnings-as-errors --filter 'assignedEditor|appProfile|invalidAppProfile|deliveryReceipt|restorationFailureNever|secureTransitionAfter'`, then `make integration-test`. A protected transition must never offer the discarded phrase for copying.
+2. Save two profiles with different styles and installed models. Assign one to a scratch editor using **Assign App…**. Verify the profile on the recording panel and the model in **Last Dictation Report…**. Unassigned editors and Practice should use the default. A missing assigned model should stop before recording.
+3. In the waveform menu, choose a saved profile manually. Check that automatic selection pauses. Resume it and restart the app. Remove one profile and confirm only its assignments disappear. Remove the final assignment before returning to 0.4.1.
+4. In a disposable field, compare **Check Editor** before recording with **Last Dictation Report…** after delivery. Try a changed selection, a paste with a newer copy and a paste with no measurable caret. Verify the attempted method and reason. Never replay an uncertain write.
+5. Inspect the report in Overview before copying it. Verify that its text contains no dictation, app name, profile name, field values, paths or clipboard data. **Clear Report** must leave pending text, Copy Last and History alone. Verify that Practice creates no report and quitting clears it.
+
 ## ChatGPT Mac composer
 
 1. Run `swift test -Xswiftc -warnings-as-errors --filter 'chatGPT|embeddedWebEditor|embeddedEditor|webDelivery|webPasteRequires'`. The fixtures cover both observed depths, the 64-parent limit, protected ancestors, incomplete paths, changed focus and clipboard recovery.

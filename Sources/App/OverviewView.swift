@@ -40,6 +40,15 @@ struct OverviewView: View {
                 }
                 shortcutCard
                 readinessChecklist
+                if let report = coordinator.reports.current {
+                    HStack {
+                        Label(report.title, systemImage: report.symbol)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Last Dictation Report…") { coordinator.reports.present(report.id) }
+                            .accessibilityIdentifier("overview.report")
+                    }
+                }
                 HStack {
                     Text("Find the waveform in your menu bar.")
                         .font(.callout)

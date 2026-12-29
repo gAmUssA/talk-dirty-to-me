@@ -82,13 +82,7 @@ import Testing
     #expect(try PreferenceStore(fixture.defaults).load() == settings.value)
 }
 
-@MainActor @Test func profileChoiceRechecksTheFolderEvenWhenTheInventoryWasReady() async throws {
-    let fixture = try GuideFixture(checkInsertion: { false })
-    defer { fixture.close() }
-    let coordinator = fixture.coordinator
-    let settings = coordinator.preferences
-    let library = coordinator.library
-    let store = try #require(library.manager?.store)
+private func stageProfileInventory(in store: ModelStore) throws {
     let model = store.directory(.gigaam)
     try FileManager.default.createDirectory(at: model, withIntermediateDirectories: false)
     let file = model.appending(path: "gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf")
@@ -97,6 +91,82 @@ import Testing
     let sparse = try FileHandle(forWritingTo: file)
     try sparse.truncate(atOffset: 827_548_800)
     try sparse.close()
+}
+
+private func assignedRecording() throws -> DictationSession {
+    var settings = Preferences()
+    settings.speech = .gigaam
+    let profile = try DictationProfile(name: "Mixed", settings: settings)
+    settings.profiles = try DictationProfiles([profile])
+    settings.speech = .whisper
+    try settings.assign(profile, to: "com.example.editor")
+    var session = DictationSession()
+    let request = session.begin(settings)
+    let id = try #require(request)
+    session.resolveProfile(for: "com.example.editor", request: id)
+    let ready = session.ready(id)
+    try #require(ready && session.preferences.speech == .gigaam)
+    return session
+}
+
+@MainActor @Test func recordingPreparesOnlyReadySpeechAndShutdownRetiresIt() async throws {
+    let fixture = try GuideFixture(checkInsertion: { false })
+    defer { fixture.close() }
+    let library = fixture.coordinator.library
+    let store = try #require(library.manager?.store)
+    var session = try assignedRecording()
+    await library.refreshLocal()
+    library.prepareForRecording(session)
+    #expect(!library.warming && !library.modifying)
+    try stageProfileInventory(in: store)
+    await library.refreshLocal()
+    library.prepareForRecording(session)
+    #expect(library.warming)
+    session.cancel()
+    library.close()
+    await library.waitForUnload()
+    #expect(library.engines == nil && !library.warming)
+    #expect(library.failedLoad == nil && library.issue == nil)
+    #expect(store.installed(.gigaam))
+}
+
+@MainActor @Test(arguments: [true, false])
+func recordingRespectsAnExistingLoadAndDoesNotBlockRetries(fullLoad: Bool) async throws {
+    let fixture = try GuideFixture(checkInsertion: { false })
+    defer { fixture.close() }
+    let library = fixture.coordinator.library
+    let store = try #require(library.manager?.store)
+    let session = try assignedRecording()
+    try stageProfileInventory(in: store)
+    await library.refreshLocal()
+    try FileManager.default.removeItem(at: store.directory(.gigaam))
+    if fullLoad { library.prepare(session.preferences) }
+    library.prepareForRecording(session)
+    try #require(library.warming)
+    let deadline = ContinuousClock.now + .seconds(3)
+    while library.warming && ContinuousClock.now < deadline { await Task.yield() }
+    try #require(!library.warming)
+    #expect(library.issue == StorageError.missing(.gigaam).localizedDescription)
+    #expect(library.failedLoad == (fullLoad ? .gigaam : nil))
+    try stageProfileInventory(in: store)
+    await library.refreshLocal()
+    #expect(library.ready(.gigaam) == !fullLoad)
+    library.remove(.gigaam, preferences: session.preferences)
+    try #require(library.modifying)
+    library.prepareForRecording(session)
+    #expect(!library.warming)
+    await library.waitForUnload()
+    #expect(!store.installed(.gigaam))
+}
+
+@MainActor @Test func profileChoiceRechecksTheFolderEvenWhenTheInventoryWasReady() async throws {
+    let fixture = try GuideFixture(checkInsertion: { false })
+    defer { fixture.close() }
+    let coordinator = fixture.coordinator
+    let settings = coordinator.preferences
+    let library = coordinator.library
+    let store = try #require(library.manager?.store)
+    try stageProfileInventory(in: store)
     try #require(settings.selectBilingualSpeech())
     try #require(settings.saveProfile(named: "Mixed"))
     let entry = try #require(settings.value.activeProfile)

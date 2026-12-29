@@ -66,7 +66,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         label((settings.holdToTalk ? "Hold " : "Press ") + settings.shortcut.title)
         menu.addItem(.separator())
         addProfiles(settings, locked: locked || coordinator.preferences.needsReset)
-        label("Transcription Style")
+        label(settings.usesAppProfiles ? "Default Transcription Style" : "Transcription Style")
         for style in TranscriptStyle.allCases {
             let entry = add(style.name, #selector(changeStyle), enabled: !locked)
             entry.representedObject = style.rawValue
@@ -82,6 +82,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func addEditorCommands() {
+        let last = coordinator.reports.current
+        let report = add(
+            "Last Dictation Report…", #selector(reviewDictation), symbol: "doc.text.magnifyingglass",
+            enabled: last != nil)
+        report.representedObject = last?.id
+        report.subtitle = last?.title
+        report.toolTip = "See what happened on the last dictation. No dictated text or app names."
         let enabled = coordinator.canCheckEditor
         let check = add("Check Editor", #selector(checkEditor), symbol: "text.cursor", enabled: enabled)
         check.toolTip = "Check the cursor and permissions without recording or typing."
@@ -94,6 +101,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             copy.toolTip = review.copyNotice
         }
         add("Dismiss Editor Check", #selector(dismissEditor), symbol: "xmark").representedObject = review.id
+    }
+
+    @objc private func reviewDictation(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID, coordinator.reports.current?.id == id,
+            !coordinator.busy
+        else { return }
+        openSettings?(.overview)
+        coordinator.reports.present(id)
     }
 
     @objc private func toggleReport(_ sender: NSMenuItem) {
@@ -121,20 +136,39 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let picker = NSMenu()
         picker.autoenablesItems = false
         let active = settings.activeProfile
-        let title = active.map { "Profile · \($0.name)" } ?? "Profiles"
+        let title =
+            settings.usesAppProfiles ? "Profiles · Automatic" : active.map { "Profile · \($0.name)" } ?? "Profiles"
         let parent = add(title, action, symbol: icon)
         parent.submenu = picker
+        if let rules = settings.appProfiles {
+            let label = rules.enabled ? "Pause App Profiles" : "Resume App Profiles"
+            let toggle = picker.addItem(withTitle: label, action: #selector(toggleAppProfiles), keyEquivalent: "")
+            toggle.target = self
+            toggle.isEnabled = !locked
+            toggle.representedObject = rules
+            toggle.subtitle =
+                rules.enabled ? "Choose a profile below to use it everywhere." : "Keep your assignments."
+            picker.addItem(.separator())
+        }
         for entry in profiles.entries {
             let item = picker.addItem(withTitle: entry.name, action: #selector(selectProfile), keyEquivalent: "")
             item.target = self
             item.representedObject = entry
-            item.state = active == entry ? .on : .off
+            item.state = active == entry && !settings.usesAppProfiles ? .on : .off
             item.isEnabled = !locked
             let library = coordinator.library
             item.subtitle = library.ready(entry.speech) ? entry.summary : entry.unavailable(in: library)
         }
         picker.addItem(.separator())
         picker.addItem(withTitle: "Manage Profiles…", action: action, keyEquivalent: "").target = self
+    }
+
+    @objc private func toggleAppProfiles(_ item: NSMenuItem) {
+        let preferences = coordinator.preferences
+        guard !coordinator.busy, !coordinator.library.modifying, let rules = item.representedObject as? AppProfiles,
+            preferences.value.appProfiles == rules
+        else { return }
+        preferences.set(\.usesAppProfiles, !rules.enabled)
     }
 
     @objc private func manageProfiles() { openSettings?(.profiles) }

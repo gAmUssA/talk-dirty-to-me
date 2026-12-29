@@ -105,6 +105,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var copyLast: CopyLastShortcut?
     public var vocabulary: Vocabulary?
     public var profiles: DictationProfiles?
+    public internal(set) var appProfiles: AppProfiles?
     public var onboardingComplete = false
 
     public init() {}
@@ -125,6 +126,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate var schema: Int {
+        if appProfiles != nil { return 10 }
         if microphoneChannels != nil { return 9 }
         var revision = speech.minimumRevision
         if copyLast != nil { revision = max(revision, 5) }
@@ -137,15 +139,17 @@ public struct Preferences: Codable, Equatable, Sendable {
 
     fileprivate func supports(revision: Int?) -> Bool {
         if let microphoneChannels {
-            return revision == 9 && !microphoneChannels.isEmpty
-                && microphoneChannels.allSatisfy {
+            guard !microphoneChannels.isEmpty,
+                microphoneChannels.allSatisfy({
                     !$0.key.isEmpty && $0.value > 1 && UInt32(exactly: $0.value) != nil
-                }
+                })
+            else { return false }
         }
+        if let appProfiles, !appProfiles.referencesOnly(profiles) { return false }
         return switch revision {
         case nil, 2, 3: schema == 3
         case 4: schema <= 4
-        case 5, 6, 7, 8: revision == schema
+        case 5, 6, 7, 8, 9, 10: revision == schema
         default: false
         }
     }
@@ -201,6 +205,7 @@ public struct PreferenceStore {
     }
 
     public func save(_ preferences: Preferences) throws {
+        guard preferences.supports(revision: preferences.schema) else { throw ReadError.incompatible }
         let data = try JSONEncoder().encode(
             PreferenceRecord(version: 1, schemaVersion: preferences.schema, preferences: preferences))
         defaults.set(data, forKey: Self.key)

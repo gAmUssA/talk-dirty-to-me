@@ -79,10 +79,18 @@ enum EditorReport {
         build: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
         system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
     ) -> String {
+        let title = header(version: version, build: build, system: system)
+        return ([title] + facts(for: diagnostic)).joined(separator: "\n")
+    }
+
+    static func header(
+        version: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+        build: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+        system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+    ) -> String {
         let app = release(version, build: build)
         let platform = "\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"
-        let header = "Talk Dirty to Me \(app) · macOS \(platform)"
-        return ([header] + facts(for: diagnostic)).joined(separator: "\n")
+        return "Talk Dirty to Me \(app) · macOS \(platform)"
     }
 
     private static func release(_ version: String?, build: String?) -> String {
@@ -116,7 +124,7 @@ enum EditorReport {
 }
 
 extension EditorDiagnostic.Field {
-    fileprivate var label: String {
+    var label: String {
         switch self {
         case .terminal: "Terminal pane"
         case .web: "Web editor"
@@ -140,7 +148,7 @@ extension EditorDiagnostic.Method {
 }
 
 extension EditorIssue {
-    fileprivate var reason: String {
+    var reason: String {
         switch self {
         case .accessibility: "Typing access needed"
         case .focus: "Couldn’t identify the editor"

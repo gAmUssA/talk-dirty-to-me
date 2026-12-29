@@ -79,6 +79,14 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 
 </details>
 
+### A profile for each app
+
+**New in the source build for 0.5.0.** Save **Code** with Verbatim and **Chat** with Natural in **Settings → Profiles**. Choose **Assign App…** beside Code and pick VS Code. Assign Chat to Claude. The next time you dictate in a verified editor, look for the profile name on the recording panel.
+
+Each [assignment](docs/adr/0079-application-profiles.md) applies to one recording at a time. Unassigned apps and Practice use your defaults. If an assigned model is missing, install it or pause app profiles and try again. Choose a saved profile from the waveform menu to use it everywhere. **Resume App Profiles** brings your assignments back. [Compare English and Russian settings](docs/PROFILE-ACCURACY.md).
+
+Before returning to 0.4.1 or earlier, remove all app assignments in Profiles. You can keep the saved profiles when returning to 0.4.1.
+
 ### Choose the right microphone channel
 
 Open **Settings → Dictation → Check Input…** and speak for a few seconds. Pick the channel whose meter follows your voice. The app saves that choice for this microphone, even if another channel is louder. The ten-second check keeps only levels. During dictation, **No signal** means the selected channel sent three seconds of digital silence. Check the channel and mute switch.
@@ -170,6 +178,10 @@ Put the cursor in a blank document and choose **Check Editor** from the waveform
 If typing access is missing, choose **Privacy…** in the panel or open **Settings → Privacy** in Talk Dirty to Me. Choose **Open Settings…**. Under **Privacy & Security**, enable Talk Dirty to Me. The pane is **Accessibility** on macOS 15 and 26, **Device Control and Data Access** on 27.0 through 27.2 and **System & App Protection Override** on 27.3.
 
 In **Review Report**, **Planned delivery** shows what the app will try when you dictate. The [report](docs/adr/0065-editor-diagnostics.md) leaves out the app name, document, field contents and dictation. **Copy Report** replaces this Mac’s clipboard. Nothing is sent automatically.
+
+**After dictating** in the source build for 0.5.0, open **Last Dictation Report…** in the waveform menu or **Overview**. The [report](docs/adr/0078-last-dictation-report.md) shows the editor type, model, processing time, what the app tried and what it could confirm. If it offered Copy, check the reason before pasting again. A cursor change is evidence of insertion. The app never reads back the words to check.
+
+Preview the report before choosing **Copy Report**. It contains no dictated text, app names or clipboard contents. **Clear Report**, starting another dictation or quitting removes it from memory. History and Copy Last work independently.
 
 If typing access is on but **Check Again** still reports missing access, save any pending text with **Copy**. Use **Show App in Finder** to locate the running app. In System Settings, remove just the old Talk Dirty to Me entry and add this copy. Reopen it if macOS asks. Choose **Check Again**, return to your editor and run [**Check Editor**](docs/VALIDATION.md#field-and-clipboard-checks) again. Granting permission never replays a pending dictation.
 

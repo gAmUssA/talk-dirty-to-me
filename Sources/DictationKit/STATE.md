@@ -4,7 +4,7 @@ The application stores configuration and model files. It keeps microphone sample
 
 ## Schema compatibility
 
-[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model and revision 9 for a nondefault microphone channel. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations and manifests use the numeric `schema_version` 2. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model, revision 9 for a nondefault microphone channel and revision 10 for a saved application assignment. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
 
 ### Preferences
 
@@ -26,6 +26,7 @@ The `preferences` object has these required keys except where marked optional.
 | copyLast | optional menuOnly, controlOptionC, optionShiftC or controlOptionCommandC | absent (off) |
 | vocabulary | optional object with enabled and entries | absent (off) |
 | profiles | optional array of named speech, language and style combinations | absent |
+| appProfiles | optional object with enabled and a nonempty entries array of app assignments | absent |
 | microphone | optional string containing an audio device UID | system default |
 | microphoneChannels | optional nonempty map of nonempty Core Audio UIDs to one-based UInt32 channel numbers greater than 1 | channel 1 |
 | fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
@@ -43,13 +44,21 @@ Adding, editing, pausing and removing entries use the same preferences writer. A
 
 [Profiles](../../docs/adr/0055-manual-dictation-profiles.md) require at least revision 7. Each of 1–8 entries requires a `name`, `speech`, `language` and `style`. Names use 1–32 characters and at most 128 UTF-8 bytes with a letter or number, single internal ASCII spaces, no controls or newlines and no case-insensitive duplicates. Speech and style use the values above. Language is automatic, english or russian and must be supported by the chosen engine. A combination can have only one name. A current selection, menu state, readiness and application identities are never written into a profile. Older records have no profiles. Remove all profiles to return to the revision required by the other choices.
 
-Before a downgrade remove features unsupported by the older version, starting with profiles. Unknown revisions, inconsistent gates and malformed lists leave the original record unchanged.
+[App assignments](../../docs/adr/0079-application-profiles.md) require revision 10. Each of 1–32 entries contains a `bundleID` and a `profile` matching an existing profile name exactly. Bundle identifiers contain two or more dot-separated groups of ASCII letters, digits and hyphens, up to 255 bytes total. Reject duplicate identifiers ignoring case. Lookup uses an exact match. Both load and save reject dangling references. Keep all microphone channel validation at revision 10. No assignment is created on upgrade.
+
+The first assignment enables automatic selection. Pausing it writes `enabled: false` and keeps the assignments. Manual profile selection also pauses it. Removing a profile removes all its assignments in the same save. Removing the final assignment omits the object and restores the revision required by the remaining settings. Only Settings writes these choices. The live editor, effective session settings, app paths and display names stay out of this table.
+
+Before a downgrade remove features unsupported by the older version, starting with app assignments. Unknown revisions, inconsistent gates and malformed lists leave the original record unchanged.
 
 Only the guide's explicit Finish or Skip Setup action sets `onboardingComplete` to true. It records tour completion independently of permission, drive or model readiness. Closing the window leaves the flag unchanged. Step navigation, the initial drive check, shortcut rehearsal and practice output are transient. See [ADR 0031](../../docs/adr/0031-first-run-guide.md), [ADR 0032](../../docs/adr/0032-practice-destination.md) and [ADR 0033](../../docs/adr/0033-first-volume-check.md).
 
 Keep the record until reset or removal. Microphone and Accessibility consent, system model status and login item state always come from macOS.
 
 [Check Input](../../docs/adr/0071-microphone-channels.md) saves only an explicit channel choice. A choice applies to the resolved device even when it is the system default. It survives disconnection. Choosing channel 1 removes that entry. Removing the last entry restores the earlier applicable revision. Check the actual channel count when the device opens and refuse a missing saved channel. Reset removes all choices. Older readers reject revision 9. Neither level readings nor device names are persisted.
+
+### Last dictation report
+
+The [report](../../docs/adr/0078-last-dictation-report.md) has no persisted record. It holds one set of classifications and timing in memory until the next real attempt, explicit clearing or quit. Protected transitions discard it. Copy Report exports only the displayed diagnostic facts and version header. Practice, Check Editor, History and Copy Last have independent lifetimes.
 
 ### Dictation history
 

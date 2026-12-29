@@ -1,19 +1,21 @@
 import AppKit
 import Foundation
 
-@MainActor
-final class ClipboardLease {
-    enum Failure: LocalizedError {
-        case busy, unavailable, write, restore
-        var errorDescription: String? {
-            switch self {
-            case .busy: "A previous paste is finishing."
-            case .unavailable: "Couldn’t preserve the clipboard. Choose Copy to replace it."
-            case .write: "The pasteboard rejected the text."
-            case .restore: "The previous clipboard could not be restored."
-            }
+public enum ClipboardFailure: LocalizedError, Equatable, Sendable {
+    case busy, unavailable, write, restore
+    public var errorDescription: String? {
+        switch self {
+        case .busy: "A previous paste is finishing."
+        case .unavailable: "Couldn’t preserve the clipboard. Choose Copy to replace it."
+        case .write: "The pasteboard rejected the text."
+        case .restore: "The previous clipboard could not be restored."
         }
     }
+}
+
+@MainActor
+final class ClipboardLease {
+    typealias Failure = ClipboardFailure
 
     private let board: NSPasteboard
     private var saved: [NSPasteboardItem] = []
@@ -29,7 +31,7 @@ final class ClipboardLease {
         return generation == board.changeCount
     }
 
-    private func snapshot() throws -> [NSPasteboardItem] {
+    private func snapshot() throws(Failure) -> [NSPasteboardItem] {
         if #available(macOS 15.4, *), board.accessBehavior == .alwaysDeny { throw Failure.unavailable }
         let initial = board.changeCount
         guard let items = board.pasteboardItems, items.count <= 32 else { throw Failure.unavailable }
@@ -60,7 +62,7 @@ final class ClipboardLease {
         return copies
     }
 
-    func begin(_ text: String) throws {
+    func begin(_ text: String) throws(Failure) {
         guard generation == nil else { throw Failure.busy }
         saved = try snapshot()
         generation = board.prepareForNewContents(with: .currentHostOnly)
@@ -85,7 +87,7 @@ final class ClipboardLease {
         }
     }
 
-    func restore() throws {
+    func restore() throws(Failure) {
         restoreTask?.cancel()
         restoreTask = nil
         defer {
@@ -97,7 +99,7 @@ final class ClipboardLease {
         if !saved.isEmpty, !board.writeObjects(saved) { throw Failure.restore }
     }
 
-    func copy(_ text: String) throws {
+    func copy(_ text: String) throws(Failure) {
         guard !inFlight else { throw Failure.busy }
         board.prepareForNewContents(with: .currentHostOnly)
         guard board.setString(text, forType: .string) else { throw Failure.write }

@@ -5,7 +5,7 @@ import Testing
 @testable import DictationKit
 
 @MainActor
-private final class PasteSession {
+final class PasteSession {
     typealias Focus = FocusResult<AXUIElement>
 
     let board = NSPasteboard.withUniqueName()

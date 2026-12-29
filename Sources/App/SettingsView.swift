@@ -40,6 +40,7 @@ struct SettingsView: View {
     private var locked: Bool { coordinator.busy || library.modifying }
 
     var body: some View {
+        @Bindable var reports = coordinator.reports
         HStack(spacing: 0) {
             if navigation.page != .setup {
                 sidebar
@@ -95,6 +96,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $navigation.comparingModels) {
             SpeechModelChooser(coordinator: coordinator, navigation: navigation)
+        }
+        .sheet(isPresented: $reports.isPresented) {
+            DictationReportView(coordinator: coordinator)
         }
         .task(id: library.recentInstall) {
             guard let installed = library.recentInstall else { return }
