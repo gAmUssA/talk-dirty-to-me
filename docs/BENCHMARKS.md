@@ -41,6 +41,8 @@ When there is no suitable pause, the decoder handles the full input. The long-re
 
 ## Personal vocabulary
 
+The [profile and spelling replay](PROFILE-ACCURACY.md) compares four model settings, both language directions and the cost of ambiguous aliases. It reproduces the 90.0% mixed reading result and tests how well corrections transfer to three additional synthetic voices.
+
 [The spelling comparison](VOCABULARY.md#what-changed-in-the-benchmark) holds the recognized words fixed and measures a user-entered list after recognition. GigaAM Multilingual improved from 99 to 208 exact spellings out of 432 on three synthetic English voices in Russian context. Read the per-voice results and controls separately from human speech.
 
 ## Earlier human read speech comparisons

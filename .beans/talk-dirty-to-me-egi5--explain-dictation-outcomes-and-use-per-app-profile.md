@@ -17,7 +17,7 @@ Capture actual delivery results without saving speech or document data. Let peop
 - [x] Persist and validate opt-in app assignments with upgrade and downgrade coverage.
 - [x] Freeze the effective profile at recording start and preserve manual selection and delivery safeguards.
 - [x] Add accessible assignment and override controls and test the real interface.
-- [ ] Evaluate paired bilingual examples and document findings and limits.
+- [x] Evaluate paired bilingual examples and document findings and limits.
 - [ ] Run local regression suites, lint, package checks and update release notes.
 
 ## Contracts and verification
@@ -38,3 +38,5 @@ Resolve against the verified destination before opening audio. The assigned mode
 125 native tests passed. The real sheet and waveform submenu worked in isolated fixtures. Tested pause, resume, replacing the assignment through the SwiftUI menu and removal, including light/dark screenshots. The system app chooser was configured without launching a selected application. The preview benchmark rebuilt against the project lock.
 
 The coordinator must recheck the same assigned editor after model inventory and permission waits, immediately before starting audio. DictationKit produces the decision with its existing focus and security checks. The delivery receipt also needs to preserve a protected transition if restoring the private clipboard fails before posting. The coordinator must suppress the report and recovery text while still surfacing the restoration error. Exercise both in swift test and make integration-test.
+
+The Release benchmark reproduced 1,883/2,093 mixed words with GigaAM and the English hint. Even picking a word from any of five GigaAM outputs reached only 1,927. On three additional synthetic voices the fixed list raised exact case-sensitive spellings from 103 to 143 of 192. Thirteen ambiguous names slipped into the unhinted Russian controls. See docs/PROFILE-ACCURACY.md for the paired results and weaknesses.
