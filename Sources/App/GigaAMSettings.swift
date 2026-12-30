@@ -37,6 +37,7 @@ struct GigaAMLanguageHint: View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("Language hint", selection: preferences.binding(\.language)) {
                 Text("Multilingual").tag(SpeechLanguage.automatic)
+                Text("Keyboard").tag(SpeechLanguage.keyboard)
                 Text("English").tag(SpeechLanguage.english)
                 Text("Russian").tag(SpeechLanguage.russian)
             }
@@ -52,8 +53,10 @@ struct GigaAMLanguageHint: View {
     private var detail: String {
         switch preferences.value.language {
         case .automatic: "Try the English hint if you use English names or technical terms in Russian."
+        case .keyboard: preferences.value.keyboardGuidance
         case .english: "Helps keep English terms in Russian sentences. Russian-only speech may be less accurate."
         case .russian: "Favors Russian. Choose Multilingual to switch languages without a hint."
+        case .ukrainian: "Choose Whisper to dictate in Ukrainian."
         }
     }
 }

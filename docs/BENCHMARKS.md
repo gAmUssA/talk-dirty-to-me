@@ -39,6 +39,76 @@ We also constructed 69 sequences over 25 seconds and up to one minute from four 
 
 When there is no suitable pause, the decoder handles the full input. The long-recording change preserved the mixed scores on the original 337 readings. It also recovered all eight repetitions of “Friday” on a synthetic one-minute control where the single session produced only one. Only the English hint retained all eight occurrences of “pull request” there.
 
+## Keyboard language comparison
+
+**Choose Whisper Large v3 Turbo to follow English, Russian and Ukrainian keyboards.** The [recording bar](../README.md#follow-your-keyboard) lets you correct the hint before you stop. Use Auto when your keyboard and speech often differ. For Russian with English technical terms, try the [GigaAM English hint](PROFILE-ACCURACY.md).
+
+We replayed all 2,172 test recordings from [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) on an M5 Max on December 29, 2026. The table shows word errors divided by reference words, so lower is better. A matching hint assumes the keyboard matches the speaker. These are single-language readings with known labels.
+
+| Model and mode | English · 647 clips | Russian · 775 clips | Ukrainian · 750 clips |
+| --- | ---: | ---: | ---: |
+| Whisper Large v3 Turbo · Auto with pauses | 5.79% | 7.44% | 8.37% |
+| Whisper · Auto without pauses | 4.91% | 5.40% | 7.34% |
+| Whisper · matching hint | 4.93% | 5.36% | 7.20% |
+| GigaAM Multilingual v2 · Multilingual | 5.22% | 3.88% | — |
+| GigaAM Multilingual v2 · matching hint | 5.22% | 4.05% | — |
+| Qwen3-ASR 1.7B · Auto with pauses | 4.40% | 7.86% | — |
+| Qwen3-ASR 1.7B · matching hint | 4.01% | 6.98% | — |
+| Qwen3-ASR 0.6B · Auto with pauses | 6.93% | 18.58% | — |
+| Qwen3-ASR 0.6B · matching hint | 5.57% | 14.17% | — |
+| Parakeet TDT v3 · Auto with pauses | 7.82% | 9.66% | 7.59% |
+| Parakeet · Auto without pauses | 5.41% | 6.54% | 6.82% |
+| TinyASR prototype · known language | 8.23% | 6.75% | 6.60% |
+| TinyASR prototype · TinyLID on the full recording | 8.23% | 8.23% | 6.64% |
+
+In Whisper, an explicit language turns off pause splitting. That accounted for most of the improvement. The Ukrainian test had 1,203 word edits with pauses, 1,055 without pauses and 1,035 with the Ukrainian hint. English had four more edits with a hint than without one.
+
+For English alone, Qwen3-ASR 1.7B with the English hint had the lowest error rate here, with 584 edits in 14,573 words. For ordinary Russian, GigaAM Multilingual made 586 edits against 611 with a Russian hint. GigaAM Multilingual and both Qwen models offer English and Russian hints only.
+
+If you want automatic recognition in all three languages, [Parakeet TDT v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) is another option. For these readings it worked best with **Detect language after pauses** off. The [Parakeet decoder](adr/0021-language-choice.md) ignores language hints. It has no language selector.
+
+### What if the keyboard is wrong?
+
+We took the first 70 recordings per language with fewer than 480,000 samples each, using the filename order below. We reran Whisper on the same audio with each explicit language. These are word edits. Insertions can bring that number above the total words spoken.
+
+| Speech | Auto without pauses | English selected | Russian selected | Ukrainian selected |
+| --- | ---: | ---: | ---: | ---: |
+| English · 1,525 words | 71 | 71 | 866 | 1,085 |
+| Russian · 1,258 words | 46 | 1,774 | 45 | 809 |
+| Ukrainian · 1,423 words | 108 | 2,155 | 1,117 | 100 |
+
+Check the highlighted language before you stop. If your keyboard is set to Russian and you’re speaking Ukrainian, click **UK** on the recording bar. The keyboard symbol stays on **RU** so you can see where the first choice came from.
+
+### TinyASR feasibility
+
+[Telegram’s English, Russian and Ukrainian pack](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) worked in a separate Swift prototype. It needs a 33.7 MiB download with Silero voice detection, or 37.4 MiB with TinyLID. Talk Dirty to Me does not include TinyASR. The [v10 C API](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/include/tinyasr.h) requires one language per recognition. To change languages, the caller must start over with the captured audio.
+
+Ukrainian was the strongest case for TinyASR, with 948 edits against Whisper’s 1,035 with a hint. TinyLID correctly identified 2,153 of 2,172 recordings when restricted to the three candidate languages. It picked Ukrainian for 18 Russian clips and Russian for one Ukrainian clip. Those 18 mistakes added 224 word errors to Russian. On [337 mixed readings by one speaker](#public-recordings-and-attribution), TinyASR in Russian mode retained 1,117 of 2,093 English terms. GigaAM Multilingual with the English hint retained 1,883.
+
+#### How much did repeated sentences matter?
+
+The 750 Ukrainian clips cover 329 distinct prompts. Taking just the first recording of each prompt in filename hash order left 6,423 words. TinyASR made 431 edits, Parakeet without pause splitting made 484 and Whisper with a Ukrainian hint made 488. Across all 750 recordings, TinyASR had fewer edits than Whisper on 199 clips, tied on 389 and had more on 162.
+
+The gap with Parakeet is small. We drew 329 prompt IDs with replacement 10,000 times, keeping all recordings of a prompt together. We computed each model’s total edits divided by the draw’s word count and subtracted TinyASR’s error rate. The middle 95% of the differences ranged from −0.33 to +0.79 percentage points for Parakeet and +0.11 to +1.12 for Whisper with the Ukrainian hint. This measures sensitivity to the prompts in this dataset. The strongest reason to try TinyASR is the small download.
+
+### Repeat the language comparison
+
+Use the test splits for `en_us`, `ru_ru` and `uk_ua` in the FLEURS revision above. Sort each split by SHA-256 of the WAV filename. Use the third TSV column for the reference, no marked terms, and one [manifest](../Sources/DictationKit/STATE.md) per language. Use `schema_version` 3 for `uk` and 2 for the others. The [scorer](../Sources/DictationKit/Evaluation.swift) lowercases words and splits at characters other than letters and digits. That gives 14,573 English, 15,098 Russian and 14,371 Ukrainian words. Other benchmarks may normalize numbers and punctuation differently.
+
+After [building the benchmark](#how-to-repeat-the-tests) and downloading Whisper, run these commands with the path to your manifest. Substitute `en` or `ru` in the last command for the other languages.
+
+```sh
+bench=.build/Xcode/Build/Products/Release/DictationBench
+manifest=/path/to/uk_ua/test/manifest.json
+"$bench" phrases whisper "$manifest"
+"$bench" evaluate whisper "$manifest"
+"$bench" probe whisper "$manifest" uk
+```
+
+For Parakeet, run the first two benchmark commands with `parakeet` in place of `whisper`. For a Russian or English manifest, use `phrases` and `probe` with `qwen17` or `qwen06`, and `evaluate` and `probe` with `gigaam`. The `probe` command needs a final language argument, for example `"$bench" probe qwen17 "$manifest" ru` for Russian.
+
+For the prototype, use the pinned TinyASR C API with `en-ru-uk.tzf`, `silero_vad.onnx`, four threads and beam width four. Feed 16 kHz mono audio to the file decoder in one-second blocks. Drain it after every block and after finish. Respect the word join flag, apply Natural formatting and score every clip including empty outputs. For the detector pass, use `tinylid.bin` with the same voice detector and restrict its choices to `en,ru,uk`. No glossary, paragraph splitter or text model was active in the table.
+
 ## Personal vocabulary
 
 The [profile and spelling replay](PROFILE-ACCURACY.md) compares four model settings, both language directions and the cost of ambiguous aliases. It reproduces the 90.0% mixed reading result and tests how well corrections transfer to three additional synthetic voices.

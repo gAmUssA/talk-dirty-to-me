@@ -4,6 +4,13 @@ public enum DictationPhase: String, Equatable, Sendable {
     case idle, preparing, recording, processing
 }
 
+public struct RecordingLanguage: Equatable, Sendable {
+    public let request: UUID
+    public let choices: [SpeechLanguage]
+    public let selected: SpeechLanguage
+    public let keyboard: SpeechLanguage?
+}
+
 public struct DictationSession: Sendable {
     public private(set) var phase = DictationPhase.idle
     public private(set) var request: UUID?
@@ -12,6 +19,7 @@ public struct DictationSession: Sendable {
     public private(set) var assignedProfile: DictationProfile?
     private var profileResolved = false
     private var finishWhenReady = false
+    private var keyboardLanguage: SpeechLanguage?
 
     public init() {}
 
@@ -23,12 +31,17 @@ public struct DictationSession: Sendable {
     }
 
     @discardableResult
-    public mutating func begin(_ settings: Preferences) -> UUID? {
+    public mutating func begin(
+        _ settings: Preferences, practice: Bool = false, keyboard: () -> SpeechLanguage? = { nil }
+    ) -> UUID? {
         guard phase == .idle else { return nil }
         let identifier = UUID()
         lastFinished = nil
         request = identifier
         preferences = settings
+        if settings.language == .keyboard || (!practice && settings.hasKeyboardAssignment) {
+            keyboardLanguage = keyboard()
+        }
         phase = .preparing
         finishWhenReady = false
         return identifier
@@ -36,7 +49,31 @@ public struct DictationSession: Sendable {
 
     public mutating func ready(_ id: UUID) -> Bool {
         guard id == request, phase == .preparing else { return false }
+        if preferences.language == .keyboard {
+            let hint = keyboardLanguage.flatMap {
+                $0.code != nil && preferences.speech.languages.contains($0) ? $0 : nil
+            }
+            preferences.language = hint ?? .automatic
+            keyboardLanguage = preferences.language
+        } else {
+            keyboardLanguage = nil
+        }
         phase = finishWhenReady ? .processing : .recording
+        return true
+    }
+
+    public var recordingLanguage: RecordingLanguage? {
+        guard phase == .recording, let request, preferences.speech.languages.contains(.keyboard) else { return nil }
+        return RecordingLanguage(
+            request: request, choices: preferences.speech.languages.filter { $0 != .keyboard },
+            selected: preferences.language, keyboard: keyboardLanguage)
+    }
+
+    @discardableResult
+    public mutating func chooseLanguage(_ language: SpeechLanguage, request id: UUID) -> Bool {
+        guard let current = recordingLanguage, current.request == id, current.choices.contains(language)
+        else { return false }
+        preferences.language = language
         return true
     }
 
@@ -68,6 +105,7 @@ public struct DictationSession: Sendable {
         lastFinished = nil
         preferences = Preferences()
         assignedProfile = nil
+        keyboardLanguage = nil
         profileResolved = false
         phase = .idle
         finishWhenReady = false

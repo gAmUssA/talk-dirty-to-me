@@ -1,30 +1,45 @@
 import Foundation
 
 public enum SpeechLanguage: String, CaseIterable, Codable, Sendable, Identifiable {
-    case automatic, english, russian
+    case automatic, keyboard, english, russian, ukrainian
 
     public var id: String { rawValue }
     public var name: String {
         switch self {
-        case .automatic: "English + Russian · Automatic"
+        case .automatic: "Automatic"
+        case .keyboard: "Follow Keyboard Layout"
         case .english: "English"
         case .russian: "Russian"
+        case .ukrainian: "Ukrainian"
         }
     }
 
     public var code: String? {
         switch self {
-        case .automatic: nil
+        case .automatic, .keyboard: nil
         case .english: "en"
         case .russian: "ru"
+        case .ukrainian: "uk"
         }
     }
+
+    public static func keyboardLanguage(primaryTag: String?) -> Self? {
+        guard
+            let match = primaryTag?.wholeMatch(
+                of: /([a-zA-Z]{2})(?:[-_][a-zA-Z]{4})?(?:[-_](?:[a-zA-Z]{2}|[0-9]{3}))?/)
+        else { return nil }
+        let code = match.1.lowercased()
+        return allCases.first { $0.code == code }
+    }
+
+    var requiresLanguageRevision: Bool { self == .keyboard || self == .ukrainian }
 }
 
 extension SpeechEngine {
     public var languages: [SpeechLanguage] {
         switch self {
-        case .gigaam, .qwen17, .qwen06, .whisper: SpeechLanguage.allCases
+        case .gigaam, .qwen17, .qwen06: [.automatic, .keyboard, .english, .russian]
+        case .whisper: [.automatic, .keyboard, .english, .russian, .ukrainian]
         case .gigaamDev, .gigaamDev10K, .parakeet: [.automatic]
         case .appleEnglish: [.english]
         case .appleRussian: [.russian]
@@ -43,7 +58,7 @@ public struct SpeechRequest: Sendable, Equatable {
 
     public init(_ settings: Preferences) {
         engine = settings.speech
-        language = settings.language
+        language = settings.language == .keyboard ? .automatic : settings.language
         let split = engine.supportsPauseDetection && settings.splitAtPauses && language == .automatic
         decoding = split ? .phrases : .continuous
     }

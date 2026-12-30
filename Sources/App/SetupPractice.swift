@@ -34,6 +34,11 @@ enum PracticeRequirement: Equatable {
 }
 
 extension DictationCoordinator {
+    func togglePractice() {
+        guard focusedSetup?() == .practice, !busy || output.practicing else { return }
+        handle(.toggle)
+    }
+
     var practiceRequirement: PracticeRequirement? {
         let settings = preferences.value
         return PracticeRequirement.check(
@@ -144,6 +149,10 @@ struct SetupPractice: View {
         } else if let issue = output.issue {
             Label(issue, systemImage: "exclamationmark.triangle")
                 .fixedSize(horizontal: false, vertical: true)
+        } else if settings.language == .keyboard {
+            Label(settings.language.example, systemImage: "keyboard")
+            Text("Choose a different language while recording to try it just this once.")
+                .foregroundStyle(GuideColor.detail)
         } else {
             VStack(spacing: 4) {
                 Text("Try saying").foregroundStyle(GuideColor.detail)

@@ -48,6 +48,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             label("Starting microphone…")
         case .recording:
             add("Finish Dictation", #selector(toggle), symbol: "stop.fill")
+            addRecordingLanguage()
         case .processing:
             label("Transcribing…")
         }
@@ -66,6 +67,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         label((settings.holdToTalk ? "Hold " : "Press ") + settings.shortcut.title)
         menu.addItem(.separator())
         addProfiles(settings, locked: locked || coordinator.preferences.needsReset)
+        addSavedLanguage(settings, locked: locked)
         label(settings.usesAppProfiles ? "Default Transcription Style" : "Transcription Style")
         for style in TranscriptStyle.allCases {
             let entry = add(style.name, #selector(changeStyle), enabled: !locked)
@@ -249,4 +251,66 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     func close() { NSStatusBar.system.removeStatusItem(item) }
+}
+
+extension StatusMenu {
+    private func addSavedLanguage(_ settings: Preferences, locked: Bool) {
+        if coordinator.phase == .idle, settings.speech.languages.contains(.keyboard) {
+            addLanguageMenu(
+                settings.usesAppProfiles ? "Default Language" : "Language",
+                choices: settings.speech.languages, selected: settings.language,
+                target: .saved(settings.speech, settings.language),
+                enabled: !locked && !coordinator.preferences.needsReset)
+        }
+    }
+
+    private func addRecordingLanguage() {
+        if let language = coordinator.recordingLanguage {
+            addLanguageMenu(
+                "This Recording", choices: language.choices, selected: language.selected,
+                target: .recording(language.request))
+        }
+    }
+
+    private enum LanguageTarget {
+        case recording(UUID)
+        case saved(SpeechEngine, SpeechLanguage)
+    }
+
+    private struct LanguageAction {
+        let choice: SpeechLanguage
+        let target: LanguageTarget
+    }
+
+    private func addLanguageMenu(
+        _ title: String, choices: [SpeechLanguage], selected: SpeechLanguage,
+        target: LanguageTarget, enabled: Bool = true
+    ) {
+        let name = selected == .keyboard ? "Keyboard" : selected.name
+        let parent = add("\(title) · \(name)", #selector(models), symbol: "globe", enabled: enabled)
+        let picker = NSMenu()
+        picker.autoenablesItems = false
+        parent.submenu = picker
+        for choice in choices {
+            let item = picker.addItem(withTitle: choice.name, action: #selector(selectLanguage), keyEquivalent: "")
+            item.target = self
+            item.representedObject = LanguageAction(choice: choice, target: target)
+            item.state = choice == selected ? .on : .off
+            item.isEnabled = enabled
+        }
+    }
+
+    @objc private func selectLanguage(_ item: NSMenuItem) {
+        guard let action = item.representedObject as? LanguageAction else { return }
+        switch action.target {
+        case .recording(let request):
+            coordinator.chooseLanguage(action.choice, for: request)
+        case .saved(let engine, let previous):
+            let preferences = coordinator.preferences
+            guard !coordinator.busy, !coordinator.library.modifying, !preferences.needsReset,
+                preferences.value.speech == engine, preferences.value.language == previous
+            else { return }
+            preferences.set(\.language, action.choice)
+        }
+    }
 }

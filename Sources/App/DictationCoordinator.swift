@@ -40,6 +40,7 @@ final class DictationCoordinator {
     }
 
     var phase: DictationPhase { session.phase }
+    var recordingLanguage: RecordingLanguage? { session.recordingLanguage }
     var busy: Bool { phase != .idle }
     var canCopy: Bool { output.pending != nil && !busy }
     var canCheckEditor: Bool { !busy && !insertion.pasteInFlight }
@@ -93,6 +94,11 @@ extension DictationCoordinator {
 }
 
 extension DictationCoordinator {
+    func chooseLanguage(_ language: SpeechLanguage, for request: UUID) {
+        guard session.chooseLanguage(language, request: request) else { return }
+        feedback.announceInput?("\(language.name) for this recording.")
+    }
+
     func handle(_ action: KeyAction) {
         switch action {
         case .begin: begin()
@@ -101,11 +107,6 @@ extension DictationCoordinator {
             if busy { finish() } else { begin() }
         case .cancel: discard()
         }
-    }
-
-    func togglePractice() {
-        guard focusedSetup?() == .practice, !busy || output.practicing else { return }
-        handle(.toggle)
     }
 
     func leavePractice() {
@@ -145,7 +146,9 @@ extension DictationCoordinator {
             feedback.present(.message(issue))
             return
         }
-        guard let request = session.begin(settings) else { return }
+        guard
+            let request = session.begin(settings, practice: practice, keyboard: { KeyboardInput.currentLanguage() })
+        else { return }
         let originalPID = practice ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
         feedback.present(.preparing)
         listenForEscape(true)

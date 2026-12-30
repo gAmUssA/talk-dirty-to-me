@@ -126,6 +126,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate var schema: Int {
+        if languageOverride?.requiresLanguageRevision == true { return 11 }
+        if profiles?.entries.contains(where: { $0.language.requiresLanguageRevision }) == true { return 11 }
         if appProfiles != nil { return 10 }
         if microphoneChannels != nil { return 9 }
         var revision = speech.minimumRevision
@@ -149,7 +151,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         return switch revision {
         case nil, 2, 3: schema == 3
         case 4: schema <= 4
-        case 5, 6, 7, 8, 9, 10: revision == schema
+        case 5, 6, 7, 8, 9, 10, 11: revision == schema
         default: false
         }
     }

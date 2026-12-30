@@ -60,6 +60,13 @@ extension Preferences {
         set { appProfiles?.enabled = newValue }
     }
 
+    var hasKeyboardAssignment: Bool {
+        guard usesAppProfiles, let appProfiles, let profiles else { return false }
+        return profiles.entries.contains { profile in
+            profile.language == .keyboard && appProfiles.entries.contains { $0.profile == profile.name }
+        }
+    }
+
     public func profile(for bundleID: String?) -> DictationProfile? {
         guard usesAppProfiles, let bundleID,
             let name = appProfiles?.entries.first(where: { $0.bundleID == bundleID })?.profile

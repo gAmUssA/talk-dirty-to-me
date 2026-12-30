@@ -12,7 +12,7 @@ extension SpeechEngine {
         case .qwen17: "Try short phrases with a pause when you switch languages."
         case .qwen06: "A smaller download for short, everyday messages."
         case .parakeet: "Fast multilingual dictation with automatic language detection."
-        case .whisper: "Try this for longer sentences with both English and Russian."
+        case .whisper: "Use English, Russian or Ukrainian. Choose Automatic for other languages."
         case .appleEnglish: "English only. macOS manages the speech files."
         case .appleRussian: "Russian only. Availability depends on your Mac and OS version."
         }
@@ -20,6 +20,17 @@ extension SpeechEngine {
 }
 
 extension Preferences {
+    var recommendsGigaAM: Bool {
+        speech != .gigaam && !(speech == .whisper && (language == .ukrainian || language == .keyboard))
+    }
+
+    var keyboardGuidance: String {
+        let options =
+            speech.languages.contains(.ukrainian) ? "English, Russian and Ukrainian" : "English and Russian"
+        return "Follows \(options) keyboards at the start of dictation. Other layouts use Auto. "
+            + "Pick a language on the recording bar to override it once."
+    }
+
     var speechLanguageLabel: String {
         switch speech {
         case .gigaam where language == .automatic: "Multilingual"
@@ -45,7 +56,7 @@ struct SetupSpeech: View {
                 title: "Choose how your Mac listens",
                 subtitle: "A speech model turns your voice into text. You can switch models anytime.")
             VStack(alignment: .leading, spacing: 10) {
-                if speech != .gigaam {
+                if settings.recommendsGigaAM {
                     GigaAMRecommendation(preferences: preferences).disabled(locked)
                     Divider()
                 }
@@ -79,13 +90,8 @@ struct SetupSpeech: View {
                 if speech == .gigaam {
                     GigaAMLanguageHint(preferences: preferences)
                 } else if speech.languages.count > 1 {
-                    Picker("Language", selection: preferences.binding(\.language)) {
-                        ForEach(speech.languages) { language in
-                            Text(language == .automatic ? "Both · Auto" : language.name).tag(language)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("setup.language")
+                    SpokenLanguagePicker(preferences: preferences, languages: speech.languages)
+                        .accessibilityIdentifier("setup.language")
                 } else if speech.model?.gigaAMVariant == .bilingualV4 {
                     HStack {
                         Text("Languages")

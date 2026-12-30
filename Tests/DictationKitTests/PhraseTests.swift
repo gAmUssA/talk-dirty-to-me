@@ -12,10 +12,10 @@ import Testing
     #expect(first.language == .automatic)
     #expect(first.decoderHint(segmentCount: 1) == nil)
     #expect(!settings.speech.supportsPauseDetection)
-    for language in SpeechLanguage.allCases {
+    for language in settings.speech.languages {
         settings.language = language
         let request = SpeechRequest(settings)
-        #expect(request.language == language)
+        #expect(request.language == (language == .keyboard ? .automatic : language))
         #expect(request.decoderHint(segmentCount: 1) == language.code)
         #expect(request.decoding == .continuous)
         #expect(try request.segments(for: audio).count == 1)
@@ -36,7 +36,8 @@ func gigaAMProtectsShortContextAndKeepsEverySampleAcrossLongPauses(engine: Speec
     let twoWindows = try AudioClip(samples: oneWindow.samples + [0.1])
     var settings = Preferences()
     settings.speech = engine
-    #expect(engine.languages == (engine == .gigaam ? SpeechLanguage.allCases : [.automatic]))
+    let choices: [SpeechLanguage] = [.automatic, .keyboard, .english, .russian]
+    #expect(engine.languages == (engine == .gigaam ? choices : [.automatic]))
     #expect(!engine.supportsPauseDetection)
     for language in engine.languages {
         settings.language = language

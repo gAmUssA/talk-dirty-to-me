@@ -65,8 +65,8 @@ Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Ins
 <summary><b>Walk through first launch, permissions and practice</b></summary>
 
 1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
-2. In **Welcome**, switch between English, Russian and Both to see sample text without a microphone. Choose **Set up English + Russian with GigaAM** to select the multilingual model and hint. **Get Started** keeps your current choice.
-3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download 827.5 MB**. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
+2. In **Welcome**, try the examples without a microphone. Choose **Set up English + Russian with GigaAM** for mixed speech. In the source build, select the Ukrainian example for **Set up Ukrainian with Whisper**. **Get Started** keeps your current choice.
+3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download** beside the model size. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
 4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice without typing access. When **Overview** says **Ready to dictate with Copy**, you can dictate and paste each phrase yourself.
 5. In **Controls**, try the shortcut. The keycaps respond without recording. Switch styles to compare the same words. In **Practice**, choose **Record** or use your shortcut. The result stays in the guide. Leaving the step or switching apps clears it.
 6. Click **Finish**. Put the caret in a blank TextEdit document and press **⌥ Space**. Wait for the recording meter, say “Проверь pull request завтра” and press **⌥ Space** again. If you chose a different shortcut or hold mode, use those controls. Check mixed-language terms before using the result.
@@ -78,6 +78,16 @@ The [local comparison instructions](docs/LIVE-TRIAL.md) cover the optional resea
 Choose a different shortcut, hold to talk, an input device, feedback sounds or launch at login in **Dictation**. A short tap or steady noise can trigger “No speech detected.” To quit, choose **Quit Talk Dirty to Me** from the waveform menu.
 
 </details>
+
+### Follow your keyboard
+
+**New in the source build.** In **Settings → AI Models**, select **Whisper Large v3 Turbo** for English, Russian and Ukrainian. In the waveform menu, choose **Language → Follow Keyboard Layout**. The menu says **Default Language** when app profiles are on. GigaAM Multilingual v2 and both Qwen speech models can follow English and Russian. Your existing settings stay in place until you change them.
+
+1. Switch to the Ukrainian keyboard and start dictation. The keyboard icon marks **UK** on the recording bar. Try “Перевір зміни й надішли мені посилання.”
+2. For the next message, keep the Ukrainian keyboard, speak English and click **EN** before finishing. The waveform menu also offers **This Recording**. The choice applies to the full recording, including words you already said.
+3. Start again. The app reads the layout once at the start of each recording. A [profile](#a-profile-for-each-app) with a fixed language takes precedence. Missing and unsupported layouts use **Auto**. Your keyboard, model and saved profile stay as you left them.
+
+Use **Auto** for mixed speech. The language choice tells the model which language you’re speaking. With a text engine selected, Clean uses Natural formatting and your saved spellings for Ukrainian. See the [language comparison](docs/BENCHMARKS.md#keyboard-language-comparison) and [how the app chooses a language](docs/adr/0081-keyboard-language.md).
 
 ### A profile for each app
 
@@ -150,7 +160,7 @@ Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it
 | [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit) | Default speech | 1.61 GB |
 | [Qwen3-ASR 0.6B](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit) | Smaller speech model | 0.71 GB |
 | [Parakeet TDT v3](https://huggingface.co/fiorelorenzo/parakeet-tdt-0.6b-v3-mlx-bf16) | Fast speech recognition | 1.25 GB |
-| [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) | Multilingual speech with the [OpenAI tokenizer](https://huggingface.co/openai/whisper-large-v3-turbo) | 1.62 GB |
+| [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) | [English, Russian and Ukrainian keyboards](#follow-your-keyboard) in the source build. Multilingual speech with the [OpenAI tokenizer](https://huggingface.co/openai/whisper-large-v3-turbo) | 1.62 GB |
 | [Qwen3 1.7B](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit) | Local text cleanup | 0.98 GB |
 
 [Apple Speech](https://developer.apple.com/documentation/speech/speechanalyzer) and [Apple Intelligence](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) require macOS 26 or later. The app checks speech assets and language model availability separately. macOS manages their installation. Select an available locale for Apple Speech.

@@ -60,10 +60,18 @@ final class PreferencesController {
 
     @discardableResult
     func selectBilingualSpeech() -> Bool {
-        guard !needsReset else { return false }
+        selectSpeech(.gigaam, language: .automatic)
+    }
+
+    func selectUkrainianSpeech() -> Bool {
+        selectSpeech(.whisper, language: .ukrainian)
+    }
+
+    private func selectSpeech(_ engine: SpeechEngine, language: SpeechLanguage) -> Bool {
+        guard !needsReset, engine.languages.contains(language) else { return false }
         var next = value
-        next.speech = .gigaam
-        next.language = .automatic
+        next.speech = engine
+        next.language = language
         save(next)
         return issue == nil && value == next
     }

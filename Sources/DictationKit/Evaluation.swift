@@ -4,6 +4,7 @@ public struct Corpus: Codable, Sendable {
     public enum Language: String, Codable, CaseIterable, Sendable {
         case english = "en"
         case russian = "ru"
+        case ukrainian = "uk"
         case mixed
     }
 
@@ -33,13 +34,15 @@ public struct Corpus: Codable, Sendable {
 
     public init(synthetic: Bool, samples: [Sample]) {
         self.version = 1
-        self.schemaVersion = 2
+        self.schemaVersion = samples.contains { $0.language == .ukrainian } ? 3 : 2
         self.synthetic = synthetic
         self.samples = samples
     }
 
     public func validate() -> Bool {
-        guard version == 1, schemaVersion == nil || schemaVersion == 2, !samples.isEmpty,
+        let requiresUkrainian = samples.contains { $0.language == .ukrainian }
+        guard version == 1, requiresUkrainian ? schemaVersion == 3 : (schemaVersion == nil || schemaVersion == 2),
+            !samples.isEmpty,
             Set(samples.map(\.file)).count == samples.count
         else { return false }
         return samples.allSatisfy { sample in
