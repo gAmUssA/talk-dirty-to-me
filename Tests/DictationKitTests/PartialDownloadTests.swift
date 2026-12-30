@@ -4,7 +4,7 @@ import Testing
 
 @testable import DictationKit
 
-private struct StubServer: ModelTransport {
+struct StubServer: ModelTransport {
     let send: @Sendable (ModelTransfer) async throws -> Void
 
     func fetch(_ transfer: ModelTransfer) async throws { try await send(transfer) }
@@ -25,7 +25,7 @@ private struct StubServer: ModelTransport {
 }
 
 extension ModelTransfer {
-    fileprivate func reply(
+    func reply(
         _ status: Int, range: String? = nil, content: String,
         headers: [String: String] = [:], url: URL? = nil
     ) throws {
@@ -39,7 +39,7 @@ extension ModelTransfer {
     }
 }
 
-private struct DownloadFixture {
+struct DownloadFixture {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let store: ModelStore
     init() throws {

@@ -14,6 +14,28 @@
       ]
     },
     {
+      "engine": "tinyasr",
+      "repository": "TelegramMessenger/TinyASR",
+      "revision": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+      "files": [
+        {
+          "name": "en-ru-uk.tzf.gz",
+          "bytes": 33400935,
+          "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
+        },
+        {
+          "name": "silero_vad.onnx.gz",
+          "bytes": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "name": "tinylid.bin.gz",
+          "bytes": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        }
+      ]
+    },
+    {
       "engine": "gigaam-dev",
       "repository": "alesha-pro/GigaAM-Dev-GGUF",
       "revision": "102584fc3d286fb9bbfdffdec223141fe8000a2f",

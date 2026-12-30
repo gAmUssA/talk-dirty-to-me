@@ -90,12 +90,14 @@ func gigaAMDevPinsSeparateOptionalDownloads(id: String) throws {
 
 func fixtureCatalog(
     gigaFiles: [ModelID: [String]] = [:], qwenFiles: [String] = ["config.json", "dummy.safetensors"],
+    tinyFiles: [String] = ["en-ru-uk.tzf.gz", "silero_vad.onnx.gz", "tinylid.bin.gz"],
     digests: [ModelID: String] = [:], revision: String = String(repeating: "a", count: 40)
 ) throws -> ModelCatalog {
     let sources: [[String: Any]] = ModelID.allCases.map { model in
         let names =
             switch model {
             case .gigaam, .gigaamDev, .gigaamDev10K: gigaFiles[model] ?? ["sample.gguf"]
+            case .tinyASR: tinyFiles
             case .qwen17: qwenFiles
             case .whisper: ["config.json", "dummy.safetensors", "tokenizer.json"]
             default: ["config.json", "dummy.safetensors"]

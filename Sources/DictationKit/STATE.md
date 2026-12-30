@@ -4,7 +4,7 @@ The application stores configuration and model files. It keeps microphone sample
 
 ## Schema compatibility
 
-[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations use the numeric `schema_version` 2. Corpus manifests use 2 or 3. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model, revision 9 for a nondefault microphone channel, revision 10 for a saved application assignment and revision 11 for a stored keyboard or Ukrainian choice. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
+[ADR 0018](../../docs/adr/0018-record-compatibility.md) covers the transition. Model locations use the numeric `schema_version` 2. Corpus manifests use 2 or 3. Preferences use revision 3 for earlier engines, revision 4 for GigaAM Multilingual v2, revision 5 for Copy Last, revision 6 for a saved vocabulary, revision 7 for saved profiles, revision 8 for a selected or saved GigaAM-Dev model, revision 9 for a nondefault microphone channel, revision 10 for a saved application assignment, revision 11 for a stored keyboard or Ukrainian choice and revision 12 for TinyASR in the current selection or any saved profile. The highest applicable revision wins. All keep `version` 1. Legacy records have `version` 1 and no schema marker. Reject any other revision or malformed required values. Only the owner writes an upgrade. Do not change a record in place when its revision is unknown.
 
 ### Preferences
 
@@ -18,8 +18,8 @@ The `preferences` object has these required keys except where marked optional.
 
 | Key | Type or values | Default |
 | --- | --- | --- |
-| speech | gigaam, gigaam-dev, gigaam-dev-10k, qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian | qwen17 |
-| languageOverride | optional english, russian or keyboard for GigaAM Multilingual v2, Qwen and Whisper. Whisper also supports ukrainian | automatic |
+| speech | gigaam, tinyasr, gigaam-dev, gigaam-dev-10k, qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian | qwen17 |
+| languageOverride | optional english, russian or keyboard for GigaAM Multilingual v2, Qwen, TinyASR and Whisper. TinyASR and Whisper also support ukrainian | automatic |
 | text | automatic, apple, qwen, none | automatic |
 | style | verbatim, natural, clean | natural |
 | shortcut | optionSpace, controlSpace, controlOptionSpace, commandShiftD, optionShiftD | optionSpace |
@@ -32,9 +32,11 @@ The `preferences` object has these required keys except where marked optional.
 | fallbackToQwen, splitAtPauses, autoPaste | Boolean | true |
 | holdToTalk, sounds, onboardingComplete | Boolean | false |
 
-[Keyboard language](../../docs/adr/0081-keyboard-language.md) uses revision 11 for a `keyboard` or `ukrainian` override, including one retained behind a different model or in a profile. Reject those values in an older record. Switching to a model without that choice preserves the override for later and uses the model’s default. To downgrade, select Automatic on Whisper, then remove profiles that use either new choice. The other saved options determine the remaining revision.
+[Keyboard language](../../docs/adr/0081-keyboard-language.md) requires at least revision 11 for a `keyboard` or `ukrainian` override, including one retained behind a different model or in a profile. Reject those values in an older record. Switching to a model without that choice preserves the override for later and uses the model’s default. To downgrade, select Automatic on Whisper, then remove profiles that use either new choice. The other saved options determine the remaining revision.
 
-At the start of a recording, read the primary language of the active macOS keyboard if the default or an enabled assignment could require it. Practice ignores assignments. Resolve the verified profile before mapping the language to a supported hint or Automatic. Manual recording changes expire at stop or cancellation. Never save input source IDs, the observed layout or a one-recording override. An explicit Ukrainian hint uses Natural formatting with vocabulary in Clean mode when a text engine is enabled.
+At the start of a recording, read the primary language of the active macOS keyboard if the default or an enabled assignment could require it. Practice ignores assignments. Resolve the verified profile before mapping the language to a supported hint or Automatic. Manual recording changes expire at stop or cancellation. Never save input source IDs, the observed layout or a one-recording override. Ukrainian selected explicitly, by keyboard or by TinyASR detection uses Natural formatting with vocabulary in Clean mode when a text engine is enabled.
+
+[TinyASR](../../docs/adr/0083-tinyasr-dictation.md) uses one language per recording. Only `automatic`, `keyboard`, `english`, `russian` or `ukrainian` may appear in a TinyASR profile. Detection never changes the stored choice. Before downgrading to revision 11, switch to another speech engine and remove or update every TinyASR profile. The next save uses the highest remaining revision.
 
 The [GigaAM decoder](../../docs/adr/0037-static-gigaam-runtime.md) uses the [language choice](../../docs/adr/0021-language-choice.md) as an optional hint for Multilingual v2. Automatic means Multilingual without a hint. GigaAM preserves the stored `splitAtPauses` choice for other engines. Its [long-recording policy](../../docs/adr/0038-gigaam-long-recordings.md) is independent of this setting. Multilingual v2 requires at least revision 4.
 
@@ -75,6 +77,10 @@ The coordinator grants each non-Practice recording one opportunity to save while
 ### Model location
 
 `ModelLocation` owns `~/Library/Application Support/Talk Dirty to Me/storage.json`. Its `path` is a standardized absolute local directory other than the filesystem root. Both the app picker and `model-tool location` select through this writer. They require an existing writable folder. A legacy read upgrades the record atomically even if the volume is offline. All readers check actual directory access. A missing record selects the application support Models folder. An explicit selection lasts until changed. Selection leaves existing weights in place.
+
+### TinyASR pack
+
+[The bundled catalog](../../docs/adr/0082-tinyasr-distribution.md) maps `tinyasr` to one revision directory. The three local files are `en-ru-uk.tzf.gz`, `silero_vad.onnx.gz` and `tinylid.bin.gz`. Only remote URLs include the `models/` prefix. Storage and resume count compressed bytes. Each cold load checks the archived bytes against the bundled digests before expanding one gzip member per file to an exact memory size. No expanded model is written. Removing this model leaves every other model in place.
 
 ### Partial downloads
 

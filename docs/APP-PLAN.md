@@ -20,6 +20,7 @@ Users can independently choose the speech recognition engine and the text proces
 | Engine | Purpose |
 |---|---|
 | **GigaAM Multilingual v2** | Recommended for mixed English and Russian, with an optional language hint |
+| [TinyASR](BENCHMARKS.md#tinyasr) | Compact offline model for English, Russian or Ukrainian with automatic detection, keyboard layout or a manual choice |
 | [GigaAM-Dev](GIGAAM-DEV.md) | Russian prompts with English developer tools and services |
 | [GigaAM-Dev 10K (Experimental)](GIGAAM-DEV.md) | Less common libraries and package names in Russian prompts |
 | **Qwen3-ASR 1.7B** | Default speech model |
@@ -54,6 +55,7 @@ For mixed English–Russian dictation, default to a multilingual recognition mod
 | Apple Native | Apple Speech | Apple Intelligence |
 | Bilingual | GigaAM Multilingual v2 | Qwen3 1.7B |
 | Bilingual with pause detection | Qwen3-ASR 1.7B | Qwen3 1.7B |
+| Ukrainian keyboard | TinyASR | None |
 | Lightweight | Qwen3-ASR 0.6B | None |
 | Hybrid | Qwen3-ASR 1.7B | Apple Intelligence |
 | Compatibility | Whisper Turbo | Qwen3 1.7B |
@@ -121,6 +123,7 @@ Model management
   Apple Speech          System managed
   Apple Intelligence    Available
   GigaAM Multilingual v2 Installed
+  TinyASR               Download
   Qwen3-ASR 1.7B        Download
   Qwen3 1.7B            Installed
   Whisper Turbo         Download
@@ -136,14 +139,14 @@ Additional settings cover shortcuts, launch at login, microphone selection, feed
 | Language | Swift 6 |
 | Interface | SwiftUI and AppKit |
 | Audio capture | AVAudioEngine |
-| Open speech models | MLX Audio Swift and the [static GigaAM decoder](adr/0037-static-gigaam-runtime.md) |
+| Open speech models | MLX Audio Swift, the [static GigaAM decoder](adr/0037-static-gigaam-runtime.md) and [TinyASR](adr/0082-tinyasr-distribution.md) |
 | Apple speech recognition | SpeechAnalyzer |
 | Open text models | MLX Swift LM |
 | Apple Intelligence | Foundation Models |
 | Acceleration | Metal, MLX and Apple-managed inference |
 | Text insertion | Accessibility API and clipboard fallback |
 | Persistence | UserDefaults and Application Support |
-| Build | Xcode and Swift Package Manager |
+| Build | Xcode, Swift Package Manager, CMake and Cargo |
 
 ```mermaid
 flowchart TD
@@ -153,12 +156,14 @@ flowchart TD
     C --> E[Qwen3-ASR]
     C --> F[Parakeet]
     C --> G[Whisper]
+    C --> T[TinyASR]
     C --> Q[GigaAM Multilingual v2 or GigaAM-Dev variants]
-    D & E & F & G & Q --> H[Transcript]
+    D & E & F & G & Q & T --> H[Transcript]
     H --> I{Transcription style}
     I -->|Verbatim| J[Original text]
     I -->|Natural| K[Formatting]
     I -->|Clean| L{Text engine}
+    L -->|Ukrainian with an editor selected| K
     L --> M[Apple Intelligence]
     L --> N[Local Qwen]
     M -->|Unsupported language| N

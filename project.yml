@@ -39,11 +39,13 @@ targetTemplates:
       - Sources/Engines
     settings:
       base:
-        SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/.build/GigaAMRuntime/include"'
-        LIBRARY_SEARCH_PATHS: '$(inherited) "$(SRCROOT)/.build/GigaAMRuntime/lib"'
+        SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/.build/GigaAMRuntime/include" "$(SRCROOT)/.build/TinyASRRuntime/include"'
+        LIBRARY_SEARCH_PATHS: '$(inherited) "$(SRCROOT)/.build/GigaAMRuntime/lib" "$(SRCROOT)/.build/TinyASRRuntime"'
         OTHER_LDFLAGS: "$(inherited) -lc++ -framework MetalKit -framework Accelerate"
     dependencies:
       - package: DictationKit
+      - framework: .build/TinyASRRuntime/libtinyasr.a
+        embed: false
       - framework: .build/GigaAMRuntime/lib/libtranscribe.a
         embed: false
       - framework: .build/GigaAMRuntime/lib/libggml.a
@@ -73,6 +75,8 @@ targets:
       - Sources/App
       - Sources/Launcher
       - path: Resources/Transcribe-Licenses.txt
+        buildPhase: resources
+      - path: Resources/TinyASR-Licenses.txt
         buildPhase: resources
       - path: Resources/AppIcon.icon
         buildPhase: resources

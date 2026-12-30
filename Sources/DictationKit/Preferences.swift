@@ -2,6 +2,7 @@ import Foundation
 
 public enum SpeechEngine: String, CaseIterable, Codable, Sendable, Identifiable {
     case gigaam
+    case tinyASR = "tinyasr"
     case gigaamDev = "gigaam-dev"
     case gigaamDev10K = "gigaam-dev-10k"
     case qwen17, qwen06, parakeet, whisper, appleEnglish, appleRussian
@@ -10,6 +11,7 @@ public enum SpeechEngine: String, CaseIterable, Codable, Sendable, Identifiable 
     fileprivate var minimumRevision: Int {
         switch self {
         case .gigaamDev, .gigaamDev10K: 8
+        case .tinyASR: 12
         case .gigaam: 4
         default: 3
         }
@@ -126,15 +128,17 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
 
     fileprivate var schema: Int {
-        if languageOverride?.requiresLanguageRevision == true { return 11 }
-        if profiles?.entries.contains(where: { $0.language.requiresLanguageRevision }) == true { return 11 }
-        if appProfiles != nil { return 10 }
-        if microphoneChannels != nil { return 9 }
         var revision = speech.minimumRevision
         if copyLast != nil { revision = max(revision, 5) }
         if vocabulary != nil { revision = max(revision, 6) }
         if let profiles {
             revision = max(revision, 7, profiles.entries.map(\.speech.minimumRevision).max() ?? 0)
+        }
+        if microphoneChannels != nil { revision = max(revision, 9) }
+        if appProfiles != nil { revision = max(revision, 10) }
+        let profileLanguage = profiles?.entries.contains { $0.language.requiresLanguageRevision }
+        if languageOverride?.requiresLanguageRevision == true || profileLanguage == true {
+            revision = max(revision, 11)
         }
         return revision
     }
@@ -151,7 +155,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         return switch revision {
         case nil, 2, 3: schema == 3
         case 4: schema <= 4
-        case 5, 6, 7, 8, 9, 10, 11: revision == schema
+        case 5, 6, 7, 8, 9, 10, 11, 12: revision == schema
         default: false
         }
     }

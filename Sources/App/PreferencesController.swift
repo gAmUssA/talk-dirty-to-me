@@ -63,11 +63,7 @@ final class PreferencesController {
         selectSpeech(.gigaam, language: .automatic)
     }
 
-    func selectUkrainianSpeech() -> Bool {
-        selectSpeech(.whisper, language: .ukrainian)
-    }
-
-    private func selectSpeech(_ engine: SpeechEngine, language: SpeechLanguage) -> Bool {
+    func selectSpeech(_ engine: SpeechEngine, language: SpeechLanguage) -> Bool {
         guard !needsReset, engine.languages.contains(language) else { return false }
         var next = value
         next.speech = engine

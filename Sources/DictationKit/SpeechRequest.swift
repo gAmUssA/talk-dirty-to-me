@@ -39,7 +39,7 @@ extension SpeechEngine {
     public var languages: [SpeechLanguage] {
         switch self {
         case .gigaam, .qwen17, .qwen06: [.automatic, .keyboard, .english, .russian]
-        case .whisper: [.automatic, .keyboard, .english, .russian, .ukrainian]
+        case .whisper, .tinyASR: [.automatic, .keyboard, .english, .russian, .ukrainian]
         case .gigaamDev, .gigaamDev10K, .parakeet: [.automatic]
         case .appleEnglish: [.english]
         case .appleRussian: [.russian]
@@ -47,7 +47,7 @@ extension SpeechEngine {
     }
 
     public var supportsPauseDetection: Bool {
-        model?.gigaAMVariant == nil && languages.contains(.automatic)
+        self != .tinyASR && model?.gigaAMVariant == nil && languages.contains(.automatic)
     }
 }
 

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .NOTPARALLEL:
 .PHONY: build run stop reset generate runtime bench core-test integration-test test lint package check-package verify dmg
 .PHONY: lint-release check-release development check-development-team check-local-signing notarize finder-tools
-.PHONY: archive check-archive-request
+.PHONY: archive check-archive-request tiny-runtime
 
 PROJECT := TalkDirtyToMe.xcodeproj
 export DISTRIBUTION ?= preview
@@ -15,6 +15,7 @@ ZIP := dist/$(NAME).zip
 ARCHIVE = dist/TalkDirtyToMe-$(RELEASE_VERSION)-$(RELEASE_BUILD).xcarchive
 DRIVER = $(if $(AXBUILD),"$(AXBUILD)")
 RUNTIME := .build/GigaAMRuntime
+TINY := .build/TinyASRRuntime
 # Review the project-local CMake tool monthly alongside the decoder.
 CMAKE = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" uvx --no-python-downloads --from cmake==3.31.6 cmake
 FINDER = UV_CACHE_DIR="$(CURDIR)/.build/tool-cache" UV_PROJECT_ENVIRONMENT="$(CURDIR)/.build/FinderTools" \
@@ -43,11 +44,14 @@ define verify_signature
 		xmllint --xpath 'count(/plist/dict/key[.="LSUIElement" or .="LSBackgroundOnly"])' -); \
 	[[ "$$mode" == 0 ]] || { echo "App must support the Dock and Command-Tab" >&2; exit 1; }
 	test ! -e "$(1)/Contents/Frameworks/CTranscribe.framework"
-	@set -euo pipefail; \
-	xcrun nm -gU "$(1)/Contents/MacOS/$(NAME)" | grep -E ' T _transcribe_run$$' >/dev/null || \
-		{ echo "Missing statically linked GigaAM decoder" >&2; exit 1; }
 	cmp Sources/DictationKit/Models.json "$(1)/Contents/Resources/DictationKit_DictationKit.bundle/Contents/Resources/Models.json"
 	cmp Resources/Transcribe-Licenses.txt "$(1)/Contents/Resources/Transcribe-Licenses.txt"
+	cmp Resources/TinyASR-Licenses.txt "$(1)/Contents/Resources/TinyASR-Licenses.txt"
+	@set -euo pipefail; \
+	for symbol in transcribe_run tinyasr_file_new tinylid_detect; do \
+		xcrun nm -gU "$(1)/Contents/MacOS/$(NAME)" | grep -E " T _$${symbol}$$" >/dev/null || \
+			{ echo "Missing statically linked $$symbol" >&2; exit 1; }; \
+	done
 	@set -euo pipefail; \
 	codesign --display --entitlements - --xml "$(1)" | plutil -convert xml1 -o - - | \
 		cmp - <(plutil -convert xml1 -o - Resources/Dictation.entitlements) || \
@@ -60,7 +64,11 @@ build: generate
 	cmp Dependencies.resolved "$(LOCK)"
 	$(call verify_signature,$(BUILT))
 
-runtime:
+tiny-runtime:
+	$(CMAKE) -S Native/TinyASRRuntime -B $(TINY) -G 'Unix Makefiles'
+	$(CMAKE) --build $(TINY) --target tinyasr
+
+runtime: tiny-runtime
 	$(CMAKE) -S Native/GigaAMRuntime -B $(RUNTIME) -G 'Unix Makefiles' \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
 	$(CMAKE) --build $(RUNTIME) --target transcribe --parallel 8

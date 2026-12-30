@@ -125,14 +125,18 @@ public struct ModelStore: Sendable {
         try handle.close()
     }
 
-    static func verify(_ handle: FileHandle, against file: ModelCatalog.File) throws {
+    static func verify(
+        _ handle: FileHandle, against file: ModelCatalog.File, consume: (Data) -> Void = { _ in }
+    ) throws {
         try handle.seek(toOffset: 0)
         var hasher = SHA256()
         var bytes: Int64 = 0
         while let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
             try Task.checkCancellation()
             bytes += Int64(data.count)
+            guard bytes <= file.bytes else { throw StorageError.checksum(file.name) }
             hasher.update(data: data)
+            consume(data)
         }
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
         guard bytes == file.bytes && digest == file.sha256 else { throw StorageError.checksum(file.name) }

@@ -41,7 +41,7 @@ When there is no suitable pause, the decoder handles the full input. The long-re
 
 ## Keyboard language comparison
 
-**Choose Whisper Large v3 Turbo to follow English, Russian and Ukrainian keyboards.** The [recording bar](../README.md#follow-your-keyboard) lets you correct the hint before you stop. Use Auto when your keyboard and speech often differ. For Russian with English technical terms, try the [GigaAM English hint](PROFILE-ACCURACY.md).
+**Choose TinyASR or Whisper Large v3 Turbo to follow English, Russian and Ukrainian keyboards.** TinyASR is a 39.2 MB download and had the fewest Ukrainian errors in this comparison. Whisper made fewer English and Russian errors. Use the [recording bar](../README.md#follow-your-keyboard) to correct the hint before you stop. For Russian with English technical terms, try the [GigaAM English hint](PROFILE-ACCURACY.md).
 
 We replayed all 2,172 test recordings from [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) on an M5 Max on December 29, 2026. The table shows word errors divided by reference words, so lower is better. A matching hint assumes the keyboard matches the speaker. These are single-language readings with known labels.
 
@@ -58,8 +58,8 @@ We replayed all 2,172 test recordings from [Google FLEURS](https://huggingface.c
 | Qwen3-ASR 0.6B · matching hint | 5.57% | 14.17% | — |
 | Parakeet TDT v3 · Auto with pauses | 7.82% | 9.66% | 7.59% |
 | Parakeet · Auto without pauses | 5.41% | 6.54% | 6.82% |
-| TinyASR prototype · known language | 8.23% | 6.75% | 6.60% |
-| TinyASR prototype · TinyLID on the full recording | 8.23% | 8.23% | 6.64% |
+| TinyASR · matching hint | 8.23% | 6.75% | 6.60% |
+| TinyASR · Auto with TinyLID | 8.23% | 8.23% | 6.64% |
 
 In Whisper, an explicit language turns off pause splitting. That accounted for most of the improvement. The Ukrainian test had 1,203 word edits with pauses, 1,055 without pauses and 1,035 with the Ukrainian hint. English had four more edits with a hint than without one.
 
@@ -79,9 +79,17 @@ We took the first 70 recordings per language with fewer than 480,000 samples eac
 
 Check the highlighted language before you stop. If your keyboard is set to Russian and you’re speaking Ukrainian, click **UK** on the recording bar. The keyboard symbol stays on **RU** so you can see where the first choice came from.
 
-### TinyASR feasibility
+### TinyASR
 
-[Telegram’s English, Russian and Ukrainian pack](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) worked in a separate Swift prototype. It needs a 33.7 MiB download with Silero voice detection, or 37.4 MiB with TinyLID. Talk Dirty to Me does not include TinyASR. The [v10 C API](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/include/tinyasr.h) requires one language per recognition. To change languages, the caller must start over with the captured audio.
+[Telegram’s English, Russian and Ukrainian pack](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) is available under **AI Models → Compare…** in the source build. The 39.2 MB download includes Silero voice detection and TinyLID. The [file decoder](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/include/tinyasr.h) uses one language for the whole clip. Choose a fixed language when you can, particularly for short Russian phrases.
+
+On December 30 we repeated both TinyASR rows using the app’s Release `DictationBench` on the same M5 Max. All six totals matched the original Swift experiment. The table below includes one warm run per recording, after a separate warmup. Times cover recognition and Natural formatting. Total elapsed time depends on hardware and other work on the Mac.
+
+| Language | Matching hint · edits | Auto · edits | Matching hint · median / p95 | Auto · median / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| English | 1,200 | 1,200 | 53 / 103 ms | 70 / 133 ms |
+| Russian | 1,019 | 1,243 | 62 / 122 ms | 81 / 158 ms |
+| Ukrainian | 948 | 954 | 63 / 123 ms | 92 / 181 ms |
 
 Ukrainian was the strongest case for TinyASR, with 948 edits against Whisper’s 1,035 with a hint. TinyLID correctly identified 2,153 of 2,172 recordings when restricted to the three candidate languages. It picked Ukrainian for 18 Russian clips and Russian for one Ukrainian clip. Those 18 mistakes added 224 word errors to Russian. On [337 mixed readings by one speaker](#public-recordings-and-attribution), TinyASR in Russian mode retained 1,117 of 2,093 English terms. GigaAM Multilingual with the English hint retained 1,883.
 
@@ -107,7 +115,14 @@ manifest=/path/to/uk_ua/test/manifest.json
 
 For Parakeet, run the first two benchmark commands with `parakeet` in place of `whisper`. For a Russian or English manifest, use `phrases` and `probe` with `qwen17` or `qwen06`, and `evaluate` and `probe` with `gigaam`. The `probe` command needs a final language argument, for example `"$bench" probe qwen17 "$manifest" ru` for Russian.
 
-For the prototype, use the pinned TinyASR C API with `en-ru-uk.tzf`, `silero_vad.onnx`, four threads and beam width four. Feed 16 kHz mono audio to the file decoder in one-second blocks. Drain it after every block and after finish. Respect the word join flag, apply Natural formatting and score every clip including empty outputs. For the detector pass, use `tinylid.bin` with the same voice detector and restrict its choices to `en,ru,uk`. No glossary, paragraph splitter or text model was active in the table.
+To repeat the TinyASR rows, install the pack once. Run `evaluate` for automatic detection and `probe` with the matching language code. The app and benchmark share the [recognizer](../Sources/Engines/TinyASRRecognizer.swift). It uses four threads, beam width four and one-second blocks of 16 kHz mono audio. TinyLID runs only for Auto, with the candidates `en,ru,uk`. Both rows use Natural formatting, with no vocabulary or text model. Empty recognition counts as a complete miss.
+
+```sh
+swift run model-tool install tinyasr
+swift run model-tool verify tinyasr
+"$bench" evaluate tinyasr "$manifest"
+"$bench" probe tinyasr "$manifest" uk
+```
 
 ## Personal vocabulary
 

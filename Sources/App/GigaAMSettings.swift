@@ -56,7 +56,7 @@ struct GigaAMLanguageHint: View {
         case .keyboard: preferences.value.keyboardGuidance
         case .english: "Helps keep English terms in Russian sentences. Russian-only speech may be less accurate."
         case .russian: "Favors Russian. Choose Multilingual to switch languages without a hint."
-        case .ukrainian: "Choose Whisper to dictate in Ukrainian."
+        case .ukrainian: "Choose TinyASR or Whisper to dictate in Ukrainian."
         }
     }
 }

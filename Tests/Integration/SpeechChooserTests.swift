@@ -139,3 +139,48 @@ func compareSpeechModelsKeepsSelectionAndDownloadsSeparate(inSetup: Bool) async 
     try capture(sheet, name: "SpeechModels-paused")
     try await pressTestButton("chooser.done", in: sheet)
 }
+
+@MainActor @Test(arguments: [false, true])
+func tinyASRSelectionWorksInSetupAndSettingsWithoutStartingADownload(inSetup: Bool) async throws {
+    let fixture = try GuideFixture(checkInsertion: { false })
+    defer { fixture.close() }
+    let preferences = fixture.coordinator.preferences
+    let navigation = fixture.settings.navigation
+    navigation.page = inSetup ? .setup : .models
+    if inSetup { navigation.move(to: .speech) }
+    fixture.settings.window.appearance = NSAppearance(named: inSetup ? .aqua : .darkAqua)
+    let view = try await showTestWindow(fixture)
+    let picker = inSetup ? "setup.model" : "models.compare"
+    let sheet = try await showChooser(fixture, in: view, from: picker)
+    try await pressTestButton("chooser.select.tinyasr", in: sheet)
+    #expect(!navigation.comparingModels)
+    #expect(preferences.value.speech == .tinyASR)
+    #expect(preferences.value.language == .automatic)
+    #expect(!preferences.value.recommendsGigaAM)
+    #expect(fixture.coordinator.library.transferring == nil)
+    #expect(!fixture.coordinator.library.ready(.tinyASR))
+    preferences.set(\.language, inSetup ? .keyboard : .ukrainian)
+    await Task.yield()
+    try capture(view, name: inSetup ? "TinyASR-setup" : "TinyASR-settings")
+    #expect(control(inSetup ? "setup.language" : "speech.language", in: view) != nil)
+    #expect(control("speech.selectGigaAM", in: view) == nil)
+    if inSetup {
+        let download = try #require(control("setup.download", in: view))
+        let bytes = try ModelCatalog().bytes(.tinyASR)
+        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        #expect(download.accessibilityLabel?() == "Download \(size)")
+        #expect(download.isAccessibilityEnabled?() == true)
+    }
+    #expect(preferences.saveProfile(named: "Compact"))
+    let restored = try PreferenceStore(fixture.defaults).load()
+    #expect(restored.speech == .tinyASR)
+    #expect(restored.language == (inSetup ? .keyboard : .ukrainian))
+    #expect(restored.activeProfile?.speech == .tinyASR)
+    #expect(restored.activeProfile?.language == restored.language)
+    navigation.inspect(.storage)
+    await Task.yield()
+    view.layoutSubtreeIfNeeded()
+    let button = try #require(control("storage.download.tinyasr", in: view))
+    #expect(button.accessibilityLabel?() == "Download TinyASR")
+    #expect(button.isAccessibilityEnabled?() == true)
+}
