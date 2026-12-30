@@ -2,6 +2,23 @@
 
 Use [the build instructions](../README.md) and run `make verify` with the Mac unlocked. The native editor tests need a window that can take keyboard focus. The benchmarks and performance scope are in [BENCHMARKS.md](BENCHMARKS.md). Keep recordings, transcripts, screenshots of real documents and private clipboard data outside the checkout.
 
+## TinyASR on 2026-12-30
+
+The [language comparison](BENCHMARKS.md#tinyasr) covers the Release benchmark. We also ran a disposable Mac test app with network and microphone access blocked. A private pasteboard and a text view in the same process stood in for the destination. The test used simulated focus metadata and the actual recording controls. These checks do not establish compatibility with a particular version of another app.
+
+| Check | Observed result |
+| --- | --- |
+| Select an English, Russian or Ukrainian example, then choose TinyASR | The example left settings untouched. The button selected the model and language without starting a download. The mixed example kept GigaAM. |
+| Interrupt the voice detector, then corrupt the language detector | The second file resumed at the saved offset. Only the failed third file needed a retry. |
+| Play three [FLEURS clips](BENCHMARKS.md#keyboard-language-comparison) through channel two of a 48 kHz stereo buffer in 14 scenarios | Every delivery matched a separate decode of the converted audio. Each editor received one insertion. The temporary clipboard and saved choices were restored. |
+| Change the keyboard hint on the bar or in the menu, change it after stopping, and use an assigned profile | Only changes before stopping affected transcription. Auto recognized Ukrainian and Clean preserved it with Natural formatting. |
+| Repeat Ukrainian speech for 60 seconds, cancel during recognition and retry | The complete minute returned 102 words. Each of three cancellations allowed an immediate retry. Ten additional requests interleaved with five unloads matched the reference. |
+| Switch to GigaAM and back, remove TinyASR, change a byte in each archive in turn and repair it | The removed model could no longer be used. All three same-length changes failed verification. Repair restored the original transcript. GigaAM still passed verification. |
+
+The input conversion matters for exact comparisons. The English example had three word errors in the original 16 kHz file and four after conversion to 48 kHz and back. The Russian and Ukrainian examples matched their references on both paths.
+
+Two first-presentation checks also ran with a 624-point visible screen width. AppKit initially constrained a newly presented window to that width. Presenting the window before setting the capture size preserved both 725 × 550 and 790 × 610. A private AppKit fixture reproduced the original failure and verified both target sizes. The production window and the size assertions are unchanged.
+
 ## App assignments and the last delivery
 
 ### Local checks on 2026-12-29

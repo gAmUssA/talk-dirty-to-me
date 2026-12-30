@@ -2,9 +2,11 @@ import DictationKit
 
 extension LocalEngines {
     nonisolated func recognize(_ audio: AudioClip, settings: Preferences) async throws -> Transcript {
-        let raw = try await transcribe(audio, request: SpeechRequest(settings))
+        let recording = try await decodeRecording(audio, request: SpeechRequest(settings))
         try Task.checkCancellation()
-        let result = try await TranscriptProcessor(provider: self).process(raw, settings: settings)
+        var processing = settings
+        processing.language = recording.language
+        let result = try await TranscriptProcessor(provider: self).process(recording.text, settings: processing)
         try Task.checkCancellation()
         return result
     }

@@ -5,6 +5,7 @@ extension SpeechEngine {
     var purpose: String {
         switch self {
         case .gigaam: "English and Russian together · 21 languages"
+        case .tinyASR: "Compact model for English, Russian or Ukrainian"
         case .gigaamDev: "Russian prompts with English technical terms"
         case .gigaamDev10K: "Rare library and package names in Russian"
         case .qwen17: "Switch languages after a pause"

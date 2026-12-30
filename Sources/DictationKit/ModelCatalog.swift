@@ -8,6 +8,7 @@ public enum GigaAMVariant: String, Sendable {
 
 public enum ModelID: String, CaseIterable, Codable, Sendable, Identifiable {
     case gigaam
+    case tinyASR = "tinyasr"
     case gigaamDev = "gigaam-dev"
     case gigaamDev10K = "gigaam-dev-10k"
     case qwen17, qwen06, parakeet, whisper, cleanup
@@ -22,6 +23,7 @@ public enum ModelID: String, CaseIterable, Codable, Sendable, Identifiable {
     public var name: String {
         switch self {
         case .gigaam: "GigaAM Multilingual v2"
+        case .tinyASR: "TinyASR"
         case .gigaamDev: "GigaAM-Dev"
         case .gigaamDev10K: "GigaAM-Dev 10K (Experimental)"
         case .qwen17: "Qwen3-ASR 1.7B"
@@ -105,11 +107,14 @@ public struct ModelCatalog: Sendable {
         var directories = [ModelID: String]()
         for source in manifest.sources {
             let model = source.engine
+            if model == .tinyASR, directories[model] != nil { throw StorageError.catalog }
             guard source.repository.wholeMatch(of: /[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9_.-]*/) != nil,
                 source.revision.wholeMatch(of: /[a-f0-9]{40}/) != nil,
                 !source.files.isEmpty
             else { throw StorageError.catalog }
             directories[model, default: model.rawValue] += "-" + source.revision.prefix(12)
+            let root = "https://huggingface.co/\(source.repository)/resolve/\(source.revision)/"
+            let prefix = model == .tinyASR ? root + "models/" : root
             for file in source.files {
                 guard file.name.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9_.-]*/) != nil,
                     file.bytes > 0, file.bytes < 8_000_000_000,
@@ -117,29 +122,31 @@ public struct ModelCatalog: Sendable {
                     !(assets[model] ?? []).contains(where: {
                         $0.file.name.lowercased() == file.name.lowercased()
                     }),
-                    let url = URL(
-                        string:
-                            "https://huggingface.co/\(source.repository)/resolve/\(source.revision)/\(file.name)"
-                    )
+                    let url = URL(string: prefix + file.name)
                 else { throw StorageError.catalog }
                 assets[model, default: []].append(Asset(url: url, file: file))
             }
         }
         for id in ModelID.allCases {
-            let names = Set(assets[id, default: []].map(\.file.name))
-            if id.gigaAMVariant != nil {
-                guard names.count == 1, names.first?.hasSuffix(".gguf") == true else {
-                    throw StorageError.catalog
-                }
-                continue
+            try Self.validate(Set(assets[id, default: []].map(\.file.name)), for: id)
+        }
+        self.assets = assets
+        self.directories = directories
+    }
+
+    private static func validate(_ names: Set<String>, for id: ModelID) throws {
+        if id == .tinyASR {
+            guard names == Set(TinyASRAsset.allCases.map(\.rawValue)) else { throw StorageError.catalog }
+        } else if id.gigaAMVariant != nil {
+            guard names.count == 1, names.first?.hasSuffix(".gguf") == true else {
+                throw StorageError.catalog
             }
+        } else {
             guard names.contains("config.json"), names.contains(where: { $0.hasSuffix(".safetensors") }),
                 !names.contains(where: { $0.hasSuffix(".gguf") }),
                 id != .whisper || names.contains("tokenizer.json")
             else { throw StorageError.catalog }
         }
-        self.assets = assets
-        self.directories = directories
     }
 
     public func bytes(_ id: ModelID) -> Int64 {

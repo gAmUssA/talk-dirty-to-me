@@ -113,3 +113,28 @@ func gigaAMDevBenchmarksUseTheSelectedWeightsWithoutHints(engine: SpeechEngine) 
     let text = try Options(arguments: ["cleanup", "qwen", manifest.path])
     await #expect(throws: StorageError.missing(.cleanup)) { try await text.validate(store: store) }
 }
+
+@Test func tinyASRBenchmarkSupportsOneExplicitOrDetectedLanguagePerRecording() throws {
+    for args in [
+        ["evaluate", "tinyasr", "clips.json"], ["delivery", "tinyasr", "clips.json"],
+        ["pipeline", "tinyasr", "none", "clips.json"]
+    ] {
+        let options = try Options(arguments: args)
+        #expect(options.settings.speech == .tinyASR)
+        #expect(options.settings.language == .automatic)
+        #expect(options.decoding == .continuous)
+        #expect(options.hint == nil)
+    }
+    for code in ["en", "ru", "uk"] {
+        let options = try Options(arguments: ["probe", "tinyasr", "clips.json", code])
+        #expect(options.settings.language.code == code)
+        #expect(options.decoding == .continuous)
+        #expect(options.hint == nil)
+    }
+    for code in ["ua", "keyboard", "auto", "", "de", "en,ru"] {
+        #expect(throws: BenchError.usage) { try Options(arguments: ["probe", "tinyasr", "clips.json", code]) }
+    }
+    for operation in ["context", "phrases"] {
+        #expect(throws: BenchError.usage) { try Options(arguments: [operation, "tinyasr", "clips.json"]) }
+    }
+}

@@ -13,6 +13,7 @@ enum BenchError: LocalizedError {
                    DictationBench probe QWEN_ENGINE MANIFEST LANGUAGE_HINT
                    DictationBench probe gigaam MANIFEST en|ru
                    DictationBench probe whisper MANIFEST en|ru|uk
+                   DictationBench probe tinyasr MANIFEST en|ru|uk
                    DictationBench cleanup apple|qwen MANIFEST
                    DictationBench pipeline SPEECH_ENGINE TEXT_ENGINE MANIFEST
                    DictationBench fixtures|disfluencies DIRECTORY [GAP_MS]
@@ -72,9 +73,11 @@ struct Options {
         _ operation: Operation, arguments: [String], preferences: inout Preferences
     ) throws -> String? {
         preferences.splitAtPauses = operation == .phrases || operation == .pipeline || operation == .delivery
-        if operation == .phrases, preferences.speech.model?.gigaAMVariant != nil { throw BenchError.usage }
+        if operation == .phrases, preferences.speech.model?.gigaAMVariant != nil || preferences.speech == .tinyASR {
+            throw BenchError.usage
+        }
         guard operation == .probe || operation == .context else { return nil }
-        if operation == .probe, preferences.speech == .gigaam || preferences.speech == .whisper {
+        if operation == .probe, [.gigaam, .whisper, .tinyASR].contains(preferences.speech) {
             guard let language = preferences.speech.languages.first(where: { $0.code == arguments[3] })
             else { throw BenchError.usage }
             preferences.language = language

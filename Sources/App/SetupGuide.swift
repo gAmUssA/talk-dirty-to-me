@@ -72,11 +72,9 @@ struct SetupGuide: View {
     @ViewBuilder private var content: some View {
         switch step {
         case .welcome:
-            SetupWelcome { example in
-                let selected =
-                    example == .ukrainian
-                    ? preferences.selectUkrainianSpeech() : preferences.selectBilingualSpeech()
-                if selected { navigation.move(to: .speech) }
+            let bytes = coordinator.library.manager?.store.catalog.bytes(.tinyASR)
+            SetupWelcome(tinyASRBytes: bytes) { engine, language in
+                if preferences.selectSpeech(engine, language: language) { navigation.move(to: .speech) }
             }
             .disabled(coordinator.busy || coordinator.library.modifying || preferences.needsReset)
         case .speech: SetupSpeech(coordinator: coordinator, navigation: navigation)

@@ -26,7 +26,7 @@ func onlyAdvertiseSupportedSpeechLanguages(engine: SpeechEngine) {
     let expected: [SpeechLanguage] =
         switch engine {
         case .gigaam, .qwen06, .qwen17: [.automatic, .keyboard, .english, .russian]
-        case .whisper: [.automatic, .keyboard, .english, .russian, .ukrainian]
+        case .whisper, .tinyASR: [.automatic, .keyboard, .english, .russian, .ukrainian]
         case .appleEnglish: [.english]
         case .appleRussian: [.russian]
         case .parakeet, .gigaamDev, .gigaamDev10K: [.automatic]
@@ -40,7 +40,7 @@ func onlyAdvertiseSupportedSpeechLanguages(engine: SpeechEngine) {
         #expect(request.language != .keyboard)
         #expect(request.language == (settings.language == .keyboard ? .automatic : settings.language))
         if request.language == .ukrainian {
-            #expect(engine == .whisper)
+            #expect(engine == .whisper || engine == .tinyASR)
             #expect(request.decoderHint(segmentCount: 1) == "uk")
             #expect(request.decoding == .continuous)
         }

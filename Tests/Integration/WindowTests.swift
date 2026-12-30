@@ -33,6 +33,8 @@ func capture(_ view: NSView, name: String) throws {
     defer { settings.window.close() }
     #expect(settings.window.title == "Talk Dirty to Me")
     #expect(settings.window.contentMinSize.width >= 725)
+    // Present first so AppKit's initial screen constraint does not replace the requested test size.
+    settings.window.orderFront(nil)
     for scheme in [ColorScheme.light, .dark] {
         settings.window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         for page in SettingsPage.allCases {
@@ -43,7 +45,6 @@ func capture(_ view: NSView, name: String) throws {
             let host = NSHostingView(rootView: view)
             settings.window.contentView = host
             settings.window.setContentSize(NSSize(width: 790, height: 610))
-            settings.window.orderFront(nil)
             settings.window.displayIfNeeded()
             try capture(host, name: page.rawValue + (scheme == .dark ? "-dark" : "-light"))
             #expect(host.bounds.width == 790)

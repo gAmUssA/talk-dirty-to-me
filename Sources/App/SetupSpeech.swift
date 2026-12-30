@@ -5,6 +5,8 @@ extension SpeechEngine {
     var setupHint: String {
         switch self {
         case .gigaam: "Supports 21 languages. Recommended for mixing English and Russian."
+        case .tinyASR:
+            "Automatic picks one language per recording. Choose English, Russian or Ukrainian for short phrases."
         case .gigaamDev:
             "Try “Проверь Claude Code и GitHub Actions.” Switch to Multilingual v2 for everyday Russian."
         case .gigaamDev10K:
@@ -21,7 +23,8 @@ extension SpeechEngine {
 
 extension Preferences {
     var recommendsGigaAM: Bool {
-        speech != .gigaam && !(speech == .whisper && (language == .ukrainian || language == .keyboard))
+        speech != .gigaam && speech != .tinyASR
+            && !(speech == .whisper && (language == .ukrainian || language == .keyboard))
     }
 
     var keyboardGuidance: String {

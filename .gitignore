@@ -15,6 +15,12 @@ dist/
 *.profdata
 *.safetensors
 *.gguf
+*.tzf
+*.tzf.gz
+silero_vad.onnx
+silero_vad.onnx.gz
+tinylid.bin
+tinylid.bin.gz
 *.wav
 *.aiff
 *.aif

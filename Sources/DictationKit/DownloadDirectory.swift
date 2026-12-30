@@ -88,10 +88,11 @@ struct DownloadDirectory: Sendable {
         return info.st_size
     }
 
-    func file(_ name: String, size: Int64) throws -> FileHandle {
+    func file(_ name: String, size: Int64, readOnly: Bool = false) throws -> FileHandle {
         try requireCurrent()
-        let flags = O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK
-        let opened = openat(descriptor, name, size > 0 ? flags : flags | O_CREAT, 0o600)
+        let access = readOnly ? O_RDONLY : O_RDWR | (size > 0 ? 0 : O_CREAT)
+        let flags = access | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK
+        let opened = openat(descriptor, name, flags, 0o600)
         guard opened >= 0 else { throw Self.failure() }
         let handle = FileHandle(fileDescriptor: opened, closeOnDealloc: true)
         var info = stat()

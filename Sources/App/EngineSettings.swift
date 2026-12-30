@@ -18,7 +18,7 @@ struct EngineSettings: View {
                     }
                     SpeechModelPicker(engine: settings.speech, navigation: navigation)
                         .disabled(preferences.needsReset)
-                    if settings.speech.model?.gigaAMVariant != nil {
+                    if settings.speech == .tinyASR || settings.speech.model?.gigaAMVariant != nil {
                         Text(settings.speech.setupHint)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -98,6 +98,7 @@ struct SpokenLanguagePicker: View {
     private var settings: Preferences { preferences.value }
     private var canUseUkrainian: Bool {
         settings.language == .ukrainian || (settings.language == .keyboard && languages.contains(.ukrainian))
+            || (settings.language == .automatic && settings.speech == .tinyASR)
     }
 
     var body: some View {

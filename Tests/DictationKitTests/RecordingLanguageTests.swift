@@ -5,7 +5,7 @@ import Testing
 
 private let testAppID = "org.example.typing"
 
-@Test(arguments: [SpeechEngine.whisper, .qwen17, .qwen06, .gigaam])
+@Test(arguments: [SpeechEngine.whisper, .tinyASR, .qwen17, .qwen06, .gigaam])
 func keyboardResolvesOnceForTheActiveModel(engine: SpeechEngine) throws {
     var settings = Preferences()
     settings.speech = engine
@@ -32,7 +32,7 @@ func keyboardResolvesOnceForTheActiveModel(engine: SpeechEngine) throws {
         #expect(ready)
         #expect(reads == 1)
         let options = try #require(session.recordingLanguage)
-        let supported = engine == .whisper ? ["en", "ru", "uk"] : ["en", "ru"]
+        let supported = engine == .whisper || engine == .tinyASR ? ["en", "ru", "uk"] : ["en", "ru"]
         let hint = keyboard?.code.flatMap { supported.contains($0) ? $0 : nil }
         #expect(options.choices.compactMap(\.code) == supported)
         #expect(options.choices.first == .automatic)
@@ -44,7 +44,8 @@ func keyboardResolvesOnceForTheActiveModel(engine: SpeechEngine) throws {
         #expect(stopped)
         let speech = SpeechRequest(session.preferences)
         #expect(speech.language.code == hint)
-        #expect(speech.decoding == (engine != .gigaam && hint == nil ? .phrases : .continuous))
+        let splits = engine != .gigaam && engine != .tinyASR && hint == nil
+        #expect(speech.decoding == (splits ? .phrases : .continuous))
         #expect(settings.language == .keyboard)
     }
 }

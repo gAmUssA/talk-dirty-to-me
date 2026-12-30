@@ -65,7 +65,7 @@ Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Ins
 <summary><b>Walk through first launch, permissions and practice</b></summary>
 
 1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
-2. In **Welcome**, try the examples without a microphone. Choose **Set up English + Russian with GigaAM** for mixed speech. In the source build, select the Ukrainian example for **Set up Ukrainian with Whisper**. **Get Started** keeps your current choice.
+2. In **Welcome**, try the examples without a microphone. Choose **Set up English + Russian with GigaAM** for mixed speech. In the source build, pick an English, Russian or Ukrainian example to try **TinyASR**. The Ukrainian example also offers **Whisper**. **Get Started** keeps your current choice.
 3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download** beside the model size. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
 4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice without typing access. When **Overview** says **Ready to dictate with Copy**, you can dictate and paste each phrase yourself.
 5. In **Controls**, try the shortcut. The keycaps respond without recording. Switch styles to compare the same words. In **Practice**, choose **Record** or use your shortcut. The result stays in the guide. Leaving the step or switching apps clears it.
@@ -81,13 +81,13 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 
 ### Follow your keyboard
 
-**New in the source build.** In **Settings → AI Models**, select **Whisper Large v3 Turbo** for English, Russian and Ukrainian. In the waveform menu, choose **Language → Follow Keyboard Layout**. The menu says **Default Language** when app profiles are on. GigaAM Multilingual v2 and both Qwen speech models can follow English and Russian. Your existing settings stay in place until you change them.
+**New in the source build.** In **Settings → AI Models → Compare…**, download **TinyASR** (39.2 MB) or **Whisper Large v3 Turbo** (1.62 GB), then click its name. Both follow English, Russian and Ukrainian keyboards. In the waveform menu, choose **Language → Follow Keyboard Layout**. The menu says **Default Language** when app profiles are on. GigaAM Multilingual v2 and both Qwen speech models follow English and Russian.
 
 1. Switch to the Ukrainian keyboard and start dictation. The keyboard icon marks **UK** on the recording bar. Try “Перевір зміни й надішли мені посилання.”
 2. For the next message, keep the Ukrainian keyboard, speak English and click **EN** before finishing. The waveform menu also offers **This Recording**. The choice applies to the full recording, including words you already said.
 3. Start again. The app reads the layout once at the start of each recording. A [profile](#a-profile-for-each-app) with a fixed language takes precedence. Missing and unsupported layouts use **Auto**. Your keyboard, model and saved profile stay as you left them.
 
-Use **Auto** for mixed speech. The language choice tells the model which language you’re speaking. With a text engine selected, Clean uses Natural formatting and your saved spellings for Ukrainian. See the [language comparison](docs/BENCHMARKS.md#keyboard-language-comparison) and [how the app chooses a language](docs/adr/0081-keyboard-language.md).
+TinyASR selects one language per recording in **Auto**. If it confuses Russian and Ukrainian, select the language or follow the keyboard. For mixed English and Russian in the same sentence, try GigaAM Multilingual v2. With a text engine selected, Clean uses Natural formatting and your saved spellings for Ukrainian. See the [language comparison](docs/BENCHMARKS.md#keyboard-language-comparison) and [how the app chooses a language](docs/adr/0081-keyboard-language.md).
 
 ### A profile for each app
 
@@ -143,6 +143,8 @@ Click **Pause** in Setup or Storage to finish a download later. Reconnect the sa
 
 **Storage** shows how much space speech models, text cleanup and paused downloads use in the selected folder. To free space, choose **Discard…** on an unfinished download. Installed models stay in place.
 
+**For a small offline install**, choose **TinyASR** in the source build. The download includes speech recognition, voice detection and language detection. It had the lowest Ukrainian word error rate in our [three-language test](docs/BENCHMARKS.md#tinyasr). Qwen3-ASR 1.7B scored better for English and GigaAM Multilingual v2 scored better for Russian.
+
 **For Russian coding prompts**, download **GigaAM-Dev** in **Settings → Storage**, then select it in **AI Models**. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Each model is an optional 255.1 MB download. [Compare the GigaAM models](docs/GIGAAM-DEV.md) on the same recordings.
 
 Both models can turn ordinary Russian words into English names. Choose **Use Multilingual v2** in **AI Models** to switch back, or save separate profiles for coding and everyday dictation.
@@ -155,6 +157,7 @@ Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it
 | Local download | Role | Approximate size |
 | --- | --- | ---: |
 | [GigaAM Multilingual v2](https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/tree/900498822f139362454a97a487a9e9778ca57b01) | Recommended for mixed English and Russian | 827.5 MB |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) | English, Russian or Ukrainian, one language per recording in the source build | 39.2 MB |
 | [GigaAM-Dev](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Russian developer prompts | 255.1 MB |
 | [GigaAM-Dev 10K (Experimental)](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Rare package names in Russian prompts | 255.1 MB |
 | [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit) | Default speech | 1.61 GB |
@@ -175,6 +178,9 @@ Storage lists the active revisions. Removing an open model moves that revision t
 swift run model-tool list
 swift run model-tool install gigaam
 swift run model-tool verify gigaam
+# Optional compact model for English, Russian and Ukrainian
+swift run model-tool install tinyasr
+swift run model-tool verify tinyasr
 ```
 
 </details>
@@ -244,14 +250,14 @@ To make the settings readable by Previews 1–4, first write down entries you wa
 
 Use an Apple silicon Mac with [Xcode](https://developer.apple.com/xcode/), the macOS 27 SDK and command line tools. The microphone code uses the SDK’s new audio tap on macOS 27 and the earlier tap on macOS 15 and 26. The reference build used Xcode 27.2, Swift 6.4.2, the [Metal Toolchain](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), [XcodeGen 2.46.0](https://github.com/yonaskolb/XcodeGen/releases/tag/2.46.0) and the system GNU Make 3.81. Select full Xcode and install its additional components before building. If the Metal compiler is missing, run `xcodebuild -downloadComponent MetalToolchain`. Initial Swift package resolution needs internet access.
 
-The native build also uses [uvx](https://docs.astral.sh/uv/guides/tools/) and an existing Python interpreter. The reference build used uv 0.13.5 and Python 3.13. Make runs CMake 3.31.6 from a project-local cache with Python downloads disabled. The [native build manifest](Native/GigaAMRuntime/CMakeLists.txt) verifies the transcribe.cpp 0.6.0 archive before compiling its static Metal libraries. This first build needs internet access. The installed app needs no build tools.
+The native build also uses [uvx](https://docs.astral.sh/uv/guides/tools/) and an existing Python interpreter. The reference build used uv 0.13.5 and Python 3.13. Make runs CMake 3.31.6 from a project-local cache with Python downloads disabled. The [native build manifest](Native/GigaAMRuntime/CMakeLists.txt) verifies the transcribe.cpp 0.6.0 archive before compiling its static Metal libraries. Install [Rust and Cargo](https://www.rust-lang.org/tools/install) for Apple silicon before the first native build. The [TinyASR build](Native/TinyASRRuntime/CMakeLists.txt) uses Git to fetch pinned source files, verifies them and compiles the decoder offline. We tested Rust 1.100.1. The first build needs internet access for source and tools. Speech models download separately. The installed app needs no build tools.
 
 Run `make run` from the project root. Stop the local app with `make stop`. Use `make reset` for a clean Xcode build, then `make run` to relaunch. Reset preserves model files, settings, permissions and packaged copies.
 
 | Command | Result |
 | --- | --- |
-| `make runtime` | Build the pinned GigaAM decoder under `.build/GigaAMRuntime` |
-| `make generate` | Prepare the decoder, regenerate the Xcode project and restore the pinned package graph |
+| `make runtime` | Build the pinned GigaAM and TinyASR decoders under `.build` |
+| `make generate` | Prepare the decoders, regenerate the Xcode project and restore the pinned package graph |
 | `make build` | Compile and verify the Release app under `.build/Xcode/Build/Products/Release` |
 | `make bench` | Build `DictationBench` beside the Release app |
 | `make test` | Run Swift package tests and native integration tests |

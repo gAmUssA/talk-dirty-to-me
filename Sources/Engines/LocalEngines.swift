@@ -9,6 +9,7 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
     private enum Recognizer {
         case mlx(any STTGenerationModel)
         case gigaam(GigaAMRecognizer)
+        case tinyASR(TinyASRRecognizer)
     }
 
     let store: ModelStore
@@ -25,7 +26,7 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
         self.languageHint = languageHint
     }
 
-    // Keep a single owner across suspension points. Neither runtime permits concurrent use of a model.
+    // Keep a single owner across suspension points. The native decoders share mutable model state.
     private func acquire() async {
         if occupied {
             await withCheckedContinuation { waiting.append($0) }
@@ -73,36 +74,51 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
     }
 
     func transcribe(_ audio: AudioClip, request: SpeechRequest) async throws -> String {
+        try await decodeRecording(audio, request: request).text
+    }
+
+    func decodeRecording(
+        _ audio: AudioClip, request: SpeechRequest
+    ) async throws -> (text: String, language: SpeechLanguage) {
         let engine = request.engine
         try Task.checkCancellation()
         try audio.validateForRecognition()
         guard let model = engine.model else {
-            return try await AppleEngines.transcribe(audio, engine: engine)
+            return (try await AppleEngines.transcribe(audio, engine: engine), request.language)
         }
         await acquire()
         defer { release() }
         try Task.checkCancellation()
         let recognizer = try await speech(model)
-        if case .mlx(let instance) = recognizer, instance.sampleRate != AudioClip.sampleRate {
-            throw DictationError.invalidAudio
-        }
         try Task.checkCancellation()
+        switch recognizer {
+        case .tinyASR(let decoder):
+            return try decoder.transcribe(audio, language: request.language)
+        case .gigaam(let decoder):
+            return try decodeSegments(audio, request: request) { segment, _ in
+                try decoder.transcribe(segment, language: request.language)
+            }
+        case .mlx(let instance):
+            guard instance.sampleRate == AudioClip.sampleRate else { throw DictationError.invalidAudio }
+            return try decodeSegments(audio, request: request) { segment, hint in
+                decode(segment, with: instance, language: hint)
+            }
+        }
+    }
+
+    private func decodeSegments(
+        _ audio: AudioClip, request: SpeechRequest, decodeSegment: (AudioClip, String?) throws -> String
+    ) throws -> (text: String, language: SpeechLanguage) {
         let segments = try request.segments(for: audio)
         let hint = languageHint ?? request.decoderHint(segmentCount: segments.count)
         var parts: [String] = []
         for segment in segments {
             try Task.checkCancellation()
-            let output: String
-            switch recognizer {
-            case .gigaam(let decoder):
-                output = try decoder.transcribe(segment, language: request.language)
-            case .mlx(let instance):
-                output = decode(segment, with: instance, language: hint)
-            }
+            let output = try decodeSegment(segment, hint)
             if !output.isEmpty { parts.append(output) }
         }
         try Task.checkCancellation()
-        return parts.joined(separator: " ")
+        return (parts.joined(separator: " "), request.language)
     }
 
     private func decode(
@@ -159,6 +175,8 @@ actor LocalEngines: SpeechRecognitionProvider, TextProcessingProvider {
         MLX.Memory.clearCache()
         let model: Recognizer
         switch id {
+        case .tinyASR:
+            model = .tinyASR(try TinyASRRecognizer(store: store))
         case .gigaam, .gigaamDev, .gigaamDev10K:
             model = .gigaam(try GigaAMRecognizer(store: store, id: id))
         case .qwen17, .qwen06:

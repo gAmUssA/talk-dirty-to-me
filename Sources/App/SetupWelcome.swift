@@ -16,7 +16,8 @@ extension SpeechLanguage {
 }
 
 struct SetupWelcome: View {
-    let selectSpeech: (SpeechLanguage) -> Void
+    let tinyASRBytes: Int64?
+    let selectSpeech: (SpeechEngine, SpeechLanguage) -> Void
     @State private var language = SpeechLanguage.automatic
     @State private var replay = 0
     @State private var count = 0
@@ -35,7 +36,7 @@ struct SetupWelcome: View {
             Text("Talk Dirty to Me")
                 .font(.system(size: 46, weight: .bold, design: .rounded))
                 .accessibilityAddTraits(.isHeader)
-            Text("Mix English and Russian, or use Whisper for Ukrainian.")
+            Text("Dictate in English, Russian or Ukrainian on your Mac.")
                 .font(.system(size: 17))
                 .foregroundStyle(GuideColor.detail)
                 .padding(.top, 4)
@@ -43,21 +44,8 @@ struct SetupWelcome: View {
                 .padding(.top, 30)
             controls
                 .padding(.top, 17)
-            Button {
-                selectSpeech(language)
-            } label: {
-                Label(
-                    language == .ukrainian
-                        ? "Set up Ukrainian with Whisper" : "Set up English + Russian with GigaAM",
-                    systemImage: "globe.europe.africa"
-                )
-                .fontWeight(.medium)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(accent)
-            .help("Review the model and its download on the next step.")
-            .accessibilityIdentifier(language == .ukrainian ? "setup.ukrainian" : "setup.bilingual")
-            .padding(.top, 18)
+            modelChoices
+                .padding(.top, 18)
         }
         .multilineTextAlignment(.center)
         .task(id: replay) {
@@ -90,6 +78,37 @@ struct SetupWelcome: View {
             .multilineTextAlignment(.center)
             .frame(minHeight: 35)
             .accessibilityLabel("Example. \(language.example)")
+    }
+
+    private var modelChoices: some View {
+        HStack(spacing: 24) {
+            if language == .ukrainian {
+                Button("Set up Ukrainian with Whisper", systemImage: "globe.europe.africa") {
+                    selectSpeech(.whisper, .ukrainian)
+                }
+                .accessibilityIdentifier("setup.ukrainian")
+            } else {
+                Button("Set up English + Russian with GigaAM", systemImage: "globe.europe.africa") {
+                    selectSpeech(.gigaam, .automatic)
+                }
+                .accessibilityIdentifier("setup.bilingual")
+            }
+            if language.code != nil {
+                Button {
+                    selectSpeech(.tinyASR, language)
+                } label: {
+                    let size = tinyASRBytes.map {
+                        " · " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
+                    }
+                    Label("\(language.name) with TinyASR\(size ?? "")", systemImage: "waveform")
+                }
+                .accessibilityIdentifier("setup.tinyasr")
+            }
+        }
+        .fontWeight(.medium)
+        .buttonStyle(.plain)
+        .foregroundStyle(accent)
+        .help("Review the model and its download on the next step.")
     }
 
     private var controls: some View {
