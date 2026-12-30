@@ -133,6 +133,8 @@ The stable pipeline ignores prerelease tags and checks the Apple Developer ID ce
 
 After the clean cask install passes, match the version, image name and SHA-256 in the [installation guide](../README.md#install-on-your-mac) and product page to the public release. Check the size on the page against the public DMG. Verify the checksum against an independent download and the stable cask. A separate signing rehearsal produces a different signature and digest.
 
+Compare the published notes with the fragments assembled before tagging. In the installed app, **What’s New…** opens the [tag for that version](adr/0084-installed-release-notes.md) from either menu. Update the README and the [website summary](https://gamov.io/talk-dirty-to-me/#whats-new) together. Check the [example controls](adr/0085-product-examples.md) when changing the demo.
+
 Keep the [preview-only workaround](adr/0048-preview-quarantine.md) out of stable instructions. Verify both notarization tickets and leave Gatekeeper enabled.
 
 Run the [browser tests](../README.md#development) from `Tests/Site` before release. After deployment, `SITE_URL=https://gamov.io/talk-dirty-to-me/ npm test` also downloads the public DMG and checksum, verifies the advertised digest and checks that the image for shared links decodes at the dimensions in the page metadata. The tests never execute commands from the page.

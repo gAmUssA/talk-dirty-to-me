@@ -40,6 +40,7 @@ function setUpExample() {
   const phrase = demo.querySelector("#phrase");
   const replay = demo.querySelector(".replay");
   const languages = demo.querySelector(".switch");
+  const tryUkrainian = document.querySelector(".try-uk");
   const meter = demo.querySelector(".meter");
   const announcement = demo.querySelector("figcaption");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -47,6 +48,7 @@ function setUpExample() {
     both: "Проверь pull request и пришли мне ссылку.",
     en: "Review the pull request and send me a link.",
     ru: "Проверь изменения и пришли мне ссылку.",
+    uk: "Перевір зміни й надішли мені посилання.",
   };
   let timer;
 
@@ -60,7 +62,7 @@ function setUpExample() {
   function play() {
     clearTimeout(timer);
     const selection = languages.querySelector(":checked").value;
-    const lang = selection === "en" ? "en" : "ru";
+    const lang = selection === "both" ? "ru" : selection;
     const words = examples[selection].split(" ");
     let count = reduced.matches ? words.length : 1;
     phrase.parentElement.lang = lang;
@@ -96,6 +98,17 @@ function setUpExample() {
 
   languages.addEventListener("change", play);
   replay.addEventListener("click", play);
+  // A cached copy of the page can still have the three earlier examples.
+  if (tryUkrainian) {
+    const option = languages.querySelector('[value="uk"]');
+    tryUkrainian.addEventListener("click", () => {
+      option.checked = true;
+      option.focus({ preventScroll: true });
+      demo.scrollIntoView({ block: "center" });
+      play();
+    });
+    tryUkrainian.hidden = false;
+  }
   languages.hidden = false;
   replay.hidden = false;
 }

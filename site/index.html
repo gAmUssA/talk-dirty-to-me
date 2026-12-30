@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Talk Dirty to Me · English and Russian dictation for Mac</title>
-  <meta name="description" content="Dictate in English and Russian in the same sentence. Talk Dirty to Me transcribes on your Mac and puts text at your cursor. Download for Apple silicon.">
+  <title>Talk Dirty to Me · English, Russian and Ukrainian dictation for Mac</title>
+  <meta name="description" content="Mix English and Russian in one sentence or dictate in Ukrainian. Talk Dirty to Me transcribes locally on your Mac and types at the cursor. Download for Apple silicon.">
   <link rel="canonical" href="https://gamov.io/talk-dirty-to-me/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Talk Dirty to Me · Bilingual dictation for Mac">
-  <meta property="og:description" content="Switch between English and Russian mid-sentence. Your Mac handles the transcription.">
+  <meta property="og:title" content="Talk Dirty to Me · On-device dictation for Mac">
+  <meta property="og:description" content="Mix English and Russian mid-sentence or dictate in Ukrainian. Your Mac can use a different model, language and style for each app.">
   <meta property="og:url" content="https://gamov.io/talk-dirty-to-me/">
   <meta property="og:image" content="https://gamov.io/talk-dirty-to-me/dictation.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -16,14 +16,14 @@
   <meta property="og:image:height" content="907">
   <meta property="og:image:alt" content="Talk Dirty to Me. Dictate in English и по-русски. A red waveform frames the bilingual title.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Talk Dirty to Me · Bilingual dictation for Mac">
-  <meta name="twitter:description" content="Switch between English and Russian mid-sentence. Your Mac handles the transcription.">
+  <meta name="twitter:title" content="Talk Dirty to Me · On-device dictation for Mac">
+  <meta name="twitter:description" content="Mix English and Russian mid-sentence or dictate in Ukrainian. Your Mac can use a different model, language and style for each app.">
   <meta name="twitter:image" content="https://gamov.io/talk-dirty-to-me/dictation.jpg">
   <meta name="twitter:image:alt" content="Talk Dirty to Me. Dictate in English и по-русски. A red waveform frames the bilingual title.">
   <meta name="theme-color" content="#faf9f5">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="demo.js"></script>
+  <link rel="stylesheet" href="style.css?v=0.5.0">
+  <script defer src="demo.js?v=0.5.0"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -42,19 +42,19 @@
     <section class="wrap hero" aria-labelledby="intro">
       <div class="lead">
         <h1 id="intro">Dictate in English<br><em lang="ru">и по-русски.</em></h1>
-        <p class="summary">Switch languages mid-sentence. Your Mac transcribes locally. Insert the text at your cursor or choose Copy.</p>
+        <p class="summary">Mix English and Russian or dictate in Ukrainian. Your Mac transcribes locally. Insert at the cursor or choose Copy.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg" aria-describedby="requirements release">
+          <a class="primary" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg" aria-describedby="requirements release">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download for Mac
           </a>
           <a class="under" href="#brew">Use Homebrew</a>
         </div>
-        <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 26.8 MB</p>
-        <p class="spec" id="release">0.4.1 · Notarized by Apple</p>
+        <p class="spec" id="requirements">Apple silicon · macOS 15 or later · 27.5 MB</p>
+        <p class="spec"><span id="release">0.5.0 · Notarized by Apple</span> · <a href="#whats-new">What’s new</a></p>
       </div>
 
-      <figure class="demo" aria-label="Interactive example of bilingual dictation">
+      <figure class="demo" id="example" aria-label="Dictation example with prepared text">
         <canvas class="sound" width="1200" height="1040" aria-hidden="true"></canvas>
         <div class="sheet">
           <div class="sheet-bar">
@@ -64,9 +64,10 @@
           <p class="sample" lang="ru"><span id="phrase">Проверь <strong lang="en">pull request</strong> и пришли мне ссылку.</span><i aria-hidden="true"></i></p>
           <fieldset class="switch" hidden>
             <legend class="sr-only">Example language</legend>
-            <label><input type="radio" name="language" value="both" checked><span>Both</span></label>
+            <label><input type="radio" name="language" value="both" checked aria-label="EN + RU (English and Russian)"><span>EN + RU</span></label>
             <label><input type="radio" name="language" value="en"><span>English</span></label>
             <label lang="ru"><input type="radio" name="language" value="ru"><span>Русский</span></label>
+            <label lang="uk"><input type="radio" name="language" value="uk"><span>Українська</span></label>
           </fieldset>
         </div>
         <button type="button" class="replay" hidden>
@@ -86,12 +87,49 @@
       </div>
     </section>
 
+    <section class="wrap section news" id="whats-new" aria-labelledby="news-title">
+      <div class="section-head">
+        <h2 id="news-title">What’s new in <em>0.5.0</em></h2>
+        <p>In <b>AI Models → Compare…</b>, download <b>TinyASR</b> (39.2 MB). Click its name for English, Russian or Ukrainian, one language per recording. To mix English and Russian, choose <b>GigaAM Multilingual v2</b>.</p>
+        <p>On <a href="https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/BENCHMARKS.md#tinyasr">775 Russian recordings</a>, TinyASR made <b>18% fewer word errors</b> with Russian selected than with automatic detection.</p>
+        <button type="button" class="under try-uk" aria-controls="example" hidden>Try the Ukrainian example <span aria-hidden="true">↑</span></button>
+        <noscript><p>In the Mac app, try saying “<span lang="uk">Перевір зміни й надішли мені посилання.</span>”</p></noscript>
+      </div>
+      <div class="changes">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="1.5" y="5" width="21" height="14" rx="3"/>
+            <path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/>
+          </svg>
+          <h3>Follow your keyboard</h3>
+          <p>In the waveform menu, choose <b>Language → Follow Keyboard Layout</b>. With app profiles on, look under <b>Default Language</b>. Click <b>UK</b> before you stop to use Ukrainian for this recording only.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="16" height="12" rx="2.5"/>
+            <path d="M2 8h16m4 1v8.5a2.5 2.5 0 0 1-2.5 2.5H7"/>
+          </svg>
+          <h3>Set a profile for each app</h3>
+          <p>Save <b>Verbatim</b> for VS Code and <b>Natural</b> for chat. Choose <b>Settings → Profiles → Assign App…</b> to switch automatically.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="3"/>
+            <path d="M8 7h8M8 11h4m-4 5 2.5 2.5L16 13"/>
+          </svg>
+          <h3>Check the last dictation</h3>
+          <p>In Overview, open <b>Last Dictation Report…</b> to see why the app offered Copy, which model ran and how long it took, without your words or app names.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="wrap section" id="install" aria-labelledby="install-title">
       <div class="section-head">
         <h2 id="install-title">Install on your Mac.</h2>
-        <p>Version 0.4.1 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
-        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.1">Release notes and checksum</a>
+        <p>Version 0.5.0 is signed with Developer ID and notarized by Apple. Pick a speech model when you first open the app.</p>
+        <a class="under" href="https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.5.0">Release notes and checksum</a>
         <p>In 0.1.2 or later, choose <b>Check for Updates…</b> from the waveform menu. <b>Automatically Check for Updates</b> is off by default. You choose when to install each update.</p>
+        <p>In 0.5.0 or later, <b>What’s New…</b> opens the GitHub release notes for the version on your Mac.</p>
         <details id="from-preview">
           <summary>Switching from the preview?</summary>
           <p>Quit Talk Dirty to Me. If you used Homebrew, run <code>brew update</code>, then <code>brew uninstall --cask talk-dirty-to-me-preview</code>. If you installed from a DMG, replace the app in Applications.</p>
@@ -100,15 +138,15 @@
       </div>
       <div class="instructions">
         <h3>Install from the disk image</h3>
-        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
+        <p>Open the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg">DMG</a> and drag Talk Dirty to Me into Applications. Eject the disk image and open the app from Applications.</p>
         <p>Upgrading from 0.1.0 or 0.1.1? Quit the app first and replace the old copy when Finder asks.</p>
         <details class="verify">
           <summary>Verify the download</summary>
-          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
+          <p id="verify-help">With the DMG in Downloads, paste this block into Terminal. It compares your file with the <a href="https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg.sha256">published SHA-256 checksum</a>.</p>
           <div data-command="Checksum">
             <pre><code>(
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.4.1-arm64.dmg"
-  sha256=6b56eb034b048990abd5469d3d8d7b4186a99d0a021fab6ccbdfd9ed5877a1e2
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.5.0-arm64.dmg"
+  sha256=5d5a826905f3d9abee4702e0ff49d0f19aeadfcd148763b96c5dfb78db792b3e
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )</code></pre>
             <button type="button" class="copy" aria-describedby="verify-help" hidden>Copy checksum command</button>
@@ -136,7 +174,8 @@
       </div>
       <div class="instructions first-try">
         <h3>For your first sentence</h3>
-        <p>Choose <b>Set up English + Russian with GigaAM</b> on the welcome screen. Download the model (828 MB), allow the microphone and try Practice.</p>
+        <p>On the welcome screen, choose <b>Set up English + Russian with GigaAM</b> for mixed speech (828 MB). For Ukrainian, choose the Ukrainian example, then <b>Ukrainian with TinyASR</b> (39.2 MB).</p>
+        <p>Download the model, allow the microphone and try Practice.</p>
         <p>To finish the download later, choose <b>Pause</b> in Setup or Storage. With the same drive connected, choose <b>Resume</b>.</p>
         <p>If you see <b>No signal</b>, open <b>Settings → Dictation → Check Input…</b> and speak. Pick the channel whose meter follows your voice. The app remembers your choice for this microphone.</p>
         <h3>Dictate into another app</h3>
@@ -206,7 +245,7 @@
         </figure>
         <div class="hex-note">
           <h3>How this compares with <a href="https://github.com/anomalyco/hex#readme">Hex ↗</a></h3>
-          <p>Hex offers multilingual models including Whisper and Qwen. Its GigaAM v3 is Russian-only. Here you can use GigaAM Multilingual v2 for the whole sentence and let a local editor trim repeats.</p>
+          <p>The Hex catalog includes multilingual Whisper and Qwen models and GigaAM v3 for Russian. Here you can use GigaAM Multilingual v2 for the whole sentence and let a local editor trim repeats.</p>
           <p>The editor can only accept or reject a cut. Your saved spellings apply separately, in Natural or after a successful Clean edit, with any speech model. Verbatim keeps the original words.</p>
           <p>In our <a href="https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/VOCABULARY.md">synthetic spelling test</a>, GigaAM Multilingual spelled a technical term correctly in <b>208 of 432</b> attempts with the list, up from 99 without it. We haven’t run those clips through Hex.</p>
         </div>
