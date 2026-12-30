@@ -5,16 +5,18 @@ extension SpeechLanguage {
     var example: String {
         switch self {
         case .automatic: "Проверь pull request и пришли мне ссылку."
+        case .keyboard: "Speak in the language of your keyboard."
         case .english: "Review the pull request and send me a link."
         case .russian: "Проверь изменения и пришли мне ссылку."
+        case .ukrainian: "Перевір зміни й надішли мені посилання."
         }
     }
 
-    var exampleLabel: String { self == .automatic ? "Both" : name }
+    var exampleLabel: String { self == .automatic ? "EN + RU" : name }
 }
 
 struct SetupWelcome: View {
-    let selectBilingual: () -> Void
+    let selectSpeech: (SpeechLanguage) -> Void
     @State private var language = SpeechLanguage.automatic
     @State private var replay = 0
     @State private var count = 0
@@ -33,7 +35,7 @@ struct SetupWelcome: View {
             Text("Talk Dirty to Me")
                 .font(.system(size: 46, weight: .bold, design: .rounded))
                 .accessibilityAddTraits(.isHeader)
-            Text("Dictate in English, Russian, or both in the same sentence.")
+            Text("Mix English and Russian, or use Whisper for Ukrainian.")
                 .font(.system(size: 17))
                 .foregroundStyle(GuideColor.detail)
                 .padding(.top, 4)
@@ -41,14 +43,20 @@ struct SetupWelcome: View {
                 .padding(.top, 30)
             controls
                 .padding(.top, 17)
-            Button(action: selectBilingual) {
-                Label("Set up English + Russian with GigaAM", systemImage: "globe.europe.africa")
-                    .fontWeight(.medium)
+            Button {
+                selectSpeech(language)
+            } label: {
+                Label(
+                    language == .ukrainian
+                        ? "Set up Ukrainian with Whisper" : "Set up English + Russian with GigaAM",
+                    systemImage: "globe.europe.africa"
+                )
+                .fontWeight(.medium)
             }
             .buttonStyle(.plain)
             .foregroundStyle(accent)
-            .help("Select Multilingual and review the download on the next step.")
-            .accessibilityIdentifier("setup.bilingual")
+            .help("Review the model and its download on the next step.")
+            .accessibilityIdentifier(language == .ukrainian ? "setup.ukrainian" : "setup.bilingual")
             .padding(.top, 18)
         }
         .multilineTextAlignment(.center)
@@ -88,13 +96,13 @@ struct SetupWelcome: View {
         HStack(spacing: 12) {
             Text("Example").font(.callout.weight(.medium)).foregroundStyle(GuideColor.detail)
             Picker("Example language", selection: $language) {
-                ForEach([SpeechLanguage.english, .russian, .automatic]) { item in
+                ForEach([SpeechLanguage.english, .russian, .automatic, .ukrainian]) { item in
                     Text(item.exampleLabel).tag(item)
                 }
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 238)
+            .frame(width: 342)
             .onChange(of: language) { _, _ in replay += 1 }
             .accessibilityIdentifier("setup.languageExample")
             if !reduced {

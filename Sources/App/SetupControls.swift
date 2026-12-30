@@ -3,25 +3,33 @@ import SwiftUI
 
 struct StyleExample {
     static let spoken = "um send the update to the team"
+    let input: String
     let preview: String
     let explanation: String
 
     init(_ settings: Preferences, appleReady: Bool, qwenReady: Bool) {
+        input = settings.language == .ukrainian ? "ну надішли зміни команді" : Self.spoken
         switch settings.style {
         case .verbatim:
-            preview = Self.spoken
+            preview = input
             explanation = settings.style.detail
         case .natural:
-            preview = TranscriptRules.natural(Self.spoken)
+            preview = TranscriptRules.natural(input)
             explanation = settings.style.detail
+        case .clean where settings.text == .none:
+            preview = input
+            explanation = "With no text engine selected, Clean keeps the original transcription."
+        case .clean where settings.language == .ukrainian:
+            preview = TranscriptRules.natural(input)
+            explanation = "For Ukrainian, Clean uses Natural formatting and keeps words like “ну”."
         case .clean:
             let engines = TranscriptRules.candidates(for: settings)
             let available = (engines.contains(.apple) && appleReady) || (engines.contains(.qwen) && qwenReady)
-            if available, let edit = CleanupEdit(Self.spoken) {
+            if available, let edit = CleanupEdit(input) {
                 preview = edit.proposed
                 explanation = "A local editor checks each proposed cut. Here’s an approved example."
             } else {
-                preview = Self.spoken
+                preview = input
                 explanation =
                     "Choose an available text model to remove fillers. Until then, Clean keeps your words."
             }
@@ -80,7 +88,7 @@ struct SetupControls: View {
                 .accessibilityIdentifier("setup.style")
                 HStack(spacing: 7) {
                     Image(systemName: "waveform").accessibilityHidden(true)
-                    Text("“\(StyleExample.spoken)”")
+                    Text("“\(example.input)”")
                 }
                 .foregroundStyle(GuideColor.detail)
                 Text(example.preview)

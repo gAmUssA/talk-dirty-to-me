@@ -94,7 +94,7 @@ public enum TranscriptRules {
     }
 
     public static func candidates(for settings: Preferences) -> [TextEngine] {
-        guard settings.style == .clean else { return [] }
+        guard settings.style == .clean, settings.language != .ukrainian else { return [] }
         switch settings.text {
         case .none: return []
         case .qwen: return [.qwen]
@@ -128,6 +128,9 @@ public struct TranscriptProcessor: Sendable {
 
     private func clean(_ raw: String, settings: Preferences) async throws -> Transcript {
         guard settings.text != .none else { return Transcript(raw) }
+        if settings.language == .ukrainian {
+            return Transcript(TranscriptRules.natural(raw), outcome: .unchanged)
+        }
         let edit = CleanupEdit(raw)
         for engine in TranscriptRules.candidates(for: settings) {
             try Task.checkCancellation()

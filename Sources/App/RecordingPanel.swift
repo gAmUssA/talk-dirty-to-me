@@ -1,15 +1,17 @@
 import AppKit
+import DictationKit
 import QuartzCore
 import SwiftUI
 
 @MainActor
 final class RecordingPanel: NSPanel {
-    private let feedback: Feedback
+    private let coordinator: DictationCoordinator
+    private var feedback: Feedback { coordinator.feedback }
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
     init(coordinator: DictationCoordinator, openPrivacy: @escaping () -> Void) {
-        feedback = coordinator.feedback
+        self.coordinator = coordinator
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
@@ -43,7 +45,8 @@ final class RecordingPanel: NSPanel {
         case .editor(let review):
             size = NSSize(width: 516, height: review.expanded ? 364 : 190)
         case .recording:
-            size = NSSize(width: 408, height: 105)
+            let extra = coordinator.recordingLanguage.map { $0.controlWidth + 14 } ?? 0
+            size = NSSize(width: 408 + extra, height: 105)
         default:
             size = NSSize(width: 335, height: 84)
         }
@@ -61,6 +64,9 @@ final class RecordingPanel: NSPanel {
         if var description = display.announcement {
             if display == .recording, let target = feedback.destinationLabel {
                 description = "\(target). " + description
+            }
+            if display == .recording, let language = coordinator.recordingLanguage {
+                description += " \(language.announcement)"
             }
             announce(description)
         }
@@ -173,6 +179,9 @@ struct RecordingCapsule: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            if let language = coordinator.recordingLanguage {
+                RecordingLanguageControl(language: language, choose: coordinator.chooseLanguage)
+            }
             recordingTime
             Button {
                 coordinator.handle(.finish)

@@ -19,9 +19,29 @@ import Testing
     #expect(combined.settings.speech == .gigaam && combined.decoding == .continuous)
     for invalid in [
         ["probe", "gigaam", "manifest.json", "Mixed"], ["probe", "gigaam", "manifest.json", ""],
+        ["probe", "gigaam", "manifest.json", "uk"],
         ["context", "gigaam", "manifest.json"], ["phrases", "gigaam", "manifest.json"]
     ] {
         #expect(throws: BenchError.usage) { try Options(arguments: invalid) }
+    }
+}
+
+@Test func whisperBenchmarkAcceptsOnlyExplicitSupportedHints() throws {
+    for code in ["en", "ru", "uk"] {
+        let options = try Options(arguments: ["probe", "whisper", "test.json", code])
+        #expect(options.settings.speech == .whisper)
+        #expect(options.hint == nil)
+        #expect(options.settings.language.code == code)
+        #expect(SpeechRequest(options.settings).decoderHint(segmentCount: 1) == code)
+        #expect(options.decoding == .continuous)
+    }
+    for code in ["ua", "keyboard", "auto", "", "de"] {
+        #expect(throws: BenchError.usage) {
+            try Options(arguments: ["probe", "whisper", "test.json", code])
+        }
+    }
+    #expect(throws: BenchError.usage) {
+        try Options(arguments: ["context", "whisper", "test.json"])
     }
 }
 

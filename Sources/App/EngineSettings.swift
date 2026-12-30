@@ -13,7 +13,7 @@ struct EngineSettings: View {
                 title: "AI Models", text: "Choose a voice model and a separate editor for Clean mode.")
             Form {
                 Section("Speech recognition") {
-                    if settings.speech != .gigaam {
+                    if settings.recommendsGigaAM {
                         GigaAMRecommendation(preferences: preferences)
                     }
                     SpeechModelPicker(engine: settings.speech, navigation: navigation)
@@ -26,9 +26,8 @@ struct EngineSettings: View {
                     if settings.speech == .gigaam {
                         GigaAMLanguageHint(preferences: preferences)
                     } else if languages.count > 1 {
-                        Picker("Language", selection: preferences.binding(\.language)) {
-                            ForEach(languages) { Text($0.name).tag($0) }
-                        }
+                        SpokenLanguagePicker(preferences: preferences, languages: languages)
+                            .accessibilityIdentifier("speech.language")
                     } else {
                         LabeledContent("Language", value: settings.speechLanguageLabel)
                     }
@@ -76,6 +75,9 @@ struct EngineSettings: View {
 
     private var explanation: String {
         guard settings.style == .clean else { return "Only Clean uses the text engine." }
+        if settings.language == .ukrainian && settings.text != .none {
+            return "For Ukrainian, Clean uses Natural formatting and your saved spellings."
+        }
         switch settings.text {
         case .none: return "With no text engine selected, Clean keeps the original transcription."
         case .qwen:
@@ -86,6 +88,35 @@ struct EngineSettings: View {
             let fallback = settings.fallbackToQwen && library.installed.contains(.cleanup)
             let detail = fallback ? "Qwen handles unsupported text." : "Other text keeps its original wording."
             return "Apple Intelligence processes supported languages when ready. " + detail
+        }
+    }
+}
+
+struct SpokenLanguagePicker: View {
+    let preferences: PreferencesController
+    let languages: [SpeechLanguage]
+    private var settings: Preferences { preferences.value }
+    private var canUseUkrainian: Bool {
+        settings.language == .ukrainian || (settings.language == .keyboard && languages.contains(.ukrainian))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Language", selection: preferences.binding(\.language)) {
+                ForEach(languages) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
+            if settings.language == .keyboard {
+                Text(settings.keyboardGuidance)
+                    .font(.callout)
+                    .foregroundStyle(GuideColor.detail)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if settings.style == .clean && settings.text != .none && canUseUkrainian {
+                Text("Clean uses Natural formatting for Ukrainian.")
+                    .font(.callout)
+                    .foregroundStyle(GuideColor.detail)
+            }
         }
     }
 }

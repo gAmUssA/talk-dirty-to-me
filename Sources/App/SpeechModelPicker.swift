@@ -10,7 +10,7 @@ extension SpeechEngine {
         case .qwen17: "Switch languages after a pause"
         case .qwen06: "Short everyday messages"
         case .parakeet: "Fast dictation with automatic language detection"
-        case .whisper: "Longer English and Russian sentences"
+        case .whisper: "English, Russian and Ukrainian keyboards"
         case .appleEnglish: "English only · Managed by macOS"
         case .appleRussian: "Russian only · Managed by macOS"
         }
