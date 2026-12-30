@@ -2,6 +2,11 @@
 bump: minor
 ---
 
-### Added
+### Choosing a model
 
-- Dictate in English, Russian or Ukrainian with **TinyASR**, an optional 39.2 MB download. Choose it from a single-language example in Welcome or from **AI Models → Compare…**. Detect one language per recording, follow your keyboard or pick a language on the recording bar.
+- Try the Ukrainian example in **Welcome**. TinyASR detects one language per recording. [Selecting Russian](https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/BENCHMARKS.md#tinyasr) helped on short Russian phrases.
+- For English and Russian in one sentence, try **GigaAM Multilingual v2** with the English hint.
+
+### Before returning to 0.4.1
+
+- Remove all app assignments. Remove profiles using TinyASR, Ukrainian or Follow Keyboard Layout. Choose Automatic on TinyASR or Whisper, then switch to a model available in 0.4.1.

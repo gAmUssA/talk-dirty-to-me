@@ -2,6 +2,6 @@
 bump: patch
 ---
 
-### Changed
+### Browser tips
 
-- The [Mac installation guide](https://gamov.io/talk-dirty-to-me/#install) explains when to start speaking in a web editor, how to dictate into Brave and when to use Copy after switching tabs.
+- The [Mac guide](https://gamov.io/talk-dirty-to-me/#install) covers the recording cue, temporary paste in Brave and when to choose **Copy** after switching tabs.
