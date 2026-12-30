@@ -2,12 +2,12 @@
 bump: minor
 ---
 
-### Added
+### A profile for each app
 
-- In **Settings → Profiles**, choose **Assign App…** to [use a saved model, language and style in a specific app](https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/adr/0079-application-profiles.md). Choosing a profile manually pauses assignments. Resume them from the waveform menu.
-- With app profiles on, Talk Dirty to Me can [load the selected model while you speak](https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/adr/0080-prepare-speech-during-recording.md) to shorten the wait after a switch.
-- Open [**Last Dictation Report…**](https://github.com/gAmUssA/talk-dirty-to-me/blob/main/docs/adr/0078-last-dictation-report.md) from the waveform menu or Overview to see the editor, attempted delivery, outcome, model and processing time. The report stays in memory and excludes your words and app names.
+- Use **Verbatim** in VS Code and **Natural** in chat. Choose **Settings → Profiles → Assign App…** to save a model, language and style per app. Selecting a profile manually pauses assignments until you choose **Resume App Profiles**.
+- Assigned models can load while you speak, reducing the wait after switching apps.
 
-### Fixed
+### If text didn’t appear
 
-- If a destination becomes protected while preparing a paste, dictation discards the text even if the previous clipboard cannot be restored.
+- Open **Last Dictation Report…** from the waveform menu or Overview. It shows the editor type, delivery result, model and processing time without your words or app names.
+- Fixed a case where the field became protected just before pasting. The app now discards that dictation even if clipboard restoration fails.
