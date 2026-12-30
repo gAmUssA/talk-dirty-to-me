@@ -1,18 +1,25 @@
 # [![Talk Dirty to Me · English and Russian dictation for Mac](site/readme.svg)](https://gamov.io/talk-dirty-to-me/)
 
-**Talk Dirty to Me** is a Mac dictation app for people who switch between English and Russian mid-sentence. Press <kbd>⌥ Space</kbd> and wait for the recording meter. Say “Проверь pull request и пришли мне ссылку,” then press the shortcut again. Your Mac transcribes the audio locally. Insert the text into the focused editor or choose **Copy**.
+**Talk Dirty to Me** puts speech at your cursor on the Mac. Mix English and Russian in one sentence or dictate in Ukrainian. Press <kbd>⌥ Space</kbd> and wait for the recording meter. Say “Проверь pull request и пришли мне ссылку,” then press the shortcut again. Transcription runs on your Mac. Insert the text into the focused editor or choose **Copy**.
 
-[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+[Try the interactive example](https://gamov.io/talk-dirty-to-me/) · [Download for Mac](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg) · [Compare with Hex](#how-it-compares-with-hex) · [See the benchmarks](docs/BENCHMARKS.md)
+
+## What’s new in 0.5.0
+
+- **[Try Ukrainian](https://gamov.io/talk-dirty-to-me/#whats-new).** TinyASR handles English, Russian or Ukrainian in a 39.2 MB download. It uses one language per recording. For mixed English and Russian, choose GigaAM Multilingual v2.
+- **[Follow the keyboard](#follow-your-keyboard).** With TinyASR or Whisper, start with your active layout or click **EN**, **RU** or **UK** on the recording bar to change the language for this recording only.
+- **[Assign a profile to each app](#a-profile-for-each-app).** Use Verbatim in VS Code and Natural in chat. Each profile remembers a speech model, language and style.
+- **[Check the last dictation](#privacy-and-delivery).** Open **Last Dictation Report…** to see what the app tried, how long it took and why it offered Copy. The report leaves out your words and app names.
 
 ## Install on your Mac
 
-**Apple silicon · macOS 15 or later.** [Version 0.4.1](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.4.1) is signed with Developer ID and notarized by Apple.
+**Apple silicon · macOS 15 or later.** [Version 0.5.0](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.5.0) is signed with Developer ID and notarized by Apple.
 
 **Switching from the preview?** Quit Talk Dirty to Me. If you used Homebrew, run `brew update`, then `brew uninstall --cask talk-dirty-to-me-preview`. If you installed from a DMG, replace the app in Applications.
 
 The stable app uses the same model folder and imports valid dictation preferences once. Check Microphone and Accessibility access again on first launch. If you use History, macOS may ask for Keychain access to open saved phrases.
 
-Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
+Open the [DMG](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg), drag Talk Dirty to Me into Applications and eject the disk image. Open the app from Applications.
 
 To install with [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me), run
 
@@ -22,17 +29,17 @@ brew install --cask gamussa/talk-dirty-to-me/talk-dirty-to-me
 
 **Upgrading from 0.1.0 or 0.1.1?** These versions need one manual update. Quit the app and replace it in Applications using the DMG. For a Homebrew installation, run `brew update && brew upgrade --cask --greedy talk-dirty-to-me` instead.
 
-In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Automatically Check for Updates** is off by default. You choose when to install each update.
+In 0.1.2 or later, choose **Check for Updates…** from the waveform menu. **Automatically Check for Updates** is off by default. You choose when to install each update. Starting in 0.5.0, **What’s New…** opens the GitHub release notes for your installed version.
 
 <details>
 <summary><b>Verify the disk image</b></summary>
 
-With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.4.1/TalkDirtyToMe-0.4.1-arm64.dmg.sha256).
+With the DMG in Downloads, paste this block into Terminal to compare your file with the [published SHA-256 checksum](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg.sha256).
 
 ```sh
 (
-  dmg="$HOME/Downloads/TalkDirtyToMe-0.4.1-arm64.dmg"
-  sha256=6b56eb034b048990abd5469d3d8d7b4186a99d0a021fab6ccbdfd9ed5877a1e2
+  dmg="$HOME/Downloads/TalkDirtyToMe-0.5.0-arm64.dmg"
+  sha256=5d5a826905f3d9abee4702e0ff49d0f19aeadfcd148763b96c5dfb78db792b3e
   printf '%s  %s\n' "$sha256" "$dmg" | shasum -a 256 -c -
 )
 ```
@@ -65,7 +72,7 @@ Focus a document and press <kbd>⌥ Space</kbd>. Look for the app name and **Ins
 <summary><b>Walk through first launch, permissions and practice</b></summary>
 
 1. Open **Talk Dirty to Me** from Applications. If you built the ZIP locally, open `dist/Talk Dirty to Me.app` on the build Mac. Keep the app at a stable path for macOS permissions.
-2. In **Welcome**, try the examples without a microphone. Choose **Set up English + Russian with GigaAM** for mixed speech. In the source build, pick an English, Russian or Ukrainian example to try **TinyASR**. The Ukrainian example also offers **Whisper**. **Get Started** keeps your current choice.
+2. In **Welcome**, try the examples without a microphone. Choose **Set up English + Russian with GigaAM** for mixed speech. Pick an English, Russian or Ukrainian example to try **TinyASR**. The Ukrainian example also offers **Whisper**. **Get Started** keeps your current choice.
 3. In **Speech**, review the download. If you use an external drive, connect it and choose **Check Drive…**. Look for **Ready** or choose **Download** beside the model size. If macOS blocks access, use **Choose Folder…** to select the folder containing the model directories. Changing folders leaves existing downloads in place.
 4. In **Access**, choose **Allow Microphone…** when ready. Choose **Set Up Typing…** for direct insertion. You can practice without typing access. When **Overview** says **Ready to dictate with Copy**, you can dictate and paste each phrase yourself.
 5. In **Controls**, try the shortcut. The keycaps respond without recording. Switch styles to compare the same words. In **Practice**, choose **Record** or use your shortcut. The result stays in the guide. Leaving the step or switching apps clears it.
@@ -81,21 +88,23 @@ Choose a different shortcut, hold to talk, an input device, feedback sounds or l
 
 ### Follow your keyboard
 
-**New in the source build.** In **Settings → AI Models → Compare…**, download **TinyASR** (39.2 MB) or **Whisper Large v3 Turbo** (1.62 GB), then click its name. Both follow English, Russian and Ukrainian keyboards. In the waveform menu, choose **Language → Follow Keyboard Layout**. The menu says **Default Language** when app profiles are on. GigaAM Multilingual v2 and both Qwen speech models follow English and Russian.
+In **Settings → AI Models → Compare…**, download **TinyASR** (39.2 MB) or **Whisper Large v3 Turbo** (1.62 GB), then click its name. Both follow English, Russian and Ukrainian keyboards. In the waveform menu, choose **Language → Follow Keyboard Layout**. The menu says **Default Language** when app profiles are on. GigaAM Multilingual v2 and both Qwen speech models follow English and Russian.
 
 1. Switch to the Ukrainian keyboard and start dictation. The keyboard icon marks **UK** on the recording bar. Try “Перевір зміни й надішли мені посилання.”
 2. For the next message, keep the Ukrainian keyboard, speak English and click **EN** before finishing. The waveform menu also offers **This Recording**. The choice applies to the full recording, including words you already said.
 3. Start again. The app reads the layout once at the start of each recording. A [profile](#a-profile-for-each-app) with a fixed language takes precedence. Missing and unsupported layouts use **Auto**. Your keyboard, model and saved profile stay as you left them.
 
-TinyASR selects one language per recording in **Auto**. If it confuses Russian and Ukrainian, select the language or follow the keyboard. For mixed English and Russian in the same sentence, try GigaAM Multilingual v2. With a text engine selected, Clean uses Natural formatting and your saved spellings for Ukrainian. See the [language comparison](docs/BENCHMARKS.md#keyboard-language-comparison) and [how the app chooses a language](docs/adr/0081-keyboard-language.md).
+TinyASR selects one language per recording in **Automatic**. If it confuses Russian and Ukrainian, select the language or follow the keyboard. On [775 Russian recordings](docs/BENCHMARKS.md#tinyasr), choosing Russian reduced word errors from 1,243 to 1,019. The English result stayed the same.
+
+For mixed English and Russian in the same sentence, try GigaAM Multilingual v2. With a text engine selected, Clean uses Natural formatting and your saved spellings for Ukrainian. See the [language comparison](docs/BENCHMARKS.md#keyboard-language-comparison) and [how the app chooses a language](docs/adr/0081-keyboard-language.md).
 
 ### A profile for each app
 
-**New in the source build for 0.5.0.** Save **Code** with Verbatim and **Chat** with Natural in **Settings → Profiles**. Choose **Assign App…** beside Code and pick VS Code. Assign Chat to Claude. The next time you dictate in a verified editor, look for the profile name on the recording panel.
+Save **Code** with Verbatim and **Chat** with Natural in **Settings → Profiles**. Choose **Assign App…** beside Code and pick VS Code. Assign Chat to Claude. The next time you dictate in a verified editor, look for the profile name on the recording panel.
 
 Each [assignment](docs/adr/0079-application-profiles.md) applies to one recording at a time. Unassigned apps and Practice use your defaults. If an assigned model is missing, install it or pause app profiles and try again. Choose a saved profile from the waveform menu to use it everywhere. **Resume App Profiles** brings your assignments back. [Compare English and Russian settings](docs/PROFILE-ACCURACY.md).
 
-Before returning to 0.4.1 or earlier, remove all app assignments in Profiles. You can keep the saved profiles when returning to 0.4.1.
+**Before returning to 0.4.1**, remove all app assignments. Remove or update profiles that use TinyASR, Ukrainian or Follow Keyboard Layout. Select **Automatic** on TinyASR or Whisper to clear any saved language override, even if another model currently hides it. Finally, choose a [model available in 0.4.1](https://github.com/gAmUssA/talk-dirty-to-me/tree/v0.4.1#models-and-styles). You can keep compatible profiles and model files.
 
 ### Choose the right microphone channel
 
@@ -127,7 +136,7 @@ Up to 64 spellings work across all speech models in **Natural** and after succes
 
 On [337 mixed sentences read by one speaker](docs/BENCHMARKS.md#multilingual-recommendation), the English hint preserved **89 more English terms** out of 2,093. On a separate sample of 70 Russian recordings, the same hint cost 13 additional word errors. This test compares two settings in Talk Dirty to Me. In a separate study we [ran GigaAM-Dev and 10K in the app and the Hex CLI](docs/GIGAAM-DEV.md). That comparison covers transcription only.
 
-[Hex](https://github.com/anomalyco/hex#readme) inspired this project. It offers multilingual models, a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648), custom vocabulary and history. Talk Dirty to Me pairs bilingual GigaAM with local editing and the same saved spellings you use with Whisper or Qwen. Try a phrase in **Practice**, then use **Check Editor** to see whether your Mac can deliver the result.
+[Hex](https://github.com/anomalyco/hex#readme) inspired this project. Its catalog includes multilingual models and a [Russian-only GigaAM v3](https://github.com/anomalyco/hex/blob/b08040c235424319099f92610b98056dba6d89e4/src/transcription/definitions.rs#L635-L648). Hex also supports custom vocabulary and history. Talk Dirty to Me pairs bilingual GigaAM with local editing and the same saved spellings you use with Whisper or Qwen. Try a phrase in **Practice**, then use **Check Editor** to see whether your Mac can deliver the result.
 
 Choose [how to get a phrase back](#get-a-phrase-back). Keep one in memory for ten minutes, or search up to 100 encrypted phrases on this Mac. Both options start off. See the [Hex review](docs/HEX-REVIEW.md), [model measurements](docs/HEX-MEASUREMENTS.md) and [what to test next](docs/APP-PLAN.md#what-to-test-next).
 
@@ -143,7 +152,7 @@ Click **Pause** in Setup or Storage to finish a download later. Reconnect the sa
 
 **Storage** shows how much space speech models, text cleanup and paused downloads use in the selected folder. To free space, choose **Discard…** on an unfinished download. Installed models stay in place.
 
-**For a small offline install**, choose **TinyASR** in the source build. The download includes speech recognition, voice detection and language detection. It had the lowest Ukrainian word error rate in our [three-language test](docs/BENCHMARKS.md#tinyasr). Qwen3-ASR 1.7B scored better for English and GigaAM Multilingual v2 scored better for Russian.
+**For a small offline install**, choose **TinyASR**. The download includes speech recognition, voice detection and language detection. It had the lowest Ukrainian word error rate in our [three-language test](docs/BENCHMARKS.md#tinyasr). Qwen3-ASR 1.7B scored better for English and GigaAM Multilingual v2 scored better for Russian.
 
 **For Russian coding prompts**, download **GigaAM-Dev** in **Settings → Storage**, then select it in **AI Models**. Try **GigaAM-Dev 10K (Experimental)** for less common package names. Each model is an optional 255.1 MB download. [Compare the GigaAM models](docs/GIGAAM-DEV.md) on the same recordings.
 
@@ -157,13 +166,13 @@ Qwen3-ASR 1.7B remains the default. With **Detect language after pauses** on, it
 | Local download | Role | Approximate size |
 | --- | --- | ---: |
 | [GigaAM Multilingual v2](https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/tree/900498822f139362454a97a487a9e9778ca57b01) | Recommended for mixed English and Russian | 827.5 MB |
-| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) | English, Russian or Ukrainian, one language per recording in the source build | 39.2 MB |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) | English, Russian or Ukrainian, one language per recording | 39.2 MB |
 | [GigaAM-Dev](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Russian developer prompts | 255.1 MB |
 | [GigaAM-Dev 10K (Experimental)](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/tree/102584fc3d286fb9bbfdffdec223141fe8000a2f) | Rare package names in Russian prompts | 255.1 MB |
 | [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit) | Default speech | 1.61 GB |
 | [Qwen3-ASR 0.6B](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit) | Smaller speech model | 0.71 GB |
 | [Parakeet TDT v3](https://huggingface.co/fiorelorenzo/parakeet-tdt-0.6b-v3-mlx-bf16) | Fast speech recognition | 1.25 GB |
-| [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) | [English, Russian and Ukrainian keyboards](#follow-your-keyboard) in the source build. Multilingual speech with the [OpenAI tokenizer](https://huggingface.co/openai/whisper-large-v3-turbo) | 1.62 GB |
+| [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) | [English, Russian and Ukrainian keyboards](#follow-your-keyboard). Multilingual speech with the [OpenAI tokenizer](https://huggingface.co/openai/whisper-large-v3-turbo) | 1.62 GB |
 | [Qwen3 1.7B](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit) | Local text cleanup | 0.98 GB |
 
 [Apple Speech](https://developer.apple.com/documentation/speech/speechanalyzer) and [Apple Intelligence](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) require macOS 26 or later. The app checks speech assets and language model availability separately. macOS manages their installation. Select an available locale for Apple Speech.
@@ -187,7 +196,7 @@ swift run model-tool verify tinyasr
 
 ## Privacy and delivery
 
-Audio stays in memory. History is off by default. When enabled, it stores encrypted text on this Mac with a separate key in Keychain. There’s no iCloud sync, account, telemetry or cloud transcription. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. See [what the app stores](Sources/DictationKit/STATE.md).
+Audio stays in memory. History is off by default. When enabled, it stores encrypted text on this Mac with a separate key in Keychain. There’s no iCloud sync, account, telemetry or cloud transcription. Saved spellings and up to eight named profiles stay in local settings. Initial open model downloads contact Hugging Face. Explicit Apple asset installation uses system services. Update checks contact GitHub. Choosing **What’s New…** opens GitHub in your browser with the app version in the URL. See [what the app stores](Sources/DictationKit/STATE.md).
 
 Put the cursor in a blank document and choose **Check Editor** from the waveform menu. The panel explains how dictation would reach the cursor or why the check failed, without recording or reading document text. If a supported browser shows a caret before macOS can see the field, the check waits briefly and tries once more. After moving the cursor, choose **Check Again**. Starting dictation always checks the field afresh.
 
@@ -195,7 +204,7 @@ If typing access is missing, choose **Privacy…** in the panel or open **Settin
 
 In **Review Report**, **Planned delivery** shows what the app will try when you dictate. The [report](docs/adr/0065-editor-diagnostics.md) leaves out the app name, document, field contents and dictation. **Copy Report** replaces this Mac’s clipboard. Nothing is sent automatically.
 
-**After dictating** in the source build for 0.5.0, open **Last Dictation Report…** in the waveform menu or **Overview**. The [report](docs/adr/0078-last-dictation-report.md) shows the editor type, model, processing time, what the app tried and what it could confirm. If it offered Copy, check the reason before pasting again. A cursor change is evidence of insertion. The app never reads back the words to check.
+**After dictating**, open **Last Dictation Report…** in the waveform menu or **Overview**. The [report](docs/adr/0078-last-dictation-report.md) shows the editor type, model, processing time, what the app tried and what it could confirm. If it offered Copy, check the reason before pasting again. A cursor change is evidence of insertion. The app never reads back the words to check.
 
 Preview the report before choosing **Copy Report**. It contains no dictated text, app names or clipboard contents. **Clear Report**, starting another dictation or quitting removes it from memory. History and Copy Last work independently.
 

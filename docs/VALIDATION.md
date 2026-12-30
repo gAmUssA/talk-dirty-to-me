@@ -70,7 +70,7 @@ In a separate run we cancelled each model during preparation and supplied a late
 
 1. Run `swift test -Xswiftc -warnings-as-errors --filter 'assignedEditor|appProfile|invalidAppProfile|deliveryReceipt|restorationFailureNever|secureTransitionAfter'`, then `make integration-test`. A protected transition must never offer the discarded phrase for copying.
 2. Save two profiles with different styles and installed models. Assign one to a scratch editor using **Assign App…**. Verify the profile on the recording panel and the model in **Last Dictation Report…**. Unassigned editors and Practice should use the default. A missing assigned model should stop before recording.
-3. In the waveform menu, choose a saved profile manually. Check that automatic selection pauses. Resume it and restart the app. Remove one profile and confirm only its assignments disappear. Remove the final assignment before returning to 0.4.1.
+3. In the waveform menu, choose a saved profile manually. Check that automatic selection pauses. Resume it and restart the app. Remove one profile and confirm only its assignments disappear. Before returning to 0.4.1, [clear the assignments and incompatible model and language choices](../README.md#a-profile-for-each-app).
 4. In a disposable field, compare **Check Editor** before recording with **Last Dictation Report…** after delivery. Try a changed selection, a paste with a newer copy and a paste with no measurable caret. Verify the attempted method and reason. Never replay an uncertain write.
 5. Inspect the report in Overview before copying it. Verify that its text contains no dictation, app name, profile name, field values, paths or clipboard data. **Clear Report** must leave pending text, Copy Last and History alone. Verify that Practice creates no report and quitting clears it.
 
@@ -130,6 +130,26 @@ We also ran six cases three times across two test processes. A background app ho
 2. For a live check, open two disposable text boxes in one window. Focus the first and immediately run **Check Editor**. The report should describe that field or give a reason it cannot be used. Neither box nor the clipboard should change.
 3. Dictate a short phrase with the cursor in the first box. Confirm exactly one insertion. Repeat and switch boxes during recognition. Both should remain unchanged and Copy should be available when safe.
 4. Repeat with a password field and a read-only control. Verify the password block and that no automatic paste occurs. Press Escape during preparation and check that recording never starts. Keep Secure Input enabled if another application needs it.
+
+## Stable 0.5.0
+
+[Build 107](https://github.com/gAmUssA/talk-dirty-to-me/releases/tag/v0.5.0) shipped from [`e34ba06`](https://github.com/gAmUssA/talk-dirty-to-me/commit/e34ba06ad06720758bb0e4540fe50ea9032bd477). All four jobs in [release run 107](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52723028770) passed.
+
+| Check | Result |
+| --- | --- |
+| [Tested archive](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52723028770/job/163173324371) | 253 core, 143 preview, 148 stable and 187 distribution checks passed. The signed app retained the tested executable UUID and matched the projected Info.plist. |
+| [Signing and notarization](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52723028770/job/163183980013) | Apple accepted the app and DMG separately. Both stapled tickets validated. Gatekeeper accepted both files. The mounted app passed `syspolicy_check distribution`. |
+| [Public disk image](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg) | 27,521,856 bytes. [SHA-256](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/TalkDirtyToMe-0.5.0-arm64.dmg.sha256) `5d5a826905f3d9abee4702e0ff49d0f19aeadfcd148763b96c5dfb78db792b3e`. The public download matched the signed artifact byte for byte. The guide’s checksum command accepted the original and rejected a modified copy and a missing file in Bash and Zsh. |
+| [Publication](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52723028770/job/163576722568) | The release notes matched the five fragments assembled before tagging. The [versioned feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/download/v0.5.0/appcast.xml) matched the [live feed](https://github.com/gAmUssA/talk-dirty-to-me/releases/latest/download/appcast.xml) at publication. The pinned key verified the feed and DMG signatures. The release tool rejected 107 and 106 as subsequent build numbers. |
+| [Homebrew](https://github.com/gAmUssA/homebrew-talk-dirty-to-me/pull/21) | The cask matched the version, URL and SHA-256 of the public DMG. A [clean Mac runner](https://github.com/gAmUssA/talk-dirty-to-me/actions/runs/52723028770/job/163577750657) installed it and verified the app, entitlements, update settings and ticket. |
+
+With isolated preferences, the Sparkle frameworks and settings from builds 54, 59, 64, 69, 77, 82, 89 and 94 found build 107. Build 107 reported itself current and rejected the feed with a different public key. These checks covered update discovery without installing an update.
+
+The Release benchmark from [the What’s New change](https://github.com/gAmUssA/talk-dirty-to-me/pull/48) repeated the [TinyASR comparison](BENCHMARKS.md#tinyasr) with microphone and outbound network access blocked. The catalog checksums matched all three model files. The 2,172 FLEURS clips ran once with a matching hint and once with automatic detection. All 4,344 transcriptions used TinyASR and all six word error totals matched.
+
+We tested both native menus with the projected update settings for build 107, then repeated the checks with the Info.plist from the public DMG. The harness used isolated preferences and captured the destination locally. Neither menu opened a browser on launch. Both targeted the 0.5.0 tag on request. A stale click during recording did nothing. A failed handoff displayed the URL for a manual retry. An anonymous request to that URL returned the release notes and links to the Mac guide and TinyASR results.
+
+For the [downgrade instructions](../README.md#a-profile-for-each-app), we built the settings reader from both 0.4.1 and the release candidate. The new reader preserved a fixture with a microphone channel and a saved profile. The older reader rejected seven records with unsupported settings without rewriting them. Clearing the assignments, incompatible profiles and saved language override restored the original settings in four cases covering Ukrainian and Follow Keyboard Layout with TinyASR and Whisper.
 
 ## Stable 0.4.1
 
