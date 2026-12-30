@@ -83,7 +83,7 @@ Check the highlighted language before you stop. If your keyboard is set to Russi
 
 [Telegram’s English, Russian and Ukrainian pack](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) is available under **AI Models → Compare…** in the source build. The 39.2 MB download includes Silero voice detection and TinyLID. The [file decoder](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/include/tinyasr.h) uses one language for the whole clip. Choose a fixed language when you can, particularly for short Russian phrases.
 
-On December 30 we repeated both TinyASR rows using the app’s Release `DictationBench` on the same M5 Max. All six totals matched the original Swift experiment. The table below includes one warm run per recording, after a separate warmup. Times cover recognition and Natural formatting. Total elapsed time depends on hardware and other work on the Mac.
+On December 30 we repeated both TinyASR rows using the app’s Release `DictationBench` on the same M5 Max. Both passes reproduced all six edit totals from the original Swift experiment. The table shows the first pass, with one timed run per recording after a separate warmup. Times cover recognition and Natural formatting. Total elapsed time depends on hardware and other work on the Mac.
 
 | Language | Matching hint · edits | Auto · edits | Matching hint · median / p95 | Auto · median / p95 |
 | --- | ---: | ---: | ---: | ---: |

@@ -201,6 +201,8 @@ private func verifyGigaAMSettings(_ fixture: GuideFixture, in view: NSView) asyn
     await coordinator.library.refreshLocal()
     try #require(coordinator.library.connected)
     let window = fixture.settings.window
+    // AppKit may fit a newly presented window to a narrow display before applying the test size.
+    window.orderFront(nil)
     for scheme in [ColorScheme.light, .dark] {
         let dark = scheme == .dark
         let size = dark ? NSSize(width: 790, height: 610) : window.contentMinSize
@@ -216,7 +218,6 @@ private func verifyGigaAMSettings(_ fixture: GuideFixture, in view: NSView) asyn
             let host = NSHostingView(rootView: view)
             window.contentView = host
             window.setContentSize(size)
-            window.orderFront(nil)
             window.displayIfNeeded()
             try capture(host, name: "Step-\(step.name)-" + (dark ? "dark" : "light"))
             #expect(host.bounds.size == size)

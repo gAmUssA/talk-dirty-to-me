@@ -1,11 +1,11 @@
 ---
 # talk-dirty-to-me-q7av
 title: Add optional TinyASR dictation in English, Russian and Ukrainian
-status: in-progress
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-30T05:17:36Z
-updated_at: 2026-12-30T05:51:50Z
+updated_at: 2026-12-30T06:01:57Z
 ---
 
 Integrate the tested Telegram TinyASR language pack and on-device detector. Keep current defaults, existing models, saved settings and delivery protections. Use prerecorded speech only.
@@ -15,7 +15,7 @@ Integrate the tested Telegram TinyASR language pack and on-device detector. Keep
 - [x] Integrate recoverable verified downloads, storage reporting and backward-compatible settings.
 - [x] Exercise local recognition in all three languages, Auto, keyboard overrides, silence, cancellation and recovery.
 - [x] Expose the choice in the app and onboarding. Check reports, profiles and benchmarks.
-- [ ] Verify real audio replays, native UI, CI-equivalent preview and stable builds, release tooling and documentation.
+- [x] Verify real audio replays, native UI, CI-equivalent preview and stable builds, release tooling and documentation.
 
 ## Boundaries and checks
 
@@ -46,3 +46,15 @@ The preview build linked TinyASR, TinyLID and GigaAM on arm64. A separate consum
 Fourteen real-time replays with a private app, temporary pasteboard, channel 2 of a generated stereo stream and three prerecorded FLEURS examples exercised fixed hints, keyboard layouts, menu and bar changes, app assignments, Automatic fallback and Clean mode. Each inserted the independently resampled transcript once, restored the private board and kept settings. One English example had four edits after a 48 kHz round trip and three in the 16 kHz file. The other two had none. No live microphone or user windows were involved.
 
 A 60-second repetition yielded 102 words. Three in-flight cancellations followed by retries, ten decodes interleaved with five unloads, TinyASR → GigaAM → TinyASR, model removal, same-length corruption of each archive, repair and re-verification all passed. The unchanged GigaAM copy passed verification. Unsupported CLI hints and pause/context requests failed. Automatic Ukrainian bypassed Qwen in Clean mode.
+
+## Narrow display fixture
+
+- [x] Keep the 725 × 550 and 790 × 610 assertions intact when a narrow primary display constrains newly presented windows. In the initial stable run both tests read width 624, identical to the primary visible frame. The other 143 tests passed. Exercise the real window before replacing test content and verify both distributions again.
+
+A private AppKit fixture reproduced the 624-point constraint on first presentation. Ordering the test window before setting its size preserved the original expected dimensions. Both the stable and preview test suites passed with this change. The production window is unchanged.
+
+## Summary of Changes
+
+Added TinyASR for English, Russian and Ukrainian with one optional verified download, Welcome shortcuts, keyboard and recording overrides, profiles, automatic language detection and the Ukrainian formatting safeguard. Existing selections stay intact. The decoder and detector run on device. The source tree, package and docs carry both model and decoder references.
+
+The final release benchmark reproduced all six error counts in a second 4,344-decode pass. make lint lint-release, make integration-test dmg DISTRIBUTION=preview and make verify check-package check-release DISTRIBUTION=stable passed. Counts were 253 core, 143 preview, 145 stable, 187 release and 16 site checks, plus the independent runtime, app and installer checks above. A clean standalone native build from a path containing spaces rejected missing attribution or revision text. See [validation](../docs/VALIDATION.md#tinyasr-on-2026-12-30) and [benchmark details](../docs/BENCHMARKS.md#tinyasr). No signing or public binary release was requested.
